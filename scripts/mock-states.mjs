@@ -295,11 +295,31 @@ const sources = {
   backups: ["backup"],
   certificates: ["cert_expiry"],
 };
+// Settings › Devices: nas-main's CPU and memory read from Beszel, test-debian hidden (as the integration answers)
+const beszelCpu = pctSensor("sensor.beszel_nas_main_cpu", 18);
+const beszelRam = pctSensor("sensor.beszel_nas_main_memory", 42);
+const chosen = { dev_nas1: { cpu: beszelCpu, ram: beszelRam } };
+const hiddenIds = new Set(["dev_101"]);
+const editorDevices = items.map((i) => ({
+  id: i.id,
+  name: i.name,
+  kind: i.kind,
+  source: i.source,
+  platform: i.platform,
+  model: i.model,
+  parent: i.parent,
+  hidden: hiddenIds.has(i.id),
+  added: false,
+  auto: i.entities,
+  chosen: chosen[i.id] || {},
+}));
 export const inventory = {
   configured: true,
   sources: Object.fromEntries(
     Object.entries(sources).map(([k, platforms]) => [k, { platforms, entries: 1, loaded: 1, entities: items.filter((i) => i.source === k).reduce((a, i) => a + Object.keys(i.entities).length, 0) }]),
   ),
   items,
+  devices: editorDevices,
+  addable: ["host", "nas", "docker_host", "container", "ups", "service"],
   settings: { sources: Object.keys(sources), confirm_actions: true, show_stopped: true, cert_warning_days: 14, disk_warning_temperature: 45 },
 };

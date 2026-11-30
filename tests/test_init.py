@@ -84,8 +84,9 @@ async def test_administrators_only(hass: HomeAssistant, hass_ws_client, hass_adm
     await _setup(hass)
     hass_admin_user.groups = []  # no longer an administrator
     client = await hass_ws_client(hass)
-    for command in ("inventory", "settings", "update_settings"):
-        await client.send_json_auto_id({"type": f"{DOMAIN}/{command}"})
+    extra = {"update_device": {"item_id": "x"}, "add_device": {"device_id": "x", "kind": "nas"}}
+    for command in ("inventory", "settings", "update_settings", "update_device", "add_device"):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **extra.get(command, {})})
         res = await client.receive_json()
         assert not res["success"] and res["error"]["code"] == "unauthorized", command
 
@@ -119,3 +120,64 @@ async def test_update_settings(hass: HomeAssistant, hass_ws_client):
         await client.send_json_auto_id({"type": f"{DOMAIN}/update_settings", **bad})
         res = await client.receive_json()
         assert not res["success"], bad
+
+
+async def test_devices_chosen_by_hand(hass: HomeAssistant, hass_ws_client):
+    """#13: hide a device, read one of its roles from another entity, add a device the discovery did not take."""
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    nas_entry = MockConfigEntry(domain="unraid", title="Unraid", data={})
+    nas_entry.add_to_hass(hass)
+    devices, entities = dr.async_get(hass), er.async_get(hass)
+    tower = devices.async_get_or_create(config_entry_id=nas_entry.entry_id, identifiers={("unraid", "t")}, name="Tower")
+    cpu = entities.async_get_or_create(
+        "sensor", "unraid", "t_cpu", config_entry=nas_entry, device_id=tower.id, translation_key="cpu_usage"
+    ).entity_id
+    other = MockConfigEntry(domain="beszel", title="Beszel", data={})
+    other.add_to_hass(hass)
+    box = devices.async_get_or_create(config_entry_id=other.entry_id, identifiers={("beszel", "b")}, name="Box")
+    entities.async_get_or_create(
+        "sensor", "beszel", "b_cpu", config_entry=other, device_id=box.id, suggested_object_id="box_cpu"
+    )
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+
+    async def call(payload):
+        await client.send_json_auto_id(payload)
+        res = await client.receive_json()
+        assert res["success"], res
+        await hass.async_block_till_done()
+        return res["result"]
+
+    res = await call({"type": f"{DOMAIN}/inventory"})
+    assert [i["entities"] for i in res["items"] if i["id"] == tower.id] == [{"cpu": cpu}]
+    # The CPU from another sensor: shown in the panel, the automatic one kept for the editor
+    res = await call({"type": f"{DOMAIN}/update_device", "item_id": tower.id, "entities": {"cpu": "sensor.box_cpu"}})
+    item = next(i for i in res["items"] if i["id"] == tower.id)
+    assert item["entities"]["cpu"] == "sensor.box_cpu"
+    editor = next(d for d in res["devices"] if d["id"] == tower.id)
+    assert editor["auto"] == {"cpu": cpu} and editor["chosen"] == {"cpu": "sensor.box_cpu"}
+    assert entry.options["devices"] == {tower.id: {"entities": {"cpu": "sensor.box_cpu"}}}
+    assert entry.options["sources"] == DEFAULTS["sources"]
+    # Hidden: out of the panel, still in the editor
+    res = await call({"type": f"{DOMAIN}/update_device", "item_id": tower.id, "hidden": True})
+    assert tower.id not in [i["id"] for i in res["items"]]
+    assert next(d for d in res["devices"] if d["id"] == tower.id)["hidden"] is True
+    # Back to automatic and shown: nothing kept
+    await call({"type": f"{DOMAIN}/update_device", "item_id": tower.id, "hidden": False, "entities": {"cpu": None}})
+    assert "devices" not in entry.options
+    # A device added by hand, its roles guessed from its entities
+    res = await call({"type": f"{DOMAIN}/add_device", "device_id": box.id, "kind": "nas"})
+    added = next(i for i in res["items"] if i["id"] == box.id)
+    assert added["kind"] == "nas" and added["source"] == "nas" and added["entities"]["cpu"] == "sensor.box_cpu"
+    assert next(d for d in res["devices"] if d["id"] == box.id)["added"] is True
+    res = await call({"type": f"{DOMAIN}/update_device", "item_id": box.id, "remove": True})
+    assert box.id not in [i["id"] for i in res["items"]]
+    # An id the panel does not know is refused, nothing is stored
+    await client.send_json_auto_id({"type": f"{DOMAIN}/update_device", "item_id": "nope", "hidden": True})
+    assert (await client.receive_json())["result"] == {"ok": False, "error": "not_found"}
+    # The settings saved afterwards keep the devices chosen by hand
+    await call({"type": f"{DOMAIN}/update_device", "item_id": tower.id, "hidden": True})
+    await call({"type": f"{DOMAIN}/update_settings", "show_stopped": False})
+    assert entry.options["devices"] == {tower.id: {"hidden": True}}

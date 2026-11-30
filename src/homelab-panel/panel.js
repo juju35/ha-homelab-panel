@@ -7,6 +7,7 @@ import { homelabDockerEnvs, homelabNasDetail } from "./detail.js";
 import { homelabBackupSources } from "./backup.js";
 import { homelabBackupsRich, homelabContainersRich, homelabHistoryIds, homelabOverviewHistoryIds, homelabOverviewRich, homelabStorageRich } from "./rich.js";
 import { HOMELAB_DOCKER_SVG, HOMELAB_MDI_DOCKER, HOMELAB_MDI_HASS, HOMELAB_PVE_SVG, HOMELAB_UPS_SVG, homelabNasSvg, homelabSized, homelabUid } from "./drawings.js";
+import { homelabDevicesCard } from "./devices.js";
 import { HOMELAB_STYLE } from "./styles.js";
 import { homelabBackups, homelabContainers, homelabHosts, homelabOverview, homelabServices, homelabSettings, homelabStorage } from "./tabs.js";
 
@@ -49,6 +50,7 @@ export class HomelabPanel extends HTMLElement {
     this._sig = "";
     // Containers list of the rich view: search, sort (name, cpu, ram), only those needing attention
     this._ct = { query: "", sort: "name", problems: false };
+    this._dev = { sel: null, filter: "all", adding: false };
     this._hist = {};
     this._histAt = 0;
     this._watch = [];
@@ -197,7 +199,7 @@ export class HomelabPanel extends HTMLElement {
         storage: () => homelabStorageRich(m, ctx) ?? homelabStorage(m, ctx),
         services: () => homelabServices(m, ctx),
         backups: () => homelabBackupsRich(ctx, bkSources, this._bkStarted) ?? homelabBackups(m, ctx),
-        settings: () => homelabSettings(this._inv, this._settings || {}, ctx),
+        settings: () => `${homelabSettings(this._inv, this._settings || {}, ctx)}<div style="height:14px"></div>${homelabDevicesCard(this._inv, this._dev, ctx)}`,
       }[tab]();
     this._watch = tab === "overview" && this._hass.entities ? [...this._watchIds(m, ctx, envs, "storage"), ...this._watchIds(m, ctx, envs, "containers"), ...(bkSources || []).flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean)] : tab === "storage" || tab === "containers" ? this._watchIds(m, ctx, envs, tab) : tab === "backups" && bkSources ? bkSources.flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean) : [];
     if (tab === "overview" && this._hass.entities) this._loadHistory(homelabOverviewHistoryIds(m, ctx, envs));
@@ -326,6 +328,21 @@ export class HomelabPanel extends HTMLElement {
     else this._render(true);
   }
 
+  /** A device chosen by hand (Settings › Devices): saved, then the inventory the answer carries is the panel's. */
+  async _device(msg, ui = {}) {
+    this._dev = { ...this._dev, ...ui };
+    try {
+      const res = await this._hass.callWS(msg);
+      if (res?.ok) {
+        this._inv = res;
+        this._settings = res.settings || this._settings;
+      }
+    } catch (err) {
+      this._error = err?.message || String(err);
+    }
+    this._render(true);
+  }
+
   _onClick(ev) {
     const el = ev.composedPath().find((n) => n?.dataset && Object.keys(n.dataset).length);
     if (!el) return;
@@ -344,6 +361,27 @@ export class HomelabPanel extends HTMLElement {
     } else if (d.ctproblems !== undefined) {
       this._ct = { ...this._ct, problems: !this._ct.problems };
       this._render(true);
+    }
+    else if (d.dvsel) {
+      this._dev = { ...this._dev, sel: d.dvsel, adding: false };
+      this._render(true);
+    } else if (d.dvfilter) {
+      this._dev = { ...this._dev, filter: d.dvfilter };
+      this._render(true);
+    } else if (d.dvadd !== undefined) {
+      this._dev = { ...this._dev, adding: !this._dev.adding };
+      this._render(true);
+    } else if (d.dvcancel !== undefined) {
+      this._dev = { ...this._dev, adding: false };
+      this._render(true);
+    } else if (d.dvaddgo !== undefined) {
+      const pick = (k) => this.shadowRoot.querySelector(`[data-dvnew="${k}"]`)?.value;
+      const device = pick("device");
+      if (device) this._device({ type: "homelab_panel/add_device", device_id: device, kind: pick("kind") }, { sel: device, adding: false });
+    } else if (d.dvreset) {
+      this._device({ type: "homelab_panel/update_device", item_id: this._dev.sel, entities: { [d.dvreset]: null } });
+    } else if (d.dvremove !== undefined) {
+      this._device({ type: "homelab_panel/update_device", item_id: this._dev.sel, remove: true }, { sel: null });
     }
     else if (d.filter) {
       this._filter = d.filter;
@@ -398,6 +436,15 @@ export class HomelabPanel extends HTMLElement {
       if (el.checked) set.add(d.src);
       else set.delete(d.src);
       this._save({ sources: [...set] });
+    } else if (d.dvhide !== undefined) this._device({ type: "homelab_panel/update_device", item_id: this._dev.sel, hidden: !el.checked });
+    else if (d.dvrole) {
+      // An entity that exists, or nothing (back to the one found); anything else is marked and not saved
+      const value = el.value.trim();
+      if (value && !this._hass.states[value]) {
+        el.classList.add("bad");
+        return;
+      }
+      this._device({ type: "homelab_panel/update_device", item_id: this._dev.sel, entities: { [d.dvrole]: value || null } });
     } else if (d.set) this._save({ [d.set]: el.checked });
     else if (d.num) {
       const n = Number.parseInt(el.value, 10);

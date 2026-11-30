@@ -68,6 +68,11 @@ async function open(s) {
       el.route = { path: `/${s.tab}` };
       document.getElementById("root").appendChild(el);
       el.hass = hass;
+      if (s.dev)
+        setTimeout(() => {
+          el._dev = { ...el._dev, sel: s.dev };
+          el._render(true);
+        }, 300);
       if (s.confirm)
         setTimeout(() => {
           el._confirm = { act: "press", entity: s.confirm[0], name: s.confirm[1], label: "Restart" };
@@ -82,8 +87,21 @@ async function open(s) {
 
 for (const s of shots) {
   const page = await open(s);
-  const height = await page.evaluate(() => Math.ceil(document.querySelector("homelab-panel").shadowRoot.querySelector("main").getBoundingClientRect().bottom));
-  const png = await page.screenshot({ clip: { x: 0, y: 0, width: s.width, height: Math.min(height, 1400) }, animations: "disabled" });
+  let clip;
+  if (s.clip) {
+    // One card of the page, scrolled into view, with a margin around it
+    const r = await page.evaluate((sel) => {
+      const el = document.querySelector("homelab-panel").shadowRoot.querySelector(sel);
+      el.scrollIntoView({ block: "start" });
+      const b = el.getBoundingClientRect();
+      return { x: b.left, y: b.top, w: b.width, h: b.height };
+    }, s.clip);
+    clip = { x: Math.max(0, r.x - 14), y: Math.max(0, r.y - 14), width: r.w + 28, height: Math.min(r.h + 28, 1400) };
+  } else {
+    const height = await page.evaluate(() => Math.ceil(document.querySelector("homelab-panel").shadowRoot.querySelector("main").getBoundingClientRect().bottom));
+    clip = { x: 0, y: 0, width: s.width, height: Math.min(height, 1400) };
+  }
+  const png = await page.screenshot({ clip, animations: "disabled" });
   // Rewritten only when the pixels change: an identical picture never shows up as a modified file.
   const written = writeIfChanged(`${root}screenshots/${s.file}.png`, png);
   console.log(`screenshots/${s.file}.png${written ? "" : " (unchanged)"}`);

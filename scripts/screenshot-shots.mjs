@@ -9,6 +9,8 @@ const pairs = [
   { light: "panel-services", dark: "panel-services-dark", tab: "services" },
   { light: "panel-backups", dark: "panel-backups-dark", tab: "backups" },
   { light: "panel-settings", dark: "panel-settings-dark", tab: "settings" },
+  // Settings › Devices with nas-main selected, its CPU and memory read from Beszel: the card alone
+  { light: "panel-devices", dark: "panel-devices-dark", tab: "settings", dev: "dev_nas1", clip: ".devs" },
 ];
 
 export const shots = pairs.flatMap(({ light, dark, ...setup }) => [

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 - 2026-11-30
+
+### Features
+- Unraid NAS, through the Unraid and Unraid Management Agent integrations (#13): the server with its CPU, memory, temperature, array usage and state (Started / Online is healthy), and its disks — parity, array disks and pools, each with its temperature and health (a disk health problem turns it red) — read from the entities of the server's single device. Drawn as a dark home-server tower with Unraid's orange strip.
+- Settings › Devices (#13): every device the panel shows, in a list (filters by kind, edited and hidden ones marked) beside the selected one. A device can be hidden from the panel, any of its readings read from another entity (a Beszel or Glances sensor for the CPU of a NAS…) or set back to automatic, and a Home Assistant device the panel did not find can be added as a host, NAS, Docker host, container, UPS or service. Kept in the integration's options (WebSocket commands `homelab_panel/update_device` and `homelab_panel/add_device`, administrators only).
+
 ## 1.1.4 - 2026-11-29
 
 ### Fixes

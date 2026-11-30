@@ -305,3 +305,23 @@ test("a language file is fetched with the version, so an update never shows a ca
   }
   assert.deepEqual(urls, [`/homelab_panel/i18n/sv.json?v=${lib.HOMELAB_PANEL_VERSION}`]);
 });
+
+test("settings › devices: the list, the selected device's readings, chosen ones marked (#13)", () => {
+  const c = { t: (k, v) => String(lib.HOMELAB_EN[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v?.[n] ?? ""), hass: { states, devices } };
+  const html = lib.homelabDevicesCard(inventory, { sel: "dev_nas1", filter: "all" }, c);
+  assert.match(html, /<button class="drow on" data-dvsel="dev_nas1">/);
+  assert.match(html, /edited: 2/);
+  // The chosen reading in its field, the automatic one as the placeholder, with its Reset button
+  assert.match(html, /class="chosen" list="hl-ents" data-dvrole="cpu" value="sensor.beszel_nas_main_cpu"/);
+  assert.match(html, /data-dvreset="cpu"/);
+  assert.match(html, /data-dvrole="temperature" value="" placeholder="Automatic — sensor.nas_main_cpu_temperature"/);
+  assert.match(html, /<datalist id="hl-ents">/);
+  // A guest follows its host: only the top-level devices are listed
+  assert.ok(!html.includes('data-dvsel="dev_101"'));
+  assert.equal(lib.homelabEditorDevices(inventory).every((d) => !d.parent), true);
+  // The Edited filter, and the form adding a device
+  assert.doesNotMatch(lib.homelabDevicesCard(inventory, { filter: "edited" }, c), /data-dvsel="dev_pve_1"/);
+  const add = lib.homelabDevicesCard(inventory, { adding: true }, c);
+  assert.match(add, /data-dvnew="device"/);
+  assert.match(add, /<option value="nas">NAS<\/option>/);
+});

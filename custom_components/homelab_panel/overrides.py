@@ -1,0 +1,100 @@
+"""The devices chosen by hand in the Settings tab, applied over the inventory the discovery found.
+
+Per item (a device, or an entity or disk of one): hidden from the panel, and any of its roles read from another entity
+(a Beszel or Glances sensor for the CPU of a NAS, say). A device the discovery did not take can be added by hand with
+a kind: its roles are guessed from its entities like a found device's, then fixed the same way.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict
+from typing import Any
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+
+from .discovery import Item, _roles
+
+# The source of each kind, and the kinds a device added by hand can be shown as
+KIND_SOURCE = {
+    "host": "proxmox",
+    "guest_vm": "proxmox",
+    "guest_lxc": "proxmox",
+    "storage": "proxmox",
+    "docker_host": "docker",
+    "container": "docker",
+    "nas": "nas",
+    "disk": "nas",
+    "volume": "nas",
+    "pool": "nas",
+    "ups": "ups",
+    "service": "services",
+    "proxy": "proxy",
+    "backup": "backups",
+    "certificate": "certificates",
+}
+ADDABLE_KINDS = ("host", "nas", "docker_host", "container", "ups", "service")
+
+
+def _added_item(hass: HomeAssistant, device_id: str, kind: str) -> dict[str, Any] | None:
+    """A device added by hand, as an inventory item: its roles guessed from its own enabled entities."""
+    device = dr.async_get(hass).async_get(device_id)
+    if device is None:
+        return None
+    ents = [e for e in er.async_entries_for_device(er.async_get(hass), device_id) if e.disabled_by is None]
+    return asdict(
+        Item(
+            id=device_id,
+            kind=kind,
+            source=KIND_SOURCE.get(kind, "nas"),
+            platform=ents[0].platform if ents else "",
+            name=str(device.name_by_user or device.name or device_id),
+            model=str(device.model or ""),
+            manufacturer=str(device.manufacturer or ""),
+            url=device.configuration_url,
+            entities=_roles(kind, ents),
+        )
+    )
+
+
+@callback
+def apply_overrides(
+    hass: HomeAssistant, inventory: dict[str, Any], devices: dict[str, Any], sources: list[str]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The items the panel shows (hidden ones left out, roles replaced) and every item for the Settings editor."""
+    items = [dict(i) for i in inventory.get("items", [])]
+    known = {i["id"] for i in items}
+    for device_id, choice in devices.items():
+        if not choice.get("added") or device_id in known:
+            continue
+        kind = choice.get("kind") or "host"
+        if KIND_SOURCE.get(kind) not in sources:
+            continue
+        if (item := _added_item(hass, device_id, kind)) is not None:
+            items.append(item)
+            known.add(device_id)
+    editor: list[dict[str, Any]] = []
+    for item in items:
+        choice = devices.get(item["id"]) or {}
+        auto = dict(item.get("entities") or {})
+        chosen = {role: entity for role, entity in (choice.get("entities") or {}).items() if entity}
+        item["entities"] = {**auto, **chosen}
+        editor.append(
+            {
+                "id": item["id"],
+                "name": item["name"],
+                "kind": item["kind"],
+                "source": item["source"],
+                "platform": item["platform"],
+                "model": item.get("model") or "",
+                "parent": item.get("parent"),
+                "hidden": bool(choice.get("hidden")),
+                "added": bool(choice.get("added")),
+                "auto": {} if choice.get("added") else auto,
+                "chosen": chosen,
+            }
+        )
+    hidden = {device_id for device_id, choice in devices.items() if choice.get("hidden")}
+    shown = [i for i in items if i["id"] not in hidden and i.get("parent") not in hidden]
+    return shown, editor

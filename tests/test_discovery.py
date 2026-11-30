@@ -249,3 +249,32 @@ async def test_ugreen_disk_named_after_its_pool_is_a_disk(hass: HomeAssistant):
 
     inv = async_inventory(hass, ["nas"])
     assert {i.name: i.kind for i in inv.items}["UGREEN NAS (Pool 1 | Disk 1)"] == "disk"
+
+
+async def test_unraid_server_with_its_disks(hass: HomeAssistant):
+    """#13: Unraid keeps the server on one device; its disks are entities of it, joined on their name."""
+    entry = _entry(hass, "unraid")
+    server = _device(hass, entry, "tower", "Tower", "Unraid 7.2.0")
+    cpu = _entity(hass, entry, "sensor", "tower_cpu_usage", server, "cpu_usage")
+    ram = _entity(hass, entry, "sensor", "tower_ram_usage", server, "ram_usage")
+    temp = _entity(hass, entry, "sensor", "tower_cpu_temperature", server, "cpu_temperature")
+    array = _entity(hass, entry, "sensor", "tower_array_usage", server, "array_usage")
+    state = _entity(hass, entry, "sensor", "tower_array_state", server, "array_state")
+    d1_temp = _entity(hass, entry, "sensor", "tower_disk_disk1_temperature", server, "disk_temperature")
+    d1_health = _entity(hass, entry, "binary_sensor", "tower_disk_disk1_health", server, "disk_health")
+    _entity(hass, entry, "sensor", "tower_disk_disk1_usage", server, "disk_usage")
+    p_temp = _entity(hass, entry, "sensor", "tower_disk_parity_temperature", server, "disk_temperature")
+    _entity(hass, entry, "sensor", "tower_disk_cache_temperature", server, "disk_temperature")
+    _entity(hass, entry, "sensor", "tower_disk_disk10_temperature", server, "disk_temperature")
+    _entity(hass, entry, "sensor", "tower_disk_disk2_temperature", server, "disk_temperature")
+
+    inv = async_inventory(hass, ["nas"])
+    items = _by_name(inv)
+    nas = items["Tower"]
+    assert nas.kind == "nas"
+    assert nas.entities == {"status": state, "volume": array, "temperature": temp, "cpu": cpu, "ram": ram}
+    disks = [i for i in inv.items if i.kind == "disk"]
+    assert [d.name for d in disks] == ["Parity", "Disk1", "Disk2", "Disk10", "Cache"]
+    assert all(d.parent == server.id for d in disks)
+    assert items["Disk1"].entities == {"problem": d1_health, "temperature": d1_temp}
+    assert items["Parity"].entities == {"temperature": p_temp}

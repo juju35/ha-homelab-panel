@@ -3,7 +3,7 @@
  * https://github.com/juju35/ha-homelab-panel
  *
  * A sidebar panel over the homelab integrations: Proxmox VE hosts and machines, Docker containers (Dockhand,
- * Monitor Docker, Portainer), one or several NAS (UGREEN, Synology DSM, QNAP), UPS (NUT, apcupsd), Uptime Kuma
+ * Monitor Docker, Portainer), one or several NAS (UGREEN, Synology DSM, QNAP, Unraid), UPS (NUT, apcupsd), Uptime Kuma
  * monitors, the reverse proxy, Home Assistant's backups and certificates. It reads the states of their entities and
  * acts by pressing their buttons or turning their switches; the integration's own command (homelab_panel/inventory)
  * only says which entity is which. The cards' illustrated header as its top bar (the Proxmox rack, the NAS and the
@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "1.1.4";
+export const HOMELAB_PANEL_VERSION = "1.2.0";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "backups", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -26,6 +26,8 @@ export const HOMELAB_PLATFORM_NAMES = {
   ugreen: "UGREEN",
   synology_dsm: "Synology DSM",
   qnap: "QNAP",
+  unraid: "Unraid",
+  unraid_management_agent: "Unraid Management Agent",
   nut: "NUT",
   apcupsd: "apcupsd",
   uptime_kuma: "Uptime Kuma",
@@ -197,6 +199,56 @@ export const HOMELAB_EN = {
   last_24h: "last 24 h",
   more_n: "+ {n} more",
   backups_power: "Backups, power and certificates",
+  dev_title: "Devices",
+  dev_add: "Add",
+  dev_all: "All: {n}",
+  dev_edited: "Edited: {n}",
+  dev_hidden_n: "Hidden: {n}",
+  dev_hidden: "hidden",
+  dev_added: "added",
+  dev_n_edited: "edited: {n}",
+  dev_found: "found automatically",
+  dev_added_by_hand: "added by hand",
+  dev_show: "Show in the panel",
+  dev_readings: "Readings",
+  dev_auto: "Automatic",
+  dev_none: "none found",
+  dev_reset: "Reset",
+  dev_remove: "Remove",
+  dev_pick: "Pick a device to choose what the panel shows of it.",
+  dev_hint: "An entity typed in replaces the one found; Reset goes back to it.",
+  dev_add_title: "Add a device",
+  dev_device: "Device",
+  dev_kind: "Shown as",
+  dev_add_go: "Add",
+  kind_host: "Host",
+  kind_nas: "NAS",
+  kind_docker_host: "Docker host",
+  kind_container: "Container",
+  kind_ups: "UPS",
+  kind_service: "Service",
+  kind_proxy: "Reverse proxy",
+  kind_backup: "Backup",
+  kind_certificate: "Certificate",
+  role_status: "Status",
+  role_temperature: "Temperature",
+  role_uptime: "Uptime",
+  role_update: "Update",
+  role_volume: "Volume used (%)",
+  role_volume_used: "Volume used",
+  role_volume_total: "Volume size",
+  role_running: "Running containers",
+  role_stopped: "Stopped containers",
+  role_total: "All containers",
+  role_version: "Version",
+  role_image: "Image",
+  role_response: "Response time",
+  role_cert_days: "Certificate days left",
+  role_hosts: "Hosts",
+  role_requests: "Requests",
+  role_last_attempt: "Last attempt",
+  role_state: "State",
+  role_expiry: "Expiry",
 };
 
 /** HTML-escaped text: every value read from a state or a registry goes through it. */

@@ -50,7 +50,7 @@ const homelabServiceStatus = (hass, id) => {
 };
 
 // The words of the NAS integrations for a healthy NAS, disk or volume
-const HOMELAB_HEALTHY = /^(normal|good|healthy|safe|ok|on|online|passed|true|false|off|0)$/i;
+const HOMELAB_HEALTHY = /^(normal|good|healthy|safe|ok|on|online|passed|started|true|false|off|0)$/i;
 
 /** The panel's model, recomputed on every state change (cheap: only the inventory's entities are read). */
 export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
@@ -109,7 +109,9 @@ export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
       .map((d) => {
         const st = homelabValue(hass, d.entities.status);
         const temp = homelabNum(hass, d.entities.temperature);
-        return { ...d, temp, ok: st === null || HOMELAB_HEALTHY.test(st), hot: temp !== null && temp > diskTemp, state: st };
+        // A problem sensor (Unraid's disk health): on is a problem
+        const problem = homelabOn(hass, d.entities.problem) === true;
+        return { ...d, temp, ok: !problem && (st === null || HOMELAB_HEALTHY.test(st)), hot: temp !== null && temp > diskTemp, state: st };
       });
     const volumes = items
       .filter((v) => v.kind === "volume" && v.parent === n.id)
