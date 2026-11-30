@@ -32,7 +32,7 @@
       "options": {
         "proxmox": "Proxmox VE",
         "docker": "Docker (Dockhand, Monitor Docker, Portainer)",
-        "nas": "NAS (UGREEN, Synology, QNAP)",
+        "nas": "NAS (UGREEN, Synology, QNAP, Unraid)",
         "ups": "UPS (NUT, apcupsd)",
         "services": "Storitve (Uptime Kuma)",
         "proxy": "Povratni proxy",

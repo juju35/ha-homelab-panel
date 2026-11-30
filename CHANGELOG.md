@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 - 2026-11-30
+
+### Features
+- Unraid NAS, through the Unraid and Unraid Management Agent integrations (#13): the server with its CPU, memory, temperature, array usage and state (Started / Online is healthy), and its disks — parity, array disks and pools, each with its temperature and health (a disk health problem turns it red) — read from the entities of the server's single device. Drawn as a dark home-server tower with Unraid's orange strip.
+
 ## 1.1.4 - 2026-11-29
 
 ### Fixes

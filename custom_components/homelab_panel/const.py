@@ -1,7 +1,7 @@
 """Constants for the Homelab Panel integration."""
 
 DOMAIN = "homelab_panel"
-VERSION = "1.1.4"
+VERSION = "1.2.0"
 
 # Files served by the integration, and the sidebar panel (its own path, not /homelab_panel, so the frontend's panel
 # route never shadows the files)
@@ -21,8 +21,9 @@ SOURCES: dict[str, tuple[str, ...]] = {
     "proxmox": ("proxmoxve", "proxmoxve_custom", "proxmox_sensors"),
     # Docker: Dockhand, Monitor Docker (YAML, entities only), Portainer
     "docker": ("dockhand", "monitor_docker", "portainer"),
-    # NAS: UGREEN (ugreen), Synology DSM, QNAP; several NAS are shown side by side
-    "nas": ("ugreen", "synology_dsm", "qnap"),
+    # NAS: UGREEN (ugreen), Synology DSM, QNAP, Unraid (its GraphQL integration and its Management Agent); several NAS
+    # are shown side by side
+    "nas": ("ugreen", "synology_dsm", "qnap", "unraid", "unraid_management_agent"),
     # UPS: Network UPS Tools and APC UPS Daemon
     "ups": ("nut", "apcupsd"),
     # Services: Uptime Kuma monitors

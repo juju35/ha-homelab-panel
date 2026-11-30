@@ -17,6 +17,7 @@
   <a href="https://nas.ugreen.com"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/ugreen.svg" alt="UGREEN" height="40"></a>&nbsp;&nbsp;
   <a href="https://www.synology.com"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/synology.png" alt="Synology" height="40"></a>&nbsp;&nbsp;
   <a href="https://www.qnap.com"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/qnap.png" alt="QNAP" height="40"></a>&nbsp;&nbsp;
+  <a href="https://unraid.net"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/unraid.svg" alt="Unraid" height="40"></a>&nbsp;&nbsp;
   <a href="https://networkupstools.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/nut.png" alt="Network UPS Tools" height="40"></a>&nbsp;&nbsp;
   <a href="http://www.apcupsd.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/apcupsd.png" alt="apcupsd" height="40"></a>&nbsp;&nbsp;
   <a href="https://uptime.kuma.pet"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/uptime_kuma.png" alt="Uptime Kuma" height="40"></a>
@@ -30,11 +31,11 @@ Home Assistant integration that adds a **Homelab** panel to the sidebar: your Pr
 
 ## Features
 
-- **Illustrated top bar**: a 90 px picture of your homelab — the Proxmox rack, one drawing per NAS (the UGREEN, Synology and QNAP models of the NAS card), the UPS, cables — by day with a light theme, by night with a dark one; the title with a status pill (All good, or how many alerts), the sources found, and a round **Refresh** button; pill tabs under it
+- **Illustrated top bar**: a 90 px picture of your homelab — the Proxmox rack, one drawing per NAS (the UGREEN, Synology and QNAP models of the NAS card, a home-server tower for Unraid), the UPS, cables — by day with a light theme, by night with a dark one; the title with a status pill (All good, or how many alerts), the sources found, and a round **Refresh** button; pill tabs under it
 - **Overview**: the homelab drawn as a plan — the Proxmox rack, each Docker host, each NAS from its model and the UPS, linked, each with its figures and state (a click opens its tab) — then what needs attention, the worst first, with its action (start a stopped container, back up again, review the image updates), the resources over the last 24 hours (CPU and memory of the hosts, the Docker hosts and the NAS, the NAS network), the services as a grid, the down ones first, and the backups with their age ring, the UPS and the certificates
 - **Hosts**: each Proxmox VE host with its gauges and uptime, then every virtual machine and LXC container with its status, host, CPU and RAM, and its start, restart or stop button
 - **Containers**: as in ha-docker-card, per Dockhand environment or Portainer endpoint its CPU and memory with their last 24 hours, containers running, Docker version and platform, the stacks, images, volumes, networks and pending updates counters, the stacks (state, Git, sync error, update, start / stop) and the containers (state, health, status, image, CPU, memory, a search field, a sort by name, CPU or memory, a « needing attention » filter, and their image update, restart and start / stop buttons, confirmed first); Monitor Docker's containers keep their table with filters for all, stopped and updates
-- **Storage**: as in ha-nas-card, one card per NAS with its drawing, status, OS version and update, uptime and CPU model, its restart and shutdown buttons (confirmed first), CPU, memory, temperatures and network rates with their last 24 hours, the volumes (RAID level, file system, state, used space), the disks (model, temperature, state, size, power-on hours, hot drives flagged) and the fans — UGREEN, Synology DSM and QNAP
+- **Storage**: as in ha-nas-card, one card per NAS with its drawing, status, OS version and update, uptime and CPU model, its restart and shutdown buttons (confirmed first), CPU, memory, temperatures and network rates with their last 24 hours, the volumes (RAID level, file system, state, used space), the disks (model, temperature, state, size, power-on hours, hot drives flagged) and the fans — UGREEN, Synology DSM, QNAP and Unraid
 - **Services**: the Uptime Kuma monitors (up first collapsed, down and pending listed), the reverse proxy and its hosts, and the certificates with their days left
 - **Backups**: as in ha-backup-card, a summary (worst status, newest backup, failed and late sources, next backup, total size), then each source — Home Assistant's own backups, the Google Drive Backup, Samba Backup and OneDrive Backup add-ons, Proxmox VE, Auto Backup, Duplicati, Backrest, Veeam or any « last backup » sensor — with a ring that empties as its last good backup gets older, its status (up to date, late, failed, running), size, next backup and a « Back up » button
 - **Confirmation** before a restart or a stop, in a dialog
@@ -55,6 +56,7 @@ Home Assistant integration that adds a **Homelab** panel to the sidebar: your Pr
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/ugreen.svg" alt="UGREEN" height="32"> | [UGREEN NAS](https://github.com/Tom-Bom-badil/home-assistant_ugreen-nas) | The NAS, its volumes and drives |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/synology.png" alt="Synology" height="32"> | [Synology DSM](https://www.home-assistant.io/integrations/synology_dsm/) (built in) | The NAS, its volumes and drives (SMART state, temperature) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/qnap.png" alt="QNAP" height="32"> | [QNAP](https://www.home-assistant.io/integrations/qnap/) (built in) | The NAS, its volumes and drives |
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/unraid.svg" alt="Unraid" height="32"> | [Unraid](https://github.com/ruaan-deysel/ha-unraid) and [Unraid Management Agent](https://github.com/ruaan-deysel/ha-unraid-management-agent) (custom) | The server (CPU, RAM, temperature, array usage and state) and its disks (parity, array disks, pools: temperature and health) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/nut.png" alt="Network UPS Tools" height="32"> | [Network UPS Tools](https://www.home-assistant.io/integrations/nut/) (built in) | The UPS: status, battery, runtime, load, power |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/apcupsd.png" alt="apcupsd" height="32"> | [APC UPS Daemon](https://www.home-assistant.io/integrations/apcupsd/) (built in) | The same, for APC UPS |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/uptime_kuma.png" alt="Uptime Kuma" height="32"> | [Uptime Kuma](https://www.home-assistant.io/integrations/uptime_kuma/) (built in) | The monitored services: status, response time, certificate days |
@@ -180,7 +182,7 @@ Contributions for additional languages are welcome!
 
 ## Trademark
 
-Proxmox®, Docker®, Portainer, UGREEN, Synology®, QNAP®, APC and Uptime Kuma are trademarks of their respective owners. This project is not affiliated with or endorsed by any of them; their logos are used only to identify the integrations it works with.
+Proxmox®, Docker®, Portainer, UGREEN, Synology®, QNAP®, Unraid®, APC and Uptime Kuma are trademarks of their respective owners. This project is not affiliated with or endorsed by any of them; their logos are used only to identify the integrations it works with.
 
 ## License
 

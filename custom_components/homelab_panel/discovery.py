@@ -110,7 +110,9 @@ ROLES: dict[str, list[Rule]] = {
         ("ram", ("sensor",), r"memory|ram"),
     ],
     "nas": [
-        ("status", ("sensor", "binary_sensor"), r"(^|[_ ])status($|[_ ])|health|security"),
+        ("status", ("sensor", "binary_sensor"), r"(^|[_ ])status($|[_ ])|health|security|array_state"),
+        # Unraid: the array's usage (its sizes are attributes of this sensor)
+        ("volume", ("sensor",), r"array_usage"),
         (
             "volume",
             ("sensor",),
@@ -128,6 +130,8 @@ ROLES: dict[str, list[Rule]] = {
         ("update", ("update", "binary_sensor"), r"update"),
     ],
     "disk": [
+        # Unraid's disk health binary sensor is a problem sensor: on means a problem
+        ("problem", ("binary_sensor",), r"disk_health"),
         ("status", ("sensor", "binary_sensor"), r"status|smart|health|exceeded|below_remain"),
         ("temperature", ("sensor",), r"temperature|(^|[_ ])temp($|[_ ])"),
         ("size", ("sensor",), r"size|capacity"),
@@ -304,6 +308,51 @@ def _nas_kinds(
     return out
 
 
+# Unraid keeps the server on one device: its disks (parity, array disks, pools) are entities of it, told by these
+# translation keys and joined on the disk name of their entity ids.
+UNRAID_PLATFORMS = ("unraid", "unraid_management_agent")
+UNRAID_DISK_KEYS = ("disk_usage", "disk_temperature", "disk_health")
+UNRAID_DISK_SUFFIX = re.compile(r"_(usage|temperature|temp|health|smart(_status)?)$")
+
+
+def _unraid_disks(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[list[Item], set[str]]:
+    """The disks of an Unraid server as items of their own, and the entity ids they took from it."""
+    disk_ents = [e for e in ents if e.translation_key in UNRAID_DISK_KEYS]
+    if not disk_ents:
+        return [], set()
+    stems = {e.entity_id: UNRAID_DISK_SUFFIX.sub("", e.entity_id.split(".", 1)[1]) for e in disk_ents}
+    distinct = sorted(set(stems.values()))
+    # The part every disk shares (the server's name, "disk_"), cut at an underscore: what is left names the disk
+    prefix = ""
+    if len(distinct) > 1:
+        common = distinct[0]
+        for stem in distinct[1:]:
+            while not stem.startswith(common):
+                common = common[:-1]
+        prefix = common[: common.rfind("_") + 1] if "_" in common else ""
+    groups: dict[str, list[er.RegistryEntry]] = {}
+    for e in disk_ents:
+        label = stems[e.entity_id][len(prefix) :] or "1"
+        groups.setdefault(label, []).append(e)
+
+    def rank(label: str) -> tuple[int, str]:
+        return (0 if label.startswith("parity") else 1 if re.match(r"disk\d", label) else 2, label)
+
+    items = [
+        Item(
+            id=f"{nas_id}:{label}",
+            kind="disk",
+            source="nas",
+            platform=group[0].platform,
+            name=label.replace("_", " ").title(),
+            parent=nas_id,
+            entities=_roles("disk", group),
+        )
+        for label, group in sorted(groups.items(), key=lambda kv: rank(kv[0]))
+    ]
+    return items, {e.entity_id for e in disk_ents}
+
+
 KIND_OF_SOURCE = {
     "ups": "ups",
     "services": "service",
@@ -377,6 +426,11 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
                 kind = KIND_OF_SOURCE[source]
             if kind is None:
                 continue
+            own = ents
+            if kind == "nas" and platform in UNRAID_PLATFORMS:
+                disks, taken = _unraid_disks(dev_id, ents)
+                inv.items.extend(disks)
+                own = [e for e in ents if e.entity_id not in taken]
             name = (
                 (device.name_by_user or device.name)
                 if device
@@ -393,7 +447,7 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
                     manufacturer=str(device.manufacturer or "") if device else "",
                     parent=parent,
                     url=device.configuration_url if device else None,
-                    entities=_roles(kind, ents),
+                    entities=_roles(kind, own),
                 )
             )
     _merge_proxmox_sensors(inv)
