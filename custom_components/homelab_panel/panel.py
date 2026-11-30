@@ -4,7 +4,8 @@ The panel (``frontend/homelab-panel.js``) has seven tabs: Overview, Hosts, Conta
 and Settings. It reads the states of the entities of the sources it shows, so it only needs:
 
 - ``homelab_panel/inventory``: the devices of each source, their kind and their entities by role;
-- ``homelab_panel/settings`` / ``homelab_panel/update_settings``: the settings (options of the entry).
+- ``homelab_panel/settings`` / ``homelab_panel/update_settings``: the settings (options of the entry);
+- ``homelab_panel/update_device`` / ``homelab_panel/add_device``: the devices chosen by hand in the Settings tab.
 
 The panel and its commands are for administrators only.
 """
@@ -17,12 +18,14 @@ import voluptuous as vol
 from homeassistant.components import panel_custom, websocket_api
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_CERT_DAYS,
     CONF_CONFIRM_ACTIONS,
+    CONF_DEVICES,
     CONF_DISK_TEMP,
     CONF_SHOW_STOPPED,
     CONF_SOURCES,
@@ -37,6 +40,7 @@ from .const import (
     VERSION,
 )
 from .discovery import async_inventory
+from .overrides import ADDABLE_KINDS, apply_overrides
 
 
 def settings(entry: ConfigEntry | None) -> dict[str, Any]:
@@ -97,7 +101,7 @@ def cached_inventory(hass: HomeAssistant) -> dict[str, Any]:
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
     """The panel's WebSocket commands, and the inventory dropped when the registries change."""
-    for command in (_ws_inventory, _ws_settings, _ws_update_settings):
+    for command in (_ws_inventory, _ws_settings, _ws_update_settings, _ws_update_device, _ws_add_device):
         websocket_api.async_register_command(hass, command)
 
     @callback
@@ -112,7 +116,85 @@ def async_register_commands(hass: HomeAssistant) -> None:
 @websocket_api.require_admin
 @callback
 def _ws_inventory(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
-    connection.send_result(msg["id"], {**cached_inventory(hass), "settings": settings(_entry(hass))})
+    connection.send_result(msg["id"], inventory_payload(hass))
+
+
+def _devices(entry: ConfigEntry | None) -> dict[str, Any]:
+    return dict((entry.options if entry else {}).get(CONF_DEVICES) or {})
+
+
+@callback
+def inventory_payload(hass: HomeAssistant) -> dict[str, Any]:
+    """The inventory with the devices chosen by hand applied, every item for the Settings editor, and the settings."""
+    entry = _entry(hass)
+    current = settings(entry)
+    inv = cached_inventory(hass)
+    items, devices = apply_overrides(hass, inv, _devices(entry), current[CONF_SOURCES])
+    return {**inv, "items": items, "devices": devices, "addable": list(ADDABLE_KINDS), "settings": current}
+
+
+def _save_devices(hass: HomeAssistant, entry: ConfigEntry, devices: dict[str, Any]) -> None:
+    """Store the devices chosen by hand beside the settings; an empty choice is dropped."""
+    devices = {key: value for key, value in devices.items() if value}
+    options = {**entry.options, CONF_DEVICES: devices}
+    if not devices:
+        options.pop(CONF_DEVICES)
+    hass.config_entries.async_update_entry(entry, options=options)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/update_device",
+        vol.Required("item_id"): str,
+        vol.Optional("hidden"): bool,
+        # A role set to None goes back to what the panel found
+        vol.Optional("entities"): {vol.Match(r"^[a-z_]+$"): vol.Any(None, cv.entity_id)},
+        # A device added by hand: removed from the panel
+        vol.Optional("remove"): bool,
+    }
+)
+@websocket_api.require_admin
+@callback
+def _ws_update_device(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    if (entry := _entry(hass)) is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "not_found"})
+        return
+    devices = _devices(entry)
+    choice = dict(devices.get(msg["item_id"]) or {})
+    if msg.get("remove"):
+        choice = {}
+    if "hidden" in msg:
+        choice["hidden"] = msg["hidden"]
+        if not msg["hidden"]:
+            choice.pop("hidden")
+    if "entities" in msg:
+        chosen = {**(choice.get("entities") or {}), **msg["entities"]}
+        chosen = {role: entity for role, entity in chosen.items() if entity}
+        choice["entities"] = chosen
+        if not chosen:
+            choice.pop("entities")
+    devices[msg["item_id"]] = choice
+    _save_devices(hass, entry, devices)
+    connection.send_result(msg["id"], {"ok": True, **inventory_payload(hass)})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/add_device",
+        vol.Required("device_id"): str,
+        vol.Required("kind"): vol.In(ADDABLE_KINDS),
+    }
+)
+@websocket_api.require_admin
+@callback
+def _ws_add_device(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    if (entry := _entry(hass)) is None or dr.async_get(hass).async_get(msg["device_id"]) is None:
+        connection.send_result(msg["id"], {"ok": False, "error": "not_found"})
+        return
+    devices = _devices(entry)
+    devices[msg["device_id"]] = {**(devices.get(msg["device_id"]) or {}), "added": True, "kind": msg["kind"]}
+    _save_devices(hass, entry, devices)
+    connection.send_result(msg["id"], {"ok": True, **inventory_payload(hass)})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings"})
@@ -143,6 +225,7 @@ def _ws_update_settings(hass: HomeAssistant, connection: websocket_api.ActiveCon
     if CONF_SOURCES in msg:
         updated[CONF_SOURCES] = [s for s in SOURCES if s in msg[CONF_SOURCES]]
     if updated != current:
-        hass.config_entries.async_update_entry(entry, options=updated)
+        # The devices chosen by hand stay beside the settings
+        hass.config_entries.async_update_entry(entry, options={**entry.options, **updated})
         hass.data.pop(INVENTORY_CACHE, None)
     connection.send_result(msg["id"], {"ok": True, "settings": updated})

@@ -39,7 +39,7 @@ Home Assistant integration that adds a **Homelab** panel to the sidebar: your Pr
 - **Services**: the Uptime Kuma monitors (up first collapsed, down and pending listed), the reverse proxy and its hosts, and the certificates with their days left
 - **Backups**: as in ha-backup-card, a summary (worst status, newest backup, failed and late sources, next backup, total size), then each source — Home Assistant's own backups, the Google Drive Backup, Samba Backup and OneDrive Backup add-ons, Proxmox VE, Auto Backup, Duplicati, Backrest, Veeam or any « last backup » sensor — with a ring that empties as its last good backup gets older, its status (up to date, late, failed, running), size, next backup and a « Back up » button
 - **Confirmation** before a restart or a stop, in a dialog
-- **Settings**: the sources shown (with their state: connected, not loaded, not set up, entities found), the confirmation, stopped machines shown or not, and the warning thresholds of certificates (days) and drives (°C)
+- **Settings**: the sources shown (with their state: connected, not loaded, not set up, entities found), the confirmation, stopped machines shown or not, and the warning thresholds of certificates (days) and drives (°C); a **Devices** card to hide a device, read any of its readings from another entity (Beszel, Glances…) or add a device the panel did not find
 - **Administrators only**: the panel and its commands are kept for administrators
 - Light and dark themes, phones and desktops, 22 languages
 - No connection of its own: the panel reads the entities of the integrations below and presses their buttons
@@ -122,6 +122,12 @@ The **Settings** tab, also reached from the integration's **Configure** button (
 | Show stopped machines and containers | on | Off: the Hosts and Containers tabs list the running ones only |
 | Warn about certificates expiring within (days) | 14 | A certificate expiring sooner raises an alert (1–90) |
 | Warn about drives above (°C) | 45 | A hotter NAS drive raises an alert (30–80) |
+
+**Devices**: every device the panel shows, filtered by kind, the edited and hidden ones marked. The selected device is shown or hidden from the panel, and each of its readings (status, CPU, memory, temperature, volume, uptime, update… depending on its kind) is either **Automatic** — the entity the panel found, written in the empty field — or any entity you type in (with suggestions), which replaces it; **Reset** goes back to automatic. **+ Add** takes a Home Assistant device the panel did not find, shown as a host, NAS, Docker host, container, UPS or service: its readings are guessed from its entities, then fixed the same way. The choices are kept in the integration's options.
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-devices.png" alt="Devices card, a NAS whose CPU and memory come from Beszel" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-devices-dark.png" alt="Devices card dark" width="400"> |
 
 ## How it works
 

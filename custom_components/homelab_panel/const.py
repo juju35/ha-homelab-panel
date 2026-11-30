@@ -43,6 +43,10 @@ CONF_CONFIRM_ACTIONS = "confirm_actions"
 CONF_SHOW_STOPPED = "show_stopped"
 CONF_CERT_DAYS = "cert_warning_days"
 CONF_DISK_TEMP = "disk_warning_temperature"
+# Devices chosen by hand from the Settings tab, by item id: {"hidden": bool, "entities": {role: entity_id}} for a
+# device the panel found, plus {"added": true, "kind": kind} for a device added by hand. Kept in the options beside the
+# settings, outside DEFAULTS.
+CONF_DEVICES = "devices"
 DEFAULTS = {
     CONF_SOURCES: list(SOURCES),
     CONF_CONFIRM_ACTIONS: True,

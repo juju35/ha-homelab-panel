@@ -8,6 +8,7 @@ import "./backup.js";
 import "./scene.js";
 import "./styles.js";
 import "./tabs.js";
+import "./devices.js";
 import "./rich.js";
 import "./panel.js";
 // The assembled module's own exports (the other `export`s only join the modules)
@@ -18,4 +19,5 @@ export { homelabContainerStats, homelabDockerEnvs, homelabDockerStats, homelabNa
 export { homelabBackupSources, homelabBackupState } from "./backup.js";
 export { homelabBackupsRich, homelabContainersRich, homelabStorageRich } from "./rich.js";
 export { homelabScene } from "./scene.js";
+export { HOMELAB_EDIT_ROLES, homelabDevicesCard, homelabEditorDevices } from "./devices.js";
 export { HomelabPanel } from "./panel.js";
