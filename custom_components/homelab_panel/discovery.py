@@ -335,8 +335,10 @@ def _unraid_disks(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[list[Item]
         label = stems[e.entity_id][len(prefix) :] or "1"
         groups.setdefault(label, []).append(e)
 
-    def rank(label: str) -> tuple[int, str]:
-        return (0 if label.startswith("parity") else 1 if re.match(r"disk\d", label) else 2, label)
+    def rank(label: str) -> tuple[int, list[Any]]:
+        # Parity, the array's disks, then the pools; numbers in their order (disk2 before disk10)
+        natural = [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", label)]
+        return (0 if label.startswith("parity") else 1 if re.match(r"disk\d", label) else 2, natural)
 
     items = [
         Item(

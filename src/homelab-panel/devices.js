@@ -59,12 +59,18 @@ export const homelabDevicesCard = (inv, ui, c) => {
     <div class="dgrid"><div class="dlist"><div class="chips">${pills}</div><div class="drows">${rows}</div></div><div class="ddetail">${detail}</div></div>${homelabEntityList(c.hass)}</div>`;
 };
 
-// One datalist of the entities a reading can come from, shared by every field
+// One datalist of the entities a reading can come from, shared by every field. Built again only when the entity
+// registry changes (a new hass.entities object), not on every render of the Settings tab.
+let homelabEntityListCache = { key: null, html: "" };
 const homelabEntityList = (hass) => {
+  const key = hass?.entities || hass?.states;
+  if (key && homelabEntityListCache.key === key) return homelabEntityListCache.html;
   const ids = Object.keys(hass?.states || {})
     .filter((id) => HOMELAB_PICK_DOMAINS.includes(id.split(".")[0]))
     .sort();
-  return `<datalist id="hl-ents">${ids.map((id) => `<option value="${homelabEsc(id)}">${homelabEsc(hass.states[id]?.attributes?.friendly_name || "")}</option>`).join("")}</datalist>`;
+  const html = `<datalist id="hl-ents">${ids.map((id) => `<option value="${homelabEsc(id)}">${homelabEsc(hass.states[id]?.attributes?.friendly_name || "")}</option>`).join("")}</datalist>`;
+  homelabEntityListCache = { key, html };
+  return html;
 };
 
 const homelabDeviceDetail = (d, c) => {

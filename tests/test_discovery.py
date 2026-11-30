@@ -265,6 +265,8 @@ async def test_unraid_server_with_its_disks(hass: HomeAssistant):
     _entity(hass, entry, "sensor", "tower_disk_disk1_usage", server, "disk_usage")
     p_temp = _entity(hass, entry, "sensor", "tower_disk_parity_temperature", server, "disk_temperature")
     _entity(hass, entry, "sensor", "tower_disk_cache_temperature", server, "disk_temperature")
+    _entity(hass, entry, "sensor", "tower_disk_disk10_temperature", server, "disk_temperature")
+    _entity(hass, entry, "sensor", "tower_disk_disk2_temperature", server, "disk_temperature")
 
     inv = async_inventory(hass, ["nas"])
     items = _by_name(inv)
@@ -272,7 +274,7 @@ async def test_unraid_server_with_its_disks(hass: HomeAssistant):
     assert nas.kind == "nas"
     assert nas.entities == {"status": state, "volume": array, "temperature": temp, "cpu": cpu, "ram": ram}
     disks = [i for i in inv.items if i.kind == "disk"]
-    assert [d.name for d in disks] == ["Parity", "Disk1", "Cache"]
+    assert [d.name for d in disks] == ["Parity", "Disk1", "Disk2", "Disk10", "Cache"]
     assert all(d.parent == server.id for d in disks)
     assert items["Disk1"].entities == {"problem": d1_health, "temperature": d1_temp}
     assert items["Parity"].entities == {"temperature": p_temp}

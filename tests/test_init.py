@@ -174,6 +174,9 @@ async def test_devices_chosen_by_hand(hass: HomeAssistant, hass_ws_client):
     assert next(d for d in res["devices"] if d["id"] == box.id)["added"] is True
     res = await call({"type": f"{DOMAIN}/update_device", "item_id": box.id, "remove": True})
     assert box.id not in [i["id"] for i in res["items"]]
+    # An id the panel does not know is refused, nothing is stored
+    await client.send_json_auto_id({"type": f"{DOMAIN}/update_device", "item_id": "nope", "hidden": True})
+    assert (await client.receive_json())["result"] == {"ok": False, "error": "not_found"}
     # The settings saved afterwards keep the devices chosen by hand
     await call({"type": f"{DOMAIN}/update_device", "item_id": tower.id, "hidden": True})
     await call({"type": f"{DOMAIN}/update_settings", "show_stopped": False})

@@ -160,6 +160,12 @@ def _ws_update_device(hass: HomeAssistant, connection: websocket_api.ActiveConne
         connection.send_result(msg["id"], {"ok": False, "error": "not_found"})
         return
     devices = _devices(entry)
+    # Only a device the panel knows, or one already chosen (removing a device added by hand that is gone): unknown ids
+    # never pile up in the options
+    known = {d["id"] for d in inventory_payload(hass)["devices"]}
+    if msg["item_id"] not in known and msg["item_id"] not in devices:
+        connection.send_result(msg["id"], {"ok": False, "error": "not_found"})
+        return
     choice = dict(devices.get(msg["item_id"]) or {})
     if msg.get("remove"):
         choice = {}
