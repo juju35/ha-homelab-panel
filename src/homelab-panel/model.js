@@ -18,8 +18,14 @@ const homelabAvailable = (hass, item) =>
     return s && s.state !== "unavailable";
   });
 
-/** A host or a machine: on when its status says so, else (no status, or no readable one) when its entities are available. */
-const homelabUp = (hass, item) => homelabOn(hass, item.entities?.status) ?? homelabAvailable(hass, item);
+/** A host or a machine: on when its status says so (a problem binary sensor read the other way round: on means down),
+ * else (no status, or no readable one) when its entities are available. */
+const homelabUp = (hass, item) => {
+  const id = item.entities?.status;
+  const on = homelabOn(hass, id);
+  const problem = id?.startsWith("binary_sensor.") && homelabState(hass, id)?.attributes?.device_class === "problem";
+  return (on === null ? null : problem ? !on : on) ?? homelabAvailable(hass, item);
+};
 
 /** A container runs when its switch is on, else when its status sensor says so. */
 const homelabContainerUp = (hass, c) => {

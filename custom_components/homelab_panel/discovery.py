@@ -82,7 +82,10 @@ ROLES: dict[str, list[Rule]] = {
         ("update", ("update",), r".*"),
     ],
     "guest": [
-        ("status", ("binary_sensor", "sensor"), r"(^|[_ ])status($|[_ ])|(^|[_ ])health"),
+        # The guest's own status first: Proxmox VE's health binary sensor is a problem sensor (on when the guest is
+        # not running) and sorts before it, so it is only a fallback (#17)
+        ("status", ("binary_sensor", "sensor"), r"(^|[_ ])status($|[_ ])"),
+        ("status", ("binary_sensor", "sensor"), r"(^|[_ ])health"),
         ("cpu", ("sensor",), r"cpu"),
         ("ram", ("sensor",), r"memory_(usage_)?percent|mem(ory)?_used_percent"),
         ("ram_used", ("sensor",), r"memory_usage$|memory_used$|(^|[_ ])memory($|[_ ])"),

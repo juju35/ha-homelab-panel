@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 - 2026-12-03
+
+### Fixes
+- Hosts tab: a stopped Proxmox VM or container no longer shows as running (#17). The guest's *Status* entity is now read before its *Health* binary sensor, a problem sensor (on when the guest is not running) that sorted first and was read as on = running; a status read from a problem binary sensor is now taken the other way round.
+
 ## 1.2.0 - 2026-11-30
 
 ### Features
