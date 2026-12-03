@@ -44,6 +44,18 @@ test("text read from states and registries is escaped", () => {
   assert.equal(lib.homelabEsc(`<img src=x onerror="a">&'`), "&lt;img src=x onerror=&quot;a&quot;&gt;&amp;&#39;");
 });
 
+test("a guest's problem binary sensor reads the other way round: on means stopped (#17)", () => {
+  const inv = clone(inventory);
+  const st = clone(states);
+  const g = inv.items.find((i) => i.name === "test-debian");
+  g.entities.status = "binary_sensor.test_debian_health";
+  st["binary_sensor.test_debian_health"] = { entity_id: "binary_sensor.test_debian_health", state: "on", attributes: { device_class: "problem" } };
+  const guest = (s) => lib.homelabModel(inv, { states: s }, inv.settings, NOW).guests.find((x) => x.name === "test-debian");
+  assert.equal(guest(st).up, false);
+  st["binary_sensor.test_debian_health"].state = "off";
+  assert.equal(guest(st).up, true);
+});
+
 test("the model counts every kind and raises the alerts", () => {
   const m = lib.homelabModel(inventory, { states }, inventory.settings, NOW);
   assert.equal(m.hosts.length, 2);

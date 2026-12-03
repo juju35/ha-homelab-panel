@@ -83,6 +83,18 @@ async def test_proxmox_host_and_guests(hass: HomeAssistant):
     assert inv.sources["proxmox"].entities == 6
 
 
+async def test_proxmox_guest_status_wins_over_health(hass: HomeAssistant):
+    """Proxmox VE's health binary sensor (a problem sensor) sorts before the status one: the status is kept (#17)."""
+    entry = _entry(hass, "proxmoxve")
+    node = _device(hass, entry, "node_pve", "pve-1", "Node")
+    vm = _device(hass, entry, "qemu_101", "web", "QEMU", via=node)
+    _entity(hass, entry, "binary_sensor", "web_health", vm, "health")
+    status = _entity(hass, entry, "binary_sensor", "web_status", vm, "status")
+
+    items = _by_name(async_inventory(hass, ["proxmox"]))
+    assert items["web"].entities["status"] == status
+
+
 async def test_nas_with_disks_and_volumes(hass: HomeAssistant):
     entry = _entry(hass, "synology_dsm")
     nas = _device(hass, entry, "nas", "nas-main", "DS923+")
