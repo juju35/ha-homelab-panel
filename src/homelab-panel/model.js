@@ -60,7 +60,15 @@ const HOMELAB_HEALTHY = /^(normal|good|healthy|safe|ok|on|online|passed|started|
 
 /** The key of an alert (#21): its kind and the name of what it is about, lower case — the same for the header's count
  * and the overview's "Needs attention", and kept in the settings when dismissed. */
-export const homelabAlertKey = (kind, name) => `${kind}:${String(name ?? "").trim().toLowerCase()}`;
+export const homelabAlertKey = (kind, name) => {
+  const n = String(name ?? "").trim().toLowerCase();
+  // A long name (the list of the containers with an image update) is shortened to a hash: the settings keep keys of
+  // 300 characters at most
+  if (n.length <= 120) return `${kind}:${n}`;
+  let h = 5381;
+  for (const ch of n) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0;
+  return `${kind}:#${h.toString(36)}`;
+};
 
 /** The panel's model, recomputed on every state change (cheap: only the inventory's entities are read). */
 export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {

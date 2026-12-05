@@ -98,6 +98,9 @@ test("a Proxmox host with packages to update raises an alert (#20); a dismissed 
   const host = m.hosts.find((h) => h.name === "pve-1");
   assert.equal(host.update, true);
   assert.equal(host.updates, 3);
+  // A long name (every container with an image update) gives a short key, accepted by the settings (300 at most)
+  assert.match(lib.homelabAlertKey("updates", "x".repeat(2000)), /^updates:#[0-9a-z]+$/);
+  assert.equal(lib.homelabAlertKey("updates", "x".repeat(2000)), lib.homelabAlertKey("updates", "x".repeat(2000)));
   const up = m.alerts.find((a) => a.kind === "host_update");
   assert.equal(up?.key, "host_update:pve-1");
   // A binary sensor (Proxmox VE's "Updates packages") on is enough
