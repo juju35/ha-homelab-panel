@@ -12,6 +12,7 @@ The panel and its commands are for administrators only.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -50,6 +51,11 @@ def settings(entry: ConfigEntry | None) -> dict[str, Any]:
     current = {key: options.get(key, default) for key, default in DEFAULTS.items()}
     current[CONF_SOURCES] = [s for s in current[CONF_SOURCES] if s in SOURCES]
     return current
+
+
+def inventory_options(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The options the inventory depends on: all of them but the dismissed alerts."""
+    return {key: value for key, value in options.items() if key != CONF_DISMISSED}
 
 
 def _entry(hass: HomeAssistant) -> ConfigEntry | None:
@@ -235,5 +241,7 @@ def _ws_update_settings(hass: HomeAssistant, connection: websocket_api.ActiveCon
     if updated != current:
         # The devices chosen by hand stay beside the settings
         hass.config_entries.async_update_entry(entry, options={**entry.options, **updated})
-        hass.data.pop(INVENTORY_CACHE, None)
+        # An alert dismissed or restored changes nothing the inventory reads: it is not scanned again for it
+        if inventory_options(updated) != inventory_options(current):
+            hass.data.pop(INVENTORY_CACHE, None)
     connection.send_result(msg["id"], {"ok": True, "settings": updated})
