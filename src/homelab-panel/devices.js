@@ -6,7 +6,7 @@ import { HOMELAB_PLATFORM_NAMES, homelabEsc } from "./core.js";
 
 // The readings that can be chosen, per kind, in the order they are listed
 export const HOMELAB_EDIT_ROLES = {
-  host: ["status", "cpu", "ram", "disk", "temperature", "uptime", "update"],
+  host: ["status", "cpu", "ram", "disk", "temperature", "uptime", "update", "updates"],
   nas: ["status", "cpu", "ram", "temperature", "volume", "volume_used", "volume_total", "uptime", "update"],
   docker_host: ["running", "stopped", "total", "cpu", "ram", "version"],
   container: ["status", "cpu", "ram", "image", "update"],

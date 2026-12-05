@@ -80,6 +80,9 @@ ROLES: dict[str, list[Rule]] = {
         ("uptime", ("sensor",), r"uptime|last_boot"),
         ("last_backup", ("sensor",), r"last_backup"),
         ("update", ("update",), r".*"),
+        # Proxmox VE's packages to update (#20): its binary sensor, then the count of updates
+        ("update", ("binary_sensor",), r"update"),
+        ("updates", ("sensor",), r"total_updates|updates_(total|count|available)|(^|[_ ])updates$"),
     ],
     "guest": [
         # The guest's own status first: Proxmox VE's health binary sensor is a problem sensor (on when the guest is

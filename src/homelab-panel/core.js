@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "1.2.1";
+export const HOMELAB_PANEL_VERSION = "1.3.0";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "backups", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -181,6 +181,10 @@ export const HOMELAB_EN = {
   sync_error: "sync error",
   containers_n: "containers: {n}",
   no_problem: "Nothing needs attention.",
+  dismiss: "Dismiss",
+  restore: "Restore",
+  ignored_n: "Dismissed: {n}",
+  host_updates_n: "Updates: {n}",
   bk_ok: "Up to date",
   bk_late: "Late",
   bk_failed: "Failed",
@@ -234,6 +238,7 @@ export const HOMELAB_EN = {
   role_temperature: "Temperature",
   role_uptime: "Uptime",
   role_update: "Update",
+  role_updates: "Updates count",
   role_volume: "Volume used (%)",
   role_volume_used: "Volume used",
   role_volume_total: "Volume size",

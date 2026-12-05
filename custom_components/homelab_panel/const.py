@@ -1,7 +1,7 @@
 """Constants for the Homelab Panel integration."""
 
 DOMAIN = "homelab_panel"
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 
 # Files served by the integration, and the sidebar panel (its own path, not /homelab_panel, so the frontend's panel
 # route never shadows the files)
@@ -43,6 +43,9 @@ CONF_CONFIRM_ACTIONS = "confirm_actions"
 CONF_SHOW_STOPPED = "show_stopped"
 CONF_CERT_DAYS = "cert_warning_days"
 CONF_DISK_TEMP = "disk_warning_temperature"
+# The alerts dismissed from the overview's "Needs attention" (#21), by key (kind and name): no longer counted nor
+# listed until restored
+CONF_DISMISSED = "dismissed_alerts"
 # Devices chosen by hand from the Settings tab, by item id: {"hidden": bool, "entities": {role: entity_id}} for a
 # device the panel found, plus {"added": true, "kind": kind} for a device added by hand. Kept in the options beside the
 # settings, outside DEFAULTS.
@@ -53,4 +56,5 @@ DEFAULTS = {
     CONF_SHOW_STOPPED: True,
     CONF_CERT_DAYS: 14,
     CONF_DISK_TEMP: 45,
+    CONF_DISMISSED: [],
 }

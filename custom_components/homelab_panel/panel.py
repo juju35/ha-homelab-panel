@@ -27,6 +27,7 @@ from .const import (
     CONF_CONFIRM_ACTIONS,
     CONF_DEVICES,
     CONF_DISK_TEMP,
+    CONF_DISMISSED,
     CONF_SHOW_STOPPED,
     CONF_SOURCES,
     DEFAULTS,
@@ -218,6 +219,7 @@ def _ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         vol.Optional(CONF_SHOW_STOPPED): bool,
         vol.Optional(CONF_CERT_DAYS): vol.All(int, vol.Range(min=1, max=90)),
         vol.Optional(CONF_DISK_TEMP): vol.All(int, vol.Range(min=30, max=80)),
+        vol.Optional(CONF_DISMISSED): vol.All([vol.All(str, vol.Length(min=1, max=300))], vol.Length(max=500)),
     }
 )
 @websocket_api.require_admin

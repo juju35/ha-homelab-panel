@@ -82,6 +82,64 @@ test("the model counts every kind and raises the alerts", () => {
   assert.equal(shown.shownContainers.length, 6);
 });
 
+// The mock homelab with pve-1 reporting 3 package updates (#20)
+const withUpdates = () => {
+  const inv = clone(inventory);
+  const s = clone(states);
+  const host = inv.items.find((i) => i.kind === "host" && i.name === "pve-1");
+  host.entities.updates = "sensor.pve_1_total_updates";
+  s["sensor.pve_1_total_updates"] = { entity_id: "sensor.pve_1_total_updates", state: "3", attributes: {} };
+  return { inv, s };
+};
+
+test("a Proxmox host with packages to update raises an alert (#20); a dismissed alert is not counted (#21)", () => {
+  const { inv, s } = withUpdates();
+  const m = lib.homelabModel(inv, { states: s }, inv.settings, NOW);
+  const host = m.hosts.find((h) => h.name === "pve-1");
+  assert.equal(host.update, true);
+  assert.equal(host.updates, 3);
+  const up = m.alerts.find((a) => a.kind === "host_update");
+  assert.equal(up?.key, "host_update:pve-1");
+  // A binary sensor (Proxmox VE's "Updates packages") on is enough
+  const b = clone(states);
+  const inv2 = clone(inventory);
+  inv2.items.find((i) => i.name === "pve-2").entities.update = "binary_sensor.pve_2_updates_packages";
+  b["binary_sensor.pve_2_updates_packages"] = { entity_id: "binary_sensor.pve_2_updates_packages", state: "on", attributes: {} };
+  assert.ok(lib.homelabModel(inv2, { states: b }, inv2.settings, NOW).alerts.some((a) => a.key === "host_update:pve-2"));
+  // Dismissed: out of the alerts the header counts
+  const quiet = lib.homelabModel(inv, { states: s }, { ...inv.settings, dismissed_alerts: ["host_update:pve-1", "container:watchtower"] }, NOW);
+  assert.ok(!quiet.alerts.some((a) => a.key === "host_update:pve-1"));
+  assert.equal(quiet.alerts.length, m.alerts.length - 1 - (m.alerts.some((a) => a.key === "container:watchtower") ? 1 : 0));
+});
+
+test("Needs attention: each alert can be dismissed, and restored from the dismissed ones (#20, #21)", async () => {
+  const { inv, s } = withUpdates();
+  const Panel = lib.HomelabPanel;
+  const p = new Panel();
+  const ws = [];
+  p._hass = { states: s, entities, devices, language: "en", themes: { darkMode: false }, callService: async () => {}, callWS: async (msg) => (ws.push(msg), { settings: { ...p._settings, ...msg, type: undefined } }) };
+  p._inv = inv;
+  p._settings = { ...inv.settings };
+  p._route = { path: "/overview" };
+  p._render(true);
+  const html = () => p.shadowRoot.innerHTML;
+  assert.match(html(), /<b>pve-1<\/b> · Updates: 3/);
+  assert.match(html(), /data-dismiss="host_update:pve-1"/);
+  const click = (dataset) => p._onClick({ composedPath: () => [{ dataset, tagName: "BUTTON" }], target: null });
+  click({ dismiss: "host_update:pve-1" });
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual([...ws.at(-1).dismissed_alerts], ["host_update:pve-1"]);
+  assert.equal(ws.at(-1).type, "homelab_panel/update_settings");
+  assert.doesNotMatch(html(), /<b>pve-1<\/b> · Updates: 3/);
+  assert.match(html(), /Dismissed: 1/);
+  click({ ignored: "" });
+  assert.match(html(), /class="row ignored"[\s\S]*pve-1[\s\S]*data-restore="host_update:pve-1"/);
+  click({ restore: "host_update:pve-1" });
+  await new Promise((r) => setTimeout(r));
+  assert.deepEqual([...ws.at(-1).dismissed_alerts], []);
+  assert.match(html(), /<b>pve-1<\/b> · Updates: 3/);
+});
+
 test("an unavailable host is down", () => {
   const s = clone(states);
   const host = inventory.items.find((i) => i.kind === "host");

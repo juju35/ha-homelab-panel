@@ -111,7 +111,16 @@ async def test_update_settings(hass: HomeAssistant, hass_ws_client):
     assert res["result"]["settings"] == expected
     assert res["result"]["all_sources"] == list(SOURCES)
 
+    # The alerts dismissed from the overview are kept in the settings (#21)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/update_settings", "dismissed_alerts": ["container:watchtower"]})
+    res = await client.receive_json()
+    assert res["success"] and res["result"]["settings"]["dismissed_alerts"] == ["container:watchtower"]
+    await hass.async_block_till_done()
+    assert entry.options["dismissed_alerts"] == ["container:watchtower"]
+
     for bad in (
+        {"dismissed_alerts": [""]},
+        {"dismissed_alerts": "container:x"},
         {"sources": ["unknown"]},
         {"cert_warning_days": 0},
         {"disk_warning_temperature": 99},
