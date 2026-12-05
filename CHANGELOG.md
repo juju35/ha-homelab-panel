@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 - 2026-12-05
+
+### Features
+- **Proxmox host updates** in the overview's *Needs attention*: a host whose packages wait to be updated (an `update` entity, Proxmox VE's *Updates packages* binary sensor, or its *Total updates* count, shown as « Updates: 3 ») is listed and counted in the header; the count can be chosen by hand in Settings › Devices (*Updates count*) (#20).
+- **Dismiss an alert**: each row of *Needs attention* has a ✕ that dismisses it — a Docker stack only started now and then no longer shows as needing attention, nor counts in the header pill. The dismissed alerts are listed at the foot of the card (*Dismissed: n*), each with **Restore**; they are kept in the integration's settings (`dismissed_alerts`) (#21).
+
 ## 1.2.1 - 2026-12-03
 
 ### Fixes

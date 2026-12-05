@@ -83,6 +83,18 @@ async def test_proxmox_host_and_guests(hass: HomeAssistant):
     assert inv.sources["proxmox"].entities == 6
 
 
+async def test_proxmox_host_updates(hass: HomeAssistant):
+    """Proxmox VE's packages to update: its binary sensor and the count of updates (#20)."""
+    entry = _entry(hass, "proxmoxve")
+    node = _device(hass, entry, "node_pve", "pve-1", "Node")
+    status = _entity(hass, entry, "binary_sensor", "pve_status", node, "status")
+    updates = _entity(hass, entry, "binary_sensor", "pve_updates_packages", node, "updates_packages")
+    total = _entity(hass, entry, "sensor", "pve_total_updates", node, "total_updates")
+
+    items = _by_name(async_inventory(hass, ["proxmox"]))
+    assert items["pve-1"].entities == {"status": status, "update": updates, "updates": total}
+
+
 async def test_proxmox_guest_status_wins_over_health(hass: HomeAssistant):
     """Proxmox VE's health binary sensor (a problem sensor) sorts before the status one: the status is kept (#17)."""
     entry = _entry(hass, "proxmoxve")

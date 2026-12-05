@@ -169,6 +169,11 @@ button.chip { cursor:pointer; min-height:28px; }
 .cttools .filters { margin:0; }
 .search { font:inherit; font-size:13px; border:1px solid var(--hl-line); border-radius:999px; padding:6px 14px; min-height:32px; background:var(--hl-card); color:var(--hl-text); min-width:200px; flex:1; max-width:320px; }
 .btn.warn { color:var(--hl-warn); border-color:currentColor; }
+.btn.ghost { border-color:transparent; color:var(--hl-muted); }
+.btn.ghost:hover { color:var(--hl-text); border-color:var(--hl-line); }
+.btn.xs { min-height:26px; padding:2px 9px; font-size:12px; }
+.row.ignored { opacity:.62; }
+.row.ignfoot { justify-content:flex-end; padding-top:0; padding-bottom:0; }
 .bkk { grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); }
 .bkk .tile b { font-size:18px; }
 .bkr { display:flex; align-items:center; gap:12px; background:var(--hl-tile); border-radius:12px; padding:8px 12px; font-size:13px; min-width:0; }

@@ -12,9 +12,11 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, I18N_URL, INVENTORY_KEY, PANEL_PATH, PANEL_URL
-from .panel import async_register_commands, async_register_panel
+from .panel import async_register_commands, async_register_panel, inventory_options
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+# The options the inventory was last read with
+OPTIONS_SEEN = f"{DOMAIN}_options_seen"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -33,12 +35,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Add the panel to the sidebar (administrators only); a change of the sources reloads the inventory."""
     await async_register_panel(hass)
+    hass.data[OPTIONS_SEEN] = inventory_options(entry.options)
     entry.async_on_unload(entry.add_update_listener(_options_updated))
     return True
 
 
 async def _options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    hass.data.pop(INVENTORY_KEY, None)
+    # Only a change the inventory reads scans it again (an alert dismissed from the overview is not one)
+    seen = inventory_options(entry.options)
+    if hass.data.get(OPTIONS_SEEN) != seen:
+        hass.data[OPTIONS_SEEN] = seen
+        hass.data.pop(INVENTORY_KEY, None)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

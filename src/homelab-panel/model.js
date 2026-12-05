@@ -58,6 +58,18 @@ const homelabServiceStatus = (hass, id) => {
 // The words of the NAS integrations for a healthy NAS, disk or volume
 const HOMELAB_HEALTHY = /^(normal|good|healthy|safe|ok|on|online|passed|started|true|false|off|0)$/i;
 
+/** The key of an alert (#21): its kind and the name of what it is about, lower case — the same for the header's count
+ * and the overview's "Needs attention", and kept in the settings when dismissed. */
+export const homelabAlertKey = (kind, name) => {
+  const n = String(name ?? "").trim().toLowerCase();
+  // A long name (the list of the containers with an image update) is shortened to a hash: the settings keep keys of
+  // 300 characters at most
+  if (n.length <= 120) return `${kind}:${n}`;
+  let h = 5381;
+  for (const ch of n) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0;
+  return `${kind}:#${h.toString(36)}`;
+};
+
 /** The panel's model, recomputed on every state change (cheap: only the inventory's entities are read). */
 export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
   const items = inv?.items || [];
@@ -76,6 +88,9 @@ export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
     temp: homelabNum(hass, h.entities.temperature),
     uptime: homelabSince(hass, h.entities.uptime, now),
     lastBackup: homelabSince(hass, h.entities.last_backup, now),
+    // Packages to update (#20): an update entity or Proxmox VE's binary sensor, and the count when there is one
+    updates: homelabNum(hass, h.entities.updates),
+    update: homelabOn(hass, h.entities.update) === true || (homelabNum(hass, h.entities.updates) ?? 0) > 0,
   }));
   const guests = [...of("guest_vm"), ...of("guest_lxc")].map((g) => ({
     ...g,
@@ -206,14 +221,18 @@ export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
 
   const shownGuests = showStopped ? guests : guests.filter((g) => g.up);
   const shownContainers = showStopped ? containers : containers.filter((c) => c.up);
-  const alerts = [
+  const all = [
     ...hosts.filter((h) => !h.up).map((h) => ({ kind: "host", item: h })),
+    ...hosts.filter((h) => h.up && h.update).map((h) => ({ kind: "host_update", item: h })),
     ...containers.filter((c) => !c.up).map((c) => ({ kind: "container", item: c })),
     ...nas.filter((n) => !n.healthy || n.disks.some((d) => !d.ok || d.hot)).map((n) => ({ kind: "nas", item: n })),
     ...ups.filter((u) => u.onBattery).map((u) => ({ kind: "ups", item: u })),
     ...services.filter((s) => s.status === "down").map((s) => ({ kind: "service", item: s })),
     ...certificates.filter((c) => c.days !== null && c.days <= certDays).map((c) => ({ kind: "certificate", item: c })),
     ...backups.filter((b) => b.late || b.failed).map((b) => ({ kind: "backup", item: b })),
-  ];
-  return { hosts, guests, shownGuests, containers, shownContainers, dockerHosts, nas, ups, services, proxies, backups, certificates, alerts, certDays };
+  ].map((a) => ({ ...a, key: homelabAlertKey(a.kind, a.item.name) }));
+  // The alerts dismissed from the overview (#21) are not counted
+  const dismissed = new Set(settings.dismissed_alerts || []);
+  const alerts = all.filter((a) => !dismissed.has(a.key));
+  return { hosts, guests, shownGuests, containers, shownContainers, dockerHosts, nas, ups, services, proxies, backups, certificates, alerts, dismissed, certDays };
 };

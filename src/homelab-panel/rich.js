@@ -7,6 +7,7 @@ import { homelabAgo, homelabBar, homelabBytes, homelabDuration, homelabEsc, home
 import { HOMELAB_BK_MAX_AGE, homelabBackupState } from "./backup.js";
 import { homelabContainerStats, homelabDockerClass, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
 import { homelabNasSvg, homelabUid } from "./drawings.js";
+import { homelabAlertKey } from "./model.js";
 
 const homelabRichPct = (v, lang) => (v === null || v === undefined ? "—" : `${homelabFmt(v, lang, v < 10 ? 1 : 0)} %`);
 const homelabRichLevel = (v, warn, crit) => (v === null ? "" : v >= crit ? "crit" : v >= warn ? "warn" : "ok");
@@ -353,27 +354,42 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
   // What needs attention, the worst first, each with its action
   const act = (op, entity, name, label, cls, a = "press") => homelabRichBtn(c, a, entity, name, op, label, cls);
   const att = [];
-  for (const h of m.hosts.filter((x) => !x.up)) att.push(["crit", `<b>${homelabEsc(h.name)}</b> · ${homelabEsc(t("offline"))}`, ""]);
+  // Each row: [level, text, action, key] — the key names the alert for dismissing it (#21)
+  const key = homelabAlertKey;
+  for (const h of m.hosts.filter((x) => !x.up)) att.push(["crit", `<b>${homelabEsc(h.name)}</b> · ${homelabEsc(t("offline"))}`, "", key("host", h.name)]);
   for (const env of envs)
     for (const ct of env.containers) {
       const x = homelabContainerStats(hass, ct);
-      if (x.cls === "crit" && (c.showStopped || x.unhealthy)) att.push(["crit", `<b>${homelabEsc(ct.name)}</b> · ${homelabEsc(x.unhealthy ? t("unhealthy") : t("st_stopped"))}`, x.toggle && !x.on ? act("start", x.toggle, ct.name, t("start"), "danger", "toggle") : ""]);
+      if (x.cls === "crit" && (c.showStopped || x.unhealthy)) att.push(["crit", `<b>${homelabEsc(ct.name)}</b> · ${homelabEsc(x.unhealthy ? t("unhealthy") : t("st_stopped"))}`, x.toggle && !x.on ? act("start", x.toggle, ct.name, t("start"), "danger", "toggle") : "", key("container", ct.name)]);
     }
-  if (!envs.length) for (const x of m.containers.filter((y) => !y.up)) att.push(["crit", `<b>${homelabEsc(x.name)}</b> · ${homelabEsc(t("st_stopped"))}`, act("start", x.entities.start || x.entities.switch, x.name, t("start"), "danger", x.entities.start ? "press" : "toggle")]);
-  for (const s of m.services.filter((x) => x.status === "down")) att.push(["crit", `<b>${homelabEsc(s.name)}</b> · ${homelabEsc(t("svc_down"))}`, ""]);
+  if (!envs.length) for (const x of m.containers.filter((y) => !y.up)) att.push(["crit", `<b>${homelabEsc(x.name)}</b> · ${homelabEsc(t("st_stopped"))}`, act("start", x.entities.start || x.entities.switch, x.name, t("start"), "danger", x.entities.start ? "press" : "toggle"), key("container", x.name)]);
+  for (const s of m.services.filter((x) => x.status === "down")) att.push(["crit", `<b>${homelabEsc(s.name)}</b> · ${homelabEsc(t("svc_down"))}`, "", key("service", s.name)]);
   const bk = (sources || []).map((src) => ({ src, s: homelabBackupState(hass, src, c.now, started[src.key] || 0) }));
   for (const { src, s } of bk.filter((x) => x.s.status === "failed" || x.s.status === "late"))
-    att.push([s.status === "failed" ? "crit" : "warn", `<b>${homelabEsc(src.name)}</b> · ${homelabEsc(s.status === "failed" ? t("bk_failed") : t("bk_late"))}${s.last !== null ? ` · ${homelabEsc(homelabAgo((c.now - s.last) / 1000, c.strings))}` : ""}`, Array.isArray(src.run) || src.button ? `<button class="btn accent" data-bkrun="${homelabEsc(src.key)}">${homelabEsc(t("back_up"))}</button>` : ""]);
-  for (const { n, f } of nasFig.filter((x) => !x.f.healthy)) att.push(["warn", `<b>${homelabEsc(n.name)}</b> · ${homelabEsc(t("attention"))}`, ""]);
-  for (const u of m.ups.filter((x) => x.onBattery)) att.push(["warn", `<b>${homelabEsc(u.name)}</b> · ${homelabEsc(t("on_battery"))} · ${homelabEsc(homelabDuration(u.runtime, c.strings))}`, ""]);
-  for (const x of m.certificates.filter((y) => y.days !== null && y.days <= m.certDays)) att.push([x.days < 0 ? "crit" : "warn", `<b>${homelabEsc(x.name)}</b> · ${homelabEsc(x.days < 0 ? t("expired") : t("cert_in", { n: x.days }))}`, ""]);
+    att.push([s.status === "failed" ? "crit" : "warn", `<b>${homelabEsc(src.name)}</b> · ${homelabEsc(s.status === "failed" ? t("bk_failed") : t("bk_late"))}${s.last !== null ? ` · ${homelabEsc(homelabAgo((c.now - s.last) / 1000, c.strings))}` : ""}`, Array.isArray(src.run) || src.button ? `<button class="btn accent" data-bkrun="${homelabEsc(src.key)}">${homelabEsc(t("back_up"))}</button>` : "", key("backup", src.name)]);
+  for (const { n, f } of nasFig.filter((x) => !x.f.healthy)) att.push(["warn", `<b>${homelabEsc(n.name)}</b> · ${homelabEsc(t("attention"))}`, "", key("nas", n.name)]);
+  for (const u of m.ups.filter((x) => x.onBattery)) att.push(["warn", `<b>${homelabEsc(u.name)}</b> · ${homelabEsc(t("on_battery"))} · ${homelabEsc(homelabDuration(u.runtime, c.strings))}`, "", key("ups", u.name)]);
+  for (const x of m.certificates.filter((y) => y.days !== null && y.days <= m.certDays)) att.push([x.days < 0 ? "crit" : "warn", `<b>${homelabEsc(x.name)}</b> · ${homelabEsc(x.days < 0 ? t("expired") : t("cert_in", { n: x.days }))}`, "", key("certificate", x.name)]);
+  // A Proxmox host with packages to update (#20), with the count when the integration gives it
+  for (const h of m.hosts.filter((x) => x.up && x.update))
+    att.push(["warn", `<b>${homelabEsc(h.name)}</b> · ${homelabEsc(h.updates > 0 ? t("host_updates_n", { n: h.updates }) : t("update_os"))}`, "", key("host_update", h.name)]);
   const upd = envs.flatMap((env) => env.containers.filter((ct) => homelabContainerStats(hass, ct).update).map((ct) => ct.name));
   const updNames = upd.length ? upd : m.containers.filter((x) => x.update).map((x) => x.name);
-  if (updNames.length) att.push(["warn", `<b>${homelabEsc(t("updates_n", { n: updNames.length }))}</b> · ${homelabEsc(updNames.slice(0, 4).join(", "))}${updNames.length > 4 ? "…" : ""}`, `<button class="btn warn" data-review>${homelabEsc(t("review"))}</button>`]);
+  if (updNames.length) att.push(["warn", `<b>${homelabEsc(t("updates_n", { n: updNames.length }))}</b> · ${homelabEsc(updNames.slice(0, 4).join(", "))}${updNames.length > 4 ? "…" : ""}`, `<button class="btn warn" data-review>${homelabEsc(t("review"))}</button>`, key("updates", [...updNames].sort().join(","))]);
   att.sort((a, b) => (a[0] === b[0] ? 0 : a[0] === "crit" ? -1 : 1));
-  const attention = `<div class="card"><h3>${homelabEsc(t("needs_attention"))}<small>${att.length || ""}</small></h3><div class="rows">${
-    att.length ? att.map(([cls, text, btn]) => `<div class="row ${cls === "crit" ? "bad" : "mid"}"><span class="dot ${cls}"></span><span class="grow">${text}</span>${btn}</div>`).join("") : `<div class="row"><span class="dot ok"></span><span class="grow">${homelabEsc(t("no_problem"))}</span></div>`
-  }</div></div>`;
+  // Dismissed alerts (#21) leave the list and the count; a button at the foot shows them, each with Restore
+  const dismissed = m.dismissed || new Set();
+  const live = att.filter((a) => !dismissed.has(a[3]));
+  const ignored = att.filter((a) => dismissed.has(a[3]));
+  const hide = (k) => `<button class="btn ghost xs" data-dismiss="${homelabEsc(k)}" aria-label="${homelabEsc(t("dismiss"))}" title="${homelabEsc(t("dismiss"))}">✕</button>`;
+  const row = ([cls, text, btn, k]) => `<div class="row ${cls === "crit" ? "bad" : "mid"}"><span class="dot ${cls}"></span><span class="grow">${text}</span>${btn}${hide(k)}</div>`;
+  const ignoredRow = ([cls, text, , k]) => `<div class="row ignored"><span class="dot ${cls}"></span><span class="grow">${text}</span><button class="btn xs" data-restore="${homelabEsc(k)}">${homelabEsc(t("restore"))}</button></div>`;
+  const foot = ignored.length
+    ? `<div class="row ignfoot"><button class="btn ghost xs" data-ignored aria-expanded="${!!c.showIgnored}">${homelabEsc(t("ignored_n", { n: ignored.length }))}</button></div>${c.showIgnored ? ignored.map(ignoredRow).join("") : ""}`
+    : "";
+  const attention = `<div class="card"><h3>${homelabEsc(t("needs_attention"))}<small>${live.length || ""}</small></h3><div class="rows">${
+    live.length ? live.map(row).join("") : `<div class="row"><span class="dot ok"></span><span class="grow">${homelabEsc(t("no_problem"))}</span></div>`
+  }${foot}</div></div>`;
 
   // Resources over 24 hours
   const tiles = [];

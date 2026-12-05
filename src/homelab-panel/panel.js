@@ -164,6 +164,7 @@ export class HomelabPanel extends HTMLElement {
       now: Date.now(),
       diskTemp: this._settings?.disk_warning_temperature ?? 45,
       showStopped: this._settings?.show_stopped ?? true,
+      showIgnored: !!this._showIgnored,
       ct: this._ct,
     };
     // Dockhand environments and Portainer endpoints the inventory keeps (a source left out in the settings is not shown)
@@ -353,6 +354,15 @@ export class HomelabPanel extends HTMLElement {
     } else if (d.review !== undefined) {
       this._ct = { ...this._ct, problems: true };
       this._navigate("containers");
+    } else if (d.dismiss || d.restore) {
+      // An alert dismissed from "Needs attention", or brought back (#21): kept in the settings
+      const set = new Set(this._settings?.dismissed_alerts || []);
+      if (d.dismiss) set.add(d.dismiss);
+      else set.delete(d.restore);
+      this._save({ dismissed_alerts: [...set] });
+    } else if (d.ignored !== undefined) {
+      this._showIgnored = !this._showIgnored;
+      this._render(true);
     } else if (d.bkrun) {
       this._runBackup(d.bkrun);
     } else if (d.ctsort) {
