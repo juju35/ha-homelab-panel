@@ -463,4 +463,29 @@ export class HomelabPanel extends HTMLElement {
   }
 }
 
+// Home Assistant paints the custom panel's wrapper (ha-panel-custom) with the page color, as an inline style: make it
+// transparent, and drop the panel's own page tint while the theme paints a page background behind every page
+// (ha-panel-background), so that background shows behind the panel.
+{
+  const followThemeBackground = (el) =>
+    el.toggleAttribute("theme-background", getComputedStyle(el).getPropertyValue("--ha-panel-background").trim() !== "");
+  const connected = HomelabPanel.prototype.connectedCallback;
+  HomelabPanel.prototype.connectedCallback = function (...args) {
+    const wrapper = this.parentElement;
+    if (wrapper?.localName === "ha-panel-custom") wrapper.style.backgroundColor = "transparent";
+    followThemeBackground(this);
+    return connected?.apply(this, args);
+  };
+  const hass = Object.getOwnPropertyDescriptor(HomelabPanel.prototype, "hass");
+  Object.defineProperty(HomelabPanel.prototype, "hass", {
+    ...hass,
+    set(value) {
+      hass.set.call(this, value);
+      if (value?.themes !== this._themesSeen) {
+        this._themesSeen = value?.themes;
+        followThemeBackground(this);
+      }
+    },
+  });
+}
 if (!customElements.get("homelab-panel")) customElements.define("homelab-panel", HomelabPanel);
