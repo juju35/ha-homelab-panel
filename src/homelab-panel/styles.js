@@ -12,6 +12,8 @@ export const HOMELAB_STYLE = `
 .wrap.night { --hl-bg:var(--primary-background-color,#111418); --hl-tile:rgba(255,255,255,.05); --hl-line:rgba(255,255,255,.08);
   --hl-accent:#4FD0DA; --hl-accent-soft:rgba(79,208,218,.14); --hl-ok:#5FD39B; --hl-warn:#F5B451; --hl-crit:#F58A8A;
   --hl-ok-soft:rgba(95,211,155,.12); --hl-warn-soft:rgba(245,180,81,.12); --hl-crit-soft:rgba(245,138,138,.12); --hl-shadow:0 1px 2px rgba(0,0,0,.3); }
+/* a theme that paints a page background behind every page (ha-panel-background): let it show */
+:host([theme-background]) .wrap { background:transparent; }
 button { font:inherit; color:inherit; cursor:pointer; }
 .banner { position:relative; height:90px; overflow:hidden; }
 .banner .scene { position:absolute; inset:0; width:100%; height:90px; display:block; }
