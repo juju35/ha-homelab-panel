@@ -9,6 +9,7 @@ import { homelabBackupsRich, homelabContainersRich, homelabHistoryIds, homelabOv
 import { HOMELAB_DOCKER_SVG, HOMELAB_MDI_DOCKER, HOMELAB_MDI_HASS, HOMELAB_PVE_SVG, HOMELAB_UPS_SVG, homelabNasSvg, homelabSized, homelabUid } from "./drawings.js";
 import { homelabDevicesCard } from "./devices.js";
 import { HOMELAB_STYLE } from "./styles.js";
+import { homelabPanelFold } from "./fold.js";
 import { homelabBackups, homelabContainers, homelabHosts, homelabOverview, homelabServices, homelabSettings, homelabStorage } from "./tabs.js";
 
 // Contrast (ha-* charter: soft-shadowed cards): the cards stand out from the page and their rows from the cards, in a
@@ -209,10 +210,12 @@ export class HomelabPanel extends HTMLElement {
     const pill = this._inv ? homelabPill(alerts ? t("pill_alerts", { n: alerts }) : t("pill_ok"), alerts ? (m.alerts.some((a) => ["host", "service", "ups"].includes(a.kind)) ? "crit" : "warn") : "ok") : "";
     const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", m.ups.length && "UPS", m.services.length && "Uptime Kuma"].filter(Boolean).join(" · ");
     const scene = homelabScene({ width: Math.max(640, this.clientWidth || 1216), nas: m.nas.map((n) => ({ model: n.model, brand: n.brand })), ups: m.ups.length > 0 || !this._inv?.configured, rack: m.hosts.length > 0 || !this._inv?.configured, night });
-    const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(t(`tab_${k}`))}</button>`).join("");
+    const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(t(`tab_${k}`))}</button>`).join("");
     const focus = this.shadowRoot.activeElement?.dataset?.ct;
     const caret = focus ? this.shadowRoot.activeElement.selectionStart : null;
-    this.shadowRoot.innerHTML = `<style>${HOMELAB_STYLE}</style><div class="wrap${night ? " night" : ""}"><header class="banner">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    const folded = Boolean(this.hasAttribute?.("pf-folded"));
+    this.shadowRoot.innerHTML = `<style>${HOMELAB_STYLE}</style><div class="wrap${night ? " night" : ""}"><header class="banner">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    this._attachFold(folded);
     this._menu();
     // The search field keeps its focus and caret across the render its typing asked for
     if (focus) {
@@ -222,6 +225,48 @@ export class HomelabPanel extends HTMLElement {
         if (caret !== null) input.setSelectionRange(caret, caret);
       }
     }
+  }
+
+  connectedCallback() {
+    if (!this._fold && this.shadowRoot?.querySelector?.(".banner")) this._attachFold();
+  }
+
+  disconnectedCallback() {
+    this._fold?.detach();
+    this._fold = null;
+  }
+
+  /**
+   * The top bar folds on scroll into one sticky bar with the tabs as icon pills, as on the other ha-* panels (see
+   * homelabPanelFold). Attached again after every render (the page is rewritten), folded straight away if it was.
+   */
+  _attachFold(folded = false) {
+    this._fold?.detach();
+    this._fold = homelabPanelFold(this, {
+      top: ".banner",
+      tabs: ".tabs",
+      tab: "button[data-tab]",
+      key: (b) => b.dataset.tab,
+      icons: {
+        overview: "mdi:view-dashboard-outline",
+        hosts: "mdi:server",
+        containers: "mdi:docker",
+        storage: "mdi:nas",
+        services: "mdi:web-check",
+        backups: "mdi:backup-restore",
+        settings: "mdi:cog",
+      },
+      name: ".banner .htitle .n",
+      sub: ".banner .htitle .s",
+      icon: ".banner .hicon",
+      status: ".banner .htext .pill",
+      acts: ".banner .hbtn",
+      accent: "var(--hl-accent)",
+      // The panel's icons are outlined (stroke): no fill in the folded bar
+      css: '.pf-ic svg[fill="none"], .pf-acts svg[fill="none"] { fill:none; }',
+      folded,
+      menu: () => ({ hass: this._hass, narrow: this._narrow, show: true }),
+    });
   }
 
   /** The plan's drawings: the cards' own (Proxmox rack, Docker whale, each NAS from its model, the UPS). */
