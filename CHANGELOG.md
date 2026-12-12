@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3 - 2026-12-12
+
+### Fixes
+- **The top bar folds on scroll, as on the other ha-\* panels**: past a few pixels of scroll the illustrated bar and the text tabs fold into one sticky bar — icon, title and line, the tabs as round icon pills, the status pill and the refresh button — and unfold back at the top; the content does not jump. On a narrow screen the pills take a row of their own under the bar and the status pill turns into a dot.
+
 ## 1.3.2 - 2026-12-12
 
 ### Fixes
