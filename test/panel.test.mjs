@@ -398,3 +398,21 @@ test("settings › devices: the list, the selected device's readings, chosen one
   assert.match(add, /data-dvnew="device"/);
   assert.match(add, /<option value="nas">NAS<\/option>/);
 });
+
+test("charter: no filled button, tabs underlined, 10 px tiles, the confirmation at the top", () => {
+  const css = lib.HOMELAB_STYLE;
+  // Every rule that styles a button (outside of hover) leaves its face see-through; the banner's round button keeps
+  // its frosted face, the tiles that are buttons (gauges, counters, nodes) their tile background.
+  for (const [, sel, body] of css.matchAll(/([^{}]*(?:button|\.btn|\.chip)[^{}]*)\{([^}]*)\}/g)) {
+    if (/:hover|\.hbtn|\.gauge|\.count|\.pnode|\.drow|\.bkring/.test(sel)) continue;
+    const bg = body.match(/background(?:-color)?:\s*([^;]+)/);
+    if (bg) assert.match(bg[1].trim(), /^(none|transparent)$/, `${sel.trim()} is filled: ${bg[1]}`);
+  }
+  const rule = (sel) => css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.]/g, "\\.")} \\{([^}]*)\\}`))?.[1] ?? "";
+  assert.match(rule(".btn"), /border:1px solid color-mix\(in srgb, var\(--hl-text\) 18%, transparent\)/);
+  assert.match(rule(".btn"), /border-radius:18px/);
+  assert.match(rule(".btn.accent"), /border-color:color-mix\(in srgb, var\(--hl-accent\) 60%, transparent\)/);
+  assert.match(rule(".tabs button.on"), /border-bottom-color:var\(--hl-accent\)/);
+  for (const sel of [".row", ".tile", ".gauge", ".count", ".pnode"]) assert.match(rule(sel), /border-radius:10px/, sel);
+  assert.match(rule(".modal"), /place-items:start center/);
+});
