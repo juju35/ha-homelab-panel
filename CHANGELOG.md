@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2 - 2026-12-12
+
+### Fixes
+- Panel buttons: no filled button, like the ha-* cards — an outline at 18 % of the text colour on a see-through face, 18 px radius, 13 px medium text; the main action outlined in the accent colour, risky ones in red, the update review in amber; container sort filters and device filters outlined the same way (the picked one in the accent colour).
+- Tabs: grey text without an outline, the active one underlined in the accent colour (was a filled pill).
+- Tiles (rows, gauges, counters, disks, volumes, backups, overview nodes): 10 px corner radius.
+- The confirmation popup opens at the top of the panel instead of the middle of the screen.
+
 ## 1.3.1 - 2026-12-09
 
 ### Fixes

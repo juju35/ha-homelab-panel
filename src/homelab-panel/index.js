@@ -19,5 +19,6 @@ export { homelabContainerStats, homelabDockerEnvs, homelabDockerStats, homelabNa
 export { homelabBackupSources, homelabBackupState } from "./backup.js";
 export { homelabBackupsRich, homelabContainersRich, homelabStorageRich } from "./rich.js";
 export { homelabScene } from "./scene.js";
+export { HOMELAB_STYLE } from "./styles.js";
 export { HOMELAB_EDIT_ROLES, homelabDevicesCard, homelabEditorDevices } from "./devices.js";
 export { HomelabPanel } from "./panel.js";
