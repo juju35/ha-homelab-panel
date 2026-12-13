@@ -221,10 +221,10 @@ def _proxmox_kind(device: dr.DeviceEntry) -> str:
     return "host"
 
 
-# Dockhand and Portainer type their devices by model: the environment (Dockhand) or endpoint (Portainer), its
-# containers, and other devices (stacks, schedules, groups…) that are neither and stay out of the panel.
+# Dockhand, Portainer and Arcane type their devices by model: the environment (Dockhand/Arcane) or endpoint
+# (Portainer), its containers, and other devices (stacks, compose projects, schedules, groups…) that stay out.
 DOCKER_HOST_MODELS = ("environment", "endpoint")
-DOCKER_MODEL_PLATFORMS = ("dockhand", "portainer")
+DOCKER_MODEL_PLATFORMS = ("dockhand", "portainer", "arcane")
 
 
 def _docker_kind(device: dr.DeviceEntry | None, entries: list[er.RegistryEntry], platform: str) -> str | None:

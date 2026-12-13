@@ -3,7 +3,7 @@
 // (model, temperature, state, hours) and fans, with its restart and shutdown buttons; per Docker host its CPU and
 // memory over 24 hours, containers running, counters, stacks and containers (search, sort, attention only) with
 // their start / stop, restart and image update buttons. Every value read from a state is escaped (homelabEsc).
-import { homelabAgo, homelabBar, homelabBytes, homelabDuration, homelabEsc, homelabFmt, homelabNum, homelabState, homelabValue } from "./core.js";
+import { HOMELAB_PLATFORM_NAMES, homelabAgo, homelabBar, homelabBytes, homelabDuration, homelabEsc, homelabFmt, homelabNum, homelabState, homelabValue } from "./core.js";
 import { HOMELAB_BK_MAX_AGE, homelabBackupState } from "./backup.js";
 import { homelabContainerStats, homelabDockerClass, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
 import { homelabNasSvg, homelabUid } from "./drawings.js";
@@ -219,7 +219,7 @@ const homelabEnvCard = (c, env, i) => {
   ]
     .map(([k, label]) => `<button data-ctsort="${k}" class="${c.ct.sort === k ? "on" : ""}">${homelabEsc(label)}</button>`)
     .join("")}<button data-ctproblems class="${c.ct.problems ? "on" : ""}">${homelabEsc(t("only_problems"))}</button></div></div>`;
-  const facts = [homelabChip(env.source === "dockhand" ? "Dockhand" : "Portainer"), homelabChip(st.version ? `Docker ${st.version}` : ""), homelabChip(st.platform)].join("");
+  const facts = [homelabChip(HOMELAB_PLATFORM_NAMES[env.source] || env.source), homelabChip(st.version ? `Docker ${st.version}` : ""), homelabChip(st.platform)].join("");
   return `<div class="card"><h3>${homelabEsc(env.name)}<span class="chips">${facts}</span></h3><div class="gauges">${gauges}</div>${counts ? `<div class="counts">${counts}</div>` : ""}${stacks ? `<div class="k sect">${homelabEsc(t("stacks"))}</div><div class="rows">${stacks}</div>` : ""}${env.containers.length ? `<div class="k sect">${homelabEsc(t("k_containers"))}</div>${tools}<div class="rows">${rows || `<div class="row"><span class="dot ok"></span><span class="grow">${homelabEsc(t("no_problem"))}</span></div>`}</div>` : ""}</div>`;
 };
 

@@ -298,6 +298,48 @@ test("Docker environments: Dockhand's stacks and containers, their figures", () 
   assert.equal(kuma.cls, "ok");
 });
 
+test("Docker environments: Arcane's compose projects as stacks, host memory, health and running sensors", () => {
+  const st = {};
+  const en = {};
+  const dv = {};
+  const dev = (id, name, model, via = null) => (dv[id] = { id, name, model, via_device_id: via });
+  const ent = (entity_id, device_id, translation_key, state, attributes = {}) => {
+    en[entity_id] = { entity_id, device_id, platform: "arcane", translation_key };
+    st[entity_id] = { entity_id, state: String(state), attributes };
+  };
+  dev("env", "Lab", "Environment");
+  dev("prj", "Project web", "Compose project", "env");
+  dev("app", "Container app", "Container", "prj");
+  dev("db", "Container db", "Container", "env");
+  ent("sensor.lab_host_cpu", "env", "host_cpu", 21, { unit_of_measurement: "%" });
+  ent("sensor.lab_host_memory", "env", "host_memory_percent", 40, { unit_of_measurement: "%" });
+  ent("sensor.lab_host_memory_used", "env", "host_memory_used", 6.4, { unit_of_measurement: "GB" });
+  ent("sensor.lab_host_memory_total", "env", "host_memory_total", 16, { unit_of_measurement: "GB" });
+  ent("sensor.lab_containers", "env", "containers_total", 2);
+  ent("sensor.lab_containers_running", "env", "containers_running", 1);
+  ent("sensor.lab_containers_update_available", "env", "containers_update_available", 1);
+  ent("sensor.lab_docker_version", "env", "docker_version", "28.1.1");
+  ent("sensor.lab_arcane_version", "env", "arcane_version", "1.9.0");
+  ent("sensor.web_status", "prj", "project_status", "running");
+  ent("switch.web", "prj", null, "on");
+  ent("sensor.app_state", "app", "container_state", "running");
+  ent("binary_sensor.app_healthy", "app", "container_healthy", "off");
+  ent("switch.app", "app", null, "on");
+  ent("binary_sensor.db_running", "db", "container_running", "off");
+  const hass = { states: st, entities: en, devices: dv };
+  const [env] = lib.homelabDockerEnvs(hass);
+  assert.equal(env.source, "arcane");
+  assert.deepEqual(env.stacks.map((s) => [s.name, s.entities._switch]), [["Project web", "switch.web"]]);
+  assert.deepEqual(env.containers.map((c) => c.name), ["Container app", "Container db"]);
+  assert.equal(env.entities._switch, undefined, "no switch on the environment");
+  const s = lib.homelabDockerStats(hass, env);
+  assert.deepEqual([s.cpu, s.mem, s.used, s.total, s.containers, s.running, s.updates, s.version], [21, 40, 6.4e9, 16e9, 2, 1, 1, "28.1.1"]);
+  const app = lib.homelabContainerStats(hass, env.containers[0]);
+  assert.deepEqual([app.state, app.unhealthy, app.cls, app.toggle], ["running", true, "crit", "switch.app"]);
+  const db = lib.homelabContainerStats(hass, env.containers[1]);
+  assert.deepEqual([db.state, db.cls], ["exited", "crit"]);
+});
+
 test("the rich Storage and Containers tabs, the image update asked first", async () => {
   const extra = { entities, devices };
   const storage = panel("/storage", extra).html();

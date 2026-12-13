@@ -186,6 +186,25 @@ async def test_dockhand_keeps_only_environments_and_containers(hass: HomeAssista
     assert set(items) == {"Nas", "Nas – Containers – web"}
 
 
+async def test_arcane_keeps_only_environments_and_containers(hass: HomeAssistant):
+    entry = _entry(hass, "arcane")
+    env = _device(hass, entry, "env_nas", "IDX6011PRO-BFDE", "Environment")
+    ctr = _device(hass, entry, "ctr_arcane", "Container arcane", "Container", via=env)
+    proj = _device(hass, entry, "prj_traefik", "Project traefik", "Compose project", via=env)
+    _entity(hass, entry, "sensor", "idx_containers_total", env, "containers_total")
+    _entity(hass, entry, "sensor", "idx_containers_running", env, "containers_running")
+    _entity(hass, entry, "sensor", "ctr_arcane_state", ctr, "container_state")
+    _entity(hass, entry, "switch", "ctr_arcane", ctr)
+    _entity(hass, entry, "sensor", "prj_traefik_status", proj, "project_status")
+    _entity(hass, entry, "switch", "prj_traefik", proj)
+
+    items = _by_name(async_inventory(hass, ["docker"]))
+    assert items["IDX6011PRO-BFDE"].kind == "docker_host"
+    assert items["Container arcane"].kind == "container"
+    # Compose projects are handled in the Containers tab as stacks, not as standalone items
+    assert set(items) == {"IDX6011PRO-BFDE", "Container arcane"}
+
+
 async def test_ugreen_parts_on_devices_of_their_own(hass: HomeAssistant):
     entry = _entry(hass, "ugreen")
     nas = _device(hass, entry, "nas", "ugreen-nas", "DXP480T Plus")

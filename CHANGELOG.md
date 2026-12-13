@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 - 2026-12-13
+
+### Features
+- **Docker: Arcane** ([ProfessorQuantumUniverse/Arcane-HA](https://github.com/ProfessorQuantumUniverse/Arcane-HA)) is a new source: its environments are Docker hosts, their compose projects are listed as stacks (state, services, update, start / stop) and their containers as containers (state, status, image, image update, restart, start / stop). The host's CPU and memory (used / total) come from its host sensors, the pending updates from its counter; a container is flagged unhealthy from its *Healthy* sensor, and its *Running* sensor gives its state when there is no state sensor (#31).
+
 ## 1.4.0 - 2026-12-13
 
 ### Features
