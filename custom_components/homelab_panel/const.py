@@ -1,7 +1,7 @@
 """Constants for the Homelab Panel integration."""
 
 DOMAIN = "homelab_panel"
-VERSION = "1.3.3"
+VERSION = "1.4.0"
 
 # Files served by the integration, and the sidebar panel (its own path, not /homelab_panel, so the frontend's panel
 # route never shadows the files)
@@ -10,7 +10,7 @@ PANEL_URL = f"{URL_BASE}/homelab-panel.js"
 I18N_URL = f"{URL_BASE}/i18n"
 PANEL_PATH = "homelab"
 PANEL_TITLE = "Homelab"
-PANEL_ICON = "mdi:server-network"
+PANEL_ICON = "mdi:server"
 # hass.data key of the panel's cached inventory (panel.py)
 INVENTORY_KEY = f"{DOMAIN}_inventory"
 
