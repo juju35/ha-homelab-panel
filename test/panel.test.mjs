@@ -589,3 +589,52 @@ test("#35: a recent VM can cover a missing HA backup, but a node timestamp alone
   assert.equal(chosen.length,1);
   assert.equal(lib.homelabBackupState(h,chosen[0],NOW).status,"ok");
 });
+
+test("Freebox artwork follows the hardware even when renamed", () => {
+  const wan = "sensor.router_connection_state";
+  const device = { name_by_user: "Salon" };
+  const h = {
+    entities: { [wan]: { entity_id: wan, device_id: "router", platform: "freebox" } },
+    states: { [wan]: { state: "up" } },
+    devices: { router: device },
+  };
+  const drawings = new Set();
+  for (const [model, id] of Object.entries({
+    "fbxgw9-r1": "ultra", "Freebox v8 (r1)": "pop", "Freebox Delta": "delta",
+    "Freebox Révolution": "revolution", "fbxgw2": "mini-4k",
+  })) {
+    device.model = model;
+    const box = lib.homelabRouter(h);
+    assert.equal(box.picture, "freebox-" + id);
+    const art = lib.homelabRouterArt(box);
+    assert.match(art, /^<svg .*aria-hidden="true"/);
+    drawings.add(art);
+  }
+  assert.equal(drawings.size, 5);
+});
+
+test("router artwork uses the provider and model with a safe WAN fallback", () => {
+  const wan = "sensor.router_connection_state";
+  const device = {};
+  const entry = { entity_id: wan, device_id: "router" };
+  const h = { entities: { [wan]: entry }, states: { [wan]: { state: "down" } }, devices: { router: device } };
+  for (const [platform, model, expected] of [
+    ["livebox", "Livebox 6", "livebox-6"], ["livebox", "Livebox S", "livebox-s"],
+    ["livebox", "KPN Box 12", "generic-hub"], ["sfrbox", "NB8", "sfr-box-8"],
+    ["sfr_box_plus", "NB6VAC", "sfr-nb6vac"], ["sfr_box", "Box 7", "sfr-box-7"],
+    ["bouygues", "Bbox Ultym", "bbox-ultym"], ["bbox", "Bbox Miami", "bbox-miami"],
+    ["bbox", "Bbox Fibre", "bbox-fibre"], ["starlink", "Dish", "generic-dish"],
+    ["fritz", "FRITZ!Box 6660", "generic-tower"], ["huawei_lte", "B525", "generic-mobile"],
+    ["sagemcom_fast", "F@st 4360", "generic-router"], ["upnp", "Livebox 5", "livebox-5"],
+  ]) {
+    entry.platform = platform;
+    device.model = model;
+    const box = lib.homelabRouter(h, { router_wan: wan });
+    assert.equal(box.picture, expected);
+    assert.match(lib.homelabRouterArt(box), /^<svg width="140"/);
+    assert.equal(box.alerts[0].level, "crit");
+  }
+  device.model = "Unknown";
+  entry.platform = "upnp";
+  assert.match(lib.homelabRouterArt(lib.homelabRouter(h, { router_wan: wan })), />WAN</);
+});
