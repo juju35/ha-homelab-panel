@@ -3,7 +3,7 @@
 ## 1.5.1 - 2026-12-15
 
 ### Fixes
-- **Synology DSM: the NAS is no longer shown in red with "off" nor flagged "needs attention" when it is safe** (#32): a binary sensor is read by its class — for a safety or problem sensor (Synology DSM's *Security status*, a disk's remaining life) off is healthy and on a problem — and the status pill says *healthy* or *needs attention* instead of the raw on / off.
+- **Synology DSM: the NAS is no longer shown in red with "off" nor flagged "needs attention" when it is safe** (#32): a binary sensor is read by its class — for a safety or problem sensor (Synology DSM's *Security status*, a disk's remaining life) off is healthy and on a problem, for a connectivity or running one the reverse, and without such a class both stay healthy as before — and the status pill says *healthy* or *needs attention* instead of the raw on / off.
 - **The readings chosen by hand in Settings → Devices come first**: a NAS's status, CPU, memory, temperature, uptime or update picked there now replaces what the registries give in the Storage tab and the overview (they were only used as a fallback).
 - **NAS CPU and memory found automatically are usages in %**: Synology DSM's *CPU utilization (total)* and *Memory usage (real)* are preferred; a load average or a size (the swap left, in MB) is never shown as a percentage.
 

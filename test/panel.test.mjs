@@ -447,6 +447,22 @@ test("a binary sensor's health follows its class: on is a problem for safety and
   assert.equal(nas().healthy, true);
   hass.states["binary_sensor.nas_backup_security_status"].state = "off";
   assert.equal(nas().healthy, false);
+  // Without a class that tells, on and off are both healthy, as before
+  delete hass.states["binary_sensor.nas_backup_security_status"].attributes.device_class;
+  assert.equal(nas().healthy, true);
+  hass.states["binary_sensor.nas_backup_security_status"].state = "on";
+  assert.equal(nas().healthy, true);
+});
+
+test("a NAS's CPU without a unit is a percentage, unless it is a load average", () => {
+  const { inv, hass } = homelabSynology32();
+  const nas = () => lib.homelabModel(inv, hass, inv.settings, NOW).nas.find((n) => n.id === "dev_nas2");
+  const load = hass.states["sensor.nas_backup_cpu_load_average_15_min"];
+  delete load.attributes.unit_of_measurement;
+  assert.equal(nas().cpu, null, "a load average without a unit is still no CPU usage");
+  hass.states["sensor.nas_backup_cpu"] = { entity_id: "sensor.nas_backup_cpu", state: "42", attributes: {} };
+  inv.items.find((i) => i.id === "dev_nas2").entities.cpu = "sensor.nas_backup_cpu";
+  assert.equal(nas().cpu, 42);
 });
 
 test("a NAS's CPU and memory are percentages only, never a size or a load average (#32)", () => {

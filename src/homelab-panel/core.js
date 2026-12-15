@@ -316,19 +316,25 @@ export const homelabOn = (hass, id) => {
 };
 
 // The binary sensor classes whose on state is the problem (Synology DSM's security status is a safety sensor): off is
-// the healthy state (#32)
+// the healthy state (#32); and those whose on state is the healthy one (connected, running, powered)
 const HOMELAB_ON_IS_PROBLEM = new Set(["problem", "safety", "battery", "carbon_monoxide", "cold", "gas", "heat", "moisture", "smoke", "tamper", "update"]);
-/** A binary sensor read as health: true (healthy), false (a problem), null when it is no binary sensor or has no state. */
+const HOMELAB_ON_IS_HEALTHY = new Set(["connectivity", "running", "power", "plug"]);
+/** A binary sensor read as health: true (healthy), false (a problem), null when it is no binary sensor or has no state.
+ * Without a class that tells, on and off are both healthy, as the panel always read them. */
 export const homelabBinaryHealthy = (hass, id) => {
   if (!id?.startsWith("binary_sensor.")) return null;
   const on = homelabOn(hass, id);
   if (on === null) return null;
-  return HOMELAB_ON_IS_PROBLEM.has(homelabState(hass, id)?.attributes?.device_class) ? !on : on;
+  const cls = homelabState(hass, id)?.attributes?.device_class;
+  if (HOMELAB_ON_IS_PROBLEM.has(cls)) return !on;
+  return HOMELAB_ON_IS_HEALTHY.has(cls) ? on : true;
 };
-/** A percentage: the numeric state of a sensor in % (or without a unit), never a size or a load average (#32). */
+/** A percentage: the numeric state of a sensor in %, or without a unit unless it is a load average; never a size (#32). */
 export const homelabPctNum = (hass, id) => {
   const n = homelabNum(hass, id);
-  return n !== null && (homelabState(hass, id)?.attributes?.unit_of_measurement ?? "%") === "%" ? n : null;
+  if (n === null) return null;
+  const unit = homelabState(hass, id)?.attributes?.unit_of_measurement;
+  return unit === "%" || ((unit === undefined || unit === null || unit === "") && !/load/i.test(id)) ? n : null;
 };
 
 /** A number in the language's format, with at most `max` decimals. */
