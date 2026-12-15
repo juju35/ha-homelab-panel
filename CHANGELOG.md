@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 - 2026-12-15
+
+### Features
+- Add router monitoring and configurable backup sources for the Home Assistant VM.
+
 ## 1.5.1 - 2026-12-15
 
 ### Fixes

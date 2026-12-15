@@ -563,3 +563,29 @@ test("charter: no filled button, tabs underlined, 10 px tiles, the confirmation 
   for (const sel of [".row", ".tile", ".gauge", ".count", ".pnode"]) assert.match(rule(sel), /border-radius:10px/, sel);
   assert.match(rule(".modal"), /place-items:start center/);
 });
+
+test("#34: Freebox ports are monitored only on request, and the address stays private", () => {
+  const ids = ["sensor.freebox_connection_state","sensor.external_ip","binary_sensor.port_2","button.reboot"];
+  const h = { entities:{},states:{} };
+  ids.forEach((entity_id,i) => {
+    h.entities[entity_id] = {entity_id,device_id:"box",platform:"freebox"};
+    h.states[entity_id] = {state:["up","192.0.2.1","off","unknown"][i],attributes:{}};
+  });
+  const box = lib.homelabRouter(h);
+  assert.equal(box.restart,"button.reboot");
+  assert.equal(box.alerts.length,0);
+  assert.doesNotMatch(JSON.stringify(box.readings),/192\.0/);
+  assert.equal(lib.homelabRouter(h,{router_ports:ids[2]}).alerts.length,1);
+  h.states[ids[0]].state="down";
+  assert.equal(lib.homelabRouter(h).alerts[0].level,"crit");
+});
+
+test("#35: a recent VM can cover a missing HA backup, but a node timestamp alone cannot", () => {
+  const id = "sensor.node_pve_last_backup";
+  const h = { states:{[id]:{state:new Date(NOW-3600000).toISOString()}} };
+  const src = [{platform:"backup",parts:{last:"sensor.ha"}},{platform:"proxmoxve",parts:{last:id},name:"pve"}];
+  assert.equal(lib.homelabSelectBackups(h,src,{backup_source:"auto"},NOW).length,2);
+  const chosen = lib.homelabSelectBackups(h,src,{backup_source:"both",backup_vm:id},NOW);
+  assert.equal(chosen.length,1);
+  assert.equal(lib.homelabBackupState(h,chosen[0],NOW).status,"ok");
+});

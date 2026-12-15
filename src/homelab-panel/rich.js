@@ -7,6 +7,7 @@ import { HOMELAB_PLATFORM_NAMES, homelabAgo, homelabBar, homelabBinaryHealthy, h
 import { HOMELAB_BK_MAX_AGE, homelabBackupState } from "./backup.js";
 import { homelabContainerStats, homelabDockerClass, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
 import { homelabNasSvg, homelabUid } from "./drawings.js";
+import { homelabRouterArt, homelabRouterDetail } from "./router.js";
 import { homelabAlertKey } from "./model.js";
 
 const homelabRichPct = (v, lang) => (v === null || v === undefined ? "—" : `${homelabFmt(v, lang, v < 10 ? 1 : 0)} %`);
@@ -264,7 +265,7 @@ export const homelabBackupsRich = (c, sources, started = {}) => {
   const ago = (ms) => homelabAgo(ms / 1000, c.strings);
   const kpi = (label, value, cls = "") => `<div class="tile"><span class="k">${homelabEsc(label)}</span><b class="${cls}">${homelabEsc(value)}</b></div>`;
   const summary = `<div class="card"><h3>${homelabEsc(t("backups"))}<span class="pill ${HOMELAB_BK_CLS[worst] === "run" ? "ok" : HOMELAB_BK_CLS[worst] || "na"}"><i></i>${homelabEsc(t(`bk_${worst}`))}</span></h3><div class="pair bkk">${[
-    kpi(t("newest"), newest ? ago(c.now - newest) : t("never"), newest && c.now - newest > HOMELAB_BK_MAX_AGE ? "warn" : ""),
+    kpi(t("newest"), newest ? ago(c.now - newest) : t("never"), newest && c.now - newest > (items[0].s.limit || HOMELAB_BK_MAX_AGE) ? "warn" : ""),
     kpi(t("bk_failed"), String(failed), failed ? "crit" : ""),
     kpi(t("bk_late"), String(late), late ? "warn" : ""),
     kpi(t("next"), nexts.length ? t("in_time", { time: homelabDuration((Math.min(...nexts) - c.now) / 1000, c.strings) }) : "—"),
@@ -275,6 +276,7 @@ export const homelabBackupsRich = (c, sources, started = {}) => {
       const cls = HOMELAB_BK_CLS[s.status];
       const frac = s.status === "failed" || s.status === "late" ? 1 : s.age === null ? 0 : 1 - s.age / s.limit;
       const line = [
+        src.dates,
         s.last !== null ? `${t("last")} ${ago(c.now - s.last)}` : t("never"),
         s.size !== null ? homelabBytes(s.size, lang) : "",
         s.next !== null && s.next > c.now ? `${t("next")} ${t("in_time", { time: homelabDuration((s.next - c.now) / 1000, c.strings) })}` : "",
@@ -336,6 +338,8 @@ const homelabPlanNode = (pic, name, lines, cls, label, tab) =>
 export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
   const { t, lang, hass } = c;
   const nodes = [];
+  const box = c.box;
+  if (box) nodes.push(homelabPlanNode(homelabRouterArt(box), box.name, box.rates, box.up ? "ok" : "crit", "WAN · " + t(box.up ? "online" : "offline"), "router"));
   if (m.hosts.length) {
     const up = m.hosts.filter((h) => h.up).length;
     const guests = m.guests.filter((g) => g.up).length;
@@ -368,6 +372,7 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
   const att = [];
   // Each row: [level, text, action, key] — the key names the alert for dismissing it (#21)
   const key = homelabAlertKey;
+  for (const a of box?.alerts || []) att.push([a.level, `<b>${homelabEsc(box.name)}</b> · ${homelabEsc(a.label)} · ${homelabEsc(t(a.level === "crit" ? "offline" : "attention"))}`, "", key("router", a.id)]);
   for (const h of m.hosts.filter((x) => !x.up)) att.push(["crit", `<b>${homelabEsc(h.name)}</b> · ${homelabEsc(t("offline"))}`, "", key("host", h.name)]);
   for (const env of envs)
     for (const ct of env.containers) {
@@ -438,7 +443,7 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
   for (const { src, s } of bk.sort((a, b) => a.src.name.localeCompare(b.src.name))) {
     const cls = { failed: "crit", late: "warn", running: "", unknown: "", ok: "" }[s.status];
     const frac = s.status === "failed" || s.status === "late" ? 1 : s.age === null ? 0 : 1 - s.age / s.limit;
-    const line = [s.last !== null ? homelabAgo((c.now - s.last) / 1000, c.strings) : t("never"), s.size !== null ? homelabBytes(s.size, lang) : "", s.next !== null && s.next > c.now ? `${t("next")} ${t("in_time", { time: homelabDuration((s.next - c.now) / 1000, c.strings) })}` : ""].filter(Boolean).join(" · ");
+    const line = [src.dates, s.last !== null ? homelabAgo((c.now - s.last) / 1000, c.strings) : t("never"), s.size !== null ? homelabBytes(s.size, lang) : "", s.next !== null && s.next > c.now ? `${t("next")} ${t("in_time", { time: homelabDuration((s.next - c.now) / 1000, c.strings) })}` : ""].filter(Boolean).join(" · ");
     rows.push(`<div class="bkr ${cls === "crit" ? "bad" : cls === "warn" ? "mid" : ""}"><span class="bkring-b">${s.running ? '<span class="bkspin"></span>' : homelabBkRing(frac, cls)}</span><div class="grow"><div class="ctn"><b>${homelabEsc(src.name)}</b></div><div class="muted ctd">${homelabEsc(line)}</div></div><span class="chip ${cls || "ok"}">${homelabEsc(t(`bk_${s.status}`))}</span></div>`);
   }
   if (!bk.length)
@@ -450,7 +455,8 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
     rows.push(`<div class="row ${cls === "crit" ? "bad" : cls === "warn" ? "mid" : ""}"><span class="grow">${homelabEsc(x.name)}</span><span class="end ${cls}">${homelabEsc(x.days === null ? "—" : x.days < 0 ? t("expired") : t("in_days", { n: x.days }))}</span></div>`);
   }
   const health = rows.length ? `<div class="card"><h3>${homelabEsc(t("backups_power"))}</h3><div class="rows">${rows.join("")}</div></div>` : "";
-  return `${plan}<div class="ovgrid"><div class="ovcol">${attention}${resources}</div><div class="ovcol">${services}${health}</div></div>`;
+  const detail = box && c.routerOpen ? homelabRouterDetail(box, act("restart", box.restart, box.name, t("restart"), "danger")) : "";
+  return `${plan}${detail}<div class="ovgrid"><div class="ovcol">${attention}${resources}</div><div class="ovcol">${services}${health}</div></div>`;
 };
 
 /** The entities whose last 24 hours the overview draws. */
