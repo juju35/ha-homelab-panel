@@ -1,10 +1,12 @@
 // What the panel shows, from the inventory (which entity is which) and the states: each host, machine, container,
 // NAS, UPS, service, backup and certificate with its values, and the alerts the header counts.
 import {
+  homelabBinaryHealthy,
   homelabBytesOf,
   homelabDaysUntil,
   homelabNum,
   homelabOn,
+  homelabPctNum,
   homelabSince,
   homelabState,
   homelabValue,
@@ -132,7 +134,9 @@ export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
         const temp = homelabNum(hass, d.entities.temperature);
         // A problem sensor (Unraid's disk health): on is a problem
         const problem = homelabOn(hass, d.entities.problem) === true;
-        return { ...d, temp, ok: !problem && (st === null || HOMELAB_HEALTHY.test(st)), hot: temp !== null && temp > diskTemp, state: st };
+        // A binary sensor by its class (Synology DSM's remaining life is a safety sensor: on is a problem), else its word
+        const healthy = homelabBinaryHealthy(hass, d.entities.status) ?? (st === null || HOMELAB_HEALTHY.test(st));
+        return { ...d, temp, ok: !problem && healthy, hot: temp !== null && temp > diskTemp, state: st };
       });
     const volumes = items
       .filter((v) => v.kind === "volume" && v.parent === n.id)
@@ -151,14 +155,16 @@ export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
       ...n,
       brand: HOMELAB_NAS_PLATFORM_BRAND[n.platform] || null,
       up: homelabAvailable(hass, n),
-      healthy: status === null || HOMELAB_HEALTHY.test(status),
+      // A binary sensor by its class (Synology DSM's security status is a safety sensor: off is safe, #32), else its word
+      healthy: homelabBinaryHealthy(hass, n.entities.status) ?? (status === null || HOMELAB_HEALTHY.test(status)),
       status,
       pct: sized.length ? (used / total) * 100 : (homelabPctOf(hass, n.entities.volume, n.entities.volume_used, n.entities.volume_total) ?? volumes[0]?.pct ?? null),
       used: used ?? volumes[0]?.used ?? null,
       total: total ?? volumes[0]?.total ?? null,
       temp: homelabNum(hass, n.entities.temperature),
-      cpu: homelabNum(hass, n.entities.cpu),
-      ram: homelabNum(hass, n.entities.ram),
+      // Percentages only: a size (Synology DSM's available swap) or a load average is no usage (#32)
+      cpu: homelabPctNum(hass, n.entities.cpu),
+      ram: homelabPctNum(hass, n.entities.ram),
       disks,
       volumes,
     };

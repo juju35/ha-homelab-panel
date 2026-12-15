@@ -3,7 +3,7 @@
 // (model, temperature, state, hours) and fans, with its restart and shutdown buttons; per Docker host its CPU and
 // memory over 24 hours, containers running, counters, stacks and containers (search, sort, attention only) with
 // their start / stop, restart and image update buttons. Every value read from a state is escaped (homelabEsc).
-import { HOMELAB_PLATFORM_NAMES, homelabAgo, homelabBar, homelabBytes, homelabDuration, homelabEsc, homelabFmt, homelabNum, homelabState, homelabValue } from "./core.js";
+import { HOMELAB_PLATFORM_NAMES, homelabAgo, homelabBar, homelabBinaryHealthy, homelabBytes, homelabDuration, homelabEsc, homelabFmt, homelabNum, homelabPctNum, homelabState, homelabValue } from "./core.js";
 import { HOMELAB_BK_MAX_AGE, homelabBackupState } from "./backup.js";
 import { homelabContainerStats, homelabDockerClass, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
 import { homelabNasSvg, homelabUid } from "./drawings.js";
@@ -35,6 +35,16 @@ const homelabHealth = (v) => {
   if (/sync|rebuild|repair|check|scrub|verif|expand|migrat|initial/i.test(v)) return "warn";
   return "crit";
 };
+/** A NAS's status: the server status of its detail when it has a state, else the inventory's status; a binary sensor
+ * reads by its class (Synology DSM's security status: off is safe) and says healthy / needs attention (#32). */
+const homelabNasStatus = (c, s, n) => {
+  const id = homelabValue(c.hass, s.server_status) !== null ? s.server_status : n.entities?.status;
+  const value = homelabValue(c.hass, id);
+  if (value === null) return { text: null, cls: "" };
+  const healthy = homelabBinaryHealthy(c.hass, id);
+  if (healthy !== null) return { text: c.t(healthy ? "healthy" : "attention"), cls: healthy ? "ok" : "crit" };
+  return { text: value, cls: homelabHealth(value) };
+};
 const homelabChip = (text, cls = "") => (text ? `<span class="chip ${cls}">${homelabEsc(text)}</span>` : "");
 
 /** A tile with its value, label and the last 24 hours behind it (data-more opens the entity's more-info). */
@@ -59,11 +69,12 @@ const homelabNasCard = (n, d, c, i) => {
   const s = d.scalars;
   const val = (id) => homelabValue(hass, id);
   const num = (id) => homelabNum(hass, id);
-  const cpu = num(s.cpu_usage) ?? n.cpu;
+  const pct = (id) => homelabPctNum(hass, id);
+  const cpu = pct(s.cpu_usage) ?? n.cpu;
   const ramUsed = homelabSizeOf(hass, s.ram_used);
   const ramTotal = homelabSizeOf(hass, s.ram_total);
   const ramAvail = homelabSizeOf(hass, s.ram_available);
-  const ram = num(s.ram_usage) ?? (ramUsed !== null && ramTotal ? (100 * ramUsed) / ramTotal : ramAvail !== null && ramTotal ? (100 * (ramTotal - ramAvail)) / ramTotal : n.ram);
+  const ram = pct(s.ram_usage) ?? (ramUsed !== null && ramTotal ? (100 * ramUsed) / ramTotal : ramAvail !== null && ramTotal ? (100 * (ramTotal - ramAvail)) / ramTotal : n.ram);
   const ramPair = ramTotal ? `${homelabBytes(ramUsed ?? (ramAvail !== null ? ramTotal - ramAvail : (ram ?? 0) * ramTotal / 100), lang)} / ${homelabBytes(ramTotal, lang)}` : "";
   const cpuTemp = num(s.cpu_temp);
   const sysTemp = num(s.sys_temp) ?? n.temp;
@@ -73,8 +84,8 @@ const homelabNasCard = (n, d, c, i) => {
   const runtimeSec = runtime === null ? null : runtime * ({ min: 60, h: 3600, d: 86400 }[homelabState(hass, s.runtime)?.attributes?.unit_of_measurement] ?? 1);
   const boot = s.boot ? Date.parse(val(s.boot) || "") : Number.NaN;
   const uptime = runtimeSec ?? (Number.isFinite(boot) ? (c.now - boot) / 1000 : null);
-  const status = val(s.server_status) ?? n.status;
-  const statusCls = homelabHealth(status) || (n.healthy ? "ok" : "warn");
+  const { text: status, cls } = homelabNasStatus(c, s, n);
+  const statusCls = cls || (n.healthy ? "ok" : "warn");
   const update = val(s.update);
   const hasUpdate = update !== null && /^(on|true)$/i.test(update);
   const facts = [
@@ -296,18 +307,19 @@ export const homelabNasFigures = (c, n) => {
       } else if (pct === null) pct = homelabNum(c.hass, v.used_pct);
     }
   if (used !== null && total) pct = (100 * used) / total;
-  const status = homelabValue(c.hass, s.server_status);
+  // The detail's server status (or the one chosen by hand), else the inventory's health and the disks'
+  const status = homelabValue(c.hass, s.server_status) !== null ? homelabNasStatus(c, s, n) : { text: null };
   return {
     pct: pct ?? n.pct,
     used: used ?? n.used,
     total: total ?? n.total,
     temp: homelabNum(c.hass, s.sys_temp) ?? homelabNum(c.hass, s.cpu_temp) ?? n.temp,
-    cpu: homelabNum(c.hass, s.cpu_usage) ?? n.cpu,
-    ram: homelabNum(c.hass, s.ram_usage) ?? n.ram,
+    cpu: homelabPctNum(c.hass, s.cpu_usage) ?? n.cpu,
+    ram: homelabPctNum(c.hass, s.ram_usage) ?? n.ram,
     cpuId: s.cpu_usage || n.entities.cpu,
     downId: s.lan_down,
     down: homelabRateOf(c.hass, s.lan_down),
-    healthy: status === null ? n.healthy && !n.disks.some((k) => !k.ok || k.hot) : homelabHealth(status) !== "crit",
+    healthy: status.text === null ? n.healthy && !n.disks.some((k) => !k.ok || k.hot) : status.cls !== "crit",
   };
 };
 

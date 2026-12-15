@@ -128,6 +128,38 @@ async def test_nas_with_disks_and_volumes(hass: HomeAssistant):
     assert items["Volume 1"].entities["used_pct"] == used
 
 
+async def test_synology_cpu_and_memory_in_percent(hass: HomeAssistant):
+    """#32: the total CPU utilisation and the real memory usage, not the 15-minute load average or the swap left."""
+    entry = _entry(hass, "synology_dsm")
+    nas = _device(hass, entry, "nas", "ds918", "DS918+")
+    _entity(hass, entry, "sensor", "ds918_cpu_15min_load", nas, "cpu_15min_load")
+    _entity(hass, entry, "sensor", "ds918_cpu_user_load", nas, "cpu_user_load")
+    cpu = _entity(hass, entry, "sensor", "ds918_cpu_total_load", nas, "cpu_total_load")
+    _entity(hass, entry, "sensor", "ds918_memory_available_real", nas, "memory_available_real")
+    _entity(hass, entry, "sensor", "ds918_memory_available_swap", nas, "memory_available_swap")
+    ram = _entity(hass, entry, "sensor", "ds918_memory_real_usage", nas, "memory_real_usage")
+    _entity(hass, entry, "sensor", "ds918_memory_total_real", nas, "memory_total_real")
+    status = _entity(hass, entry, "binary_sensor", "ds918_status", nas, "status")
+
+    entities = _by_name(async_inventory(hass, ["nas"]))["ds918"].entities
+    assert entities["cpu"] == cpu
+    assert entities["ram"] == ram
+    assert entities["status"] == status
+
+
+async def test_nas_without_usage_sensors_skips_load_and_sizes(hass: HomeAssistant):
+    """Without a usage in %, a load average or a size of swap / available memory is never the CPU or the memory."""
+    entry = _entry(hass, "synology_dsm")
+    nas = _device(hass, entry, "nas", "ds918", "DS918+")
+    _entity(hass, entry, "sensor", "ds918_cpu_15min_load", nas, "cpu_15min_load")
+    _entity(hass, entry, "sensor", "ds918_memory_available_swap", nas, "memory_available_swap")
+    _entity(hass, entry, "sensor", "ds918_temperature", nas, "temperature")
+
+    entities = _by_name(async_inventory(hass, ["nas"]))["ds918"].entities
+    assert "cpu" not in entities
+    assert "ram" not in entities
+
+
 async def test_docker(hass: HomeAssistant):
     entry = _entry(hass, "portainer")
     host = _device(hass, entry, "env1", "local", "Environment")

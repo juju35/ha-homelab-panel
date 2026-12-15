@@ -169,10 +169,13 @@ async def test_devices_chosen_by_hand(hass: HomeAssistant, hass_ws_client):
 
     res = await call({"type": f"{DOMAIN}/inventory"})
     assert [i["entities"] for i in res["items"] if i["id"] == tower.id] == [{"cpu": cpu}]
+    assert [i["manual"] for i in res["items"] if i["id"] == tower.id] == [[]]
     # The CPU from another sensor: shown in the panel, the automatic one kept for the editor
     res = await call({"type": f"{DOMAIN}/update_device", "item_id": tower.id, "entities": {"cpu": "sensor.box_cpu"}})
     item = next(i for i in res["items"] if i["id"] == tower.id)
     assert item["entities"]["cpu"] == "sensor.box_cpu"
+    # The roles chosen by hand are named on the item: the panel reads them first (#32)
+    assert item["manual"] == ["cpu"]
     editor = next(d for d in res["devices"] if d["id"] == tower.id)
     assert editor["auto"] == {"cpu": cpu} and editor["chosen"] == {"cpu": "sensor.box_cpu"}
     assert entry.options["devices"] == {tower.id: {"entities": {"cpu": "sensor.box_cpu"}}}
