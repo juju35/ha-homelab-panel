@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "1.5.0";
+export const HOMELAB_PANEL_VERSION = "1.5.1";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "backups", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -313,6 +313,28 @@ export const homelabOn = (hass, id) => {
   if (/^(on|online|running|up|healthy|ok|normal|good|true|1|active|started|home)$/.test(s)) return true;
   if (/^(off|offline|stopped|down|exited|dead|paused|false|0|inactive|error|failed|crashed|unhealthy)$/.test(s)) return false;
   return null;
+};
+
+// The binary sensor classes whose on state is the problem (Synology DSM's security status is a safety sensor): off is
+// the healthy state (#32); and those whose on state is the healthy one (connected, running, powered)
+const HOMELAB_ON_IS_PROBLEM = new Set(["problem", "safety", "battery", "carbon_monoxide", "cold", "gas", "heat", "moisture", "smoke", "tamper", "update"]);
+const HOMELAB_ON_IS_HEALTHY = new Set(["connectivity", "running", "power", "plug"]);
+/** A binary sensor read as health: true (healthy), false (a problem), null when it is no binary sensor or has no state.
+ * Without a class that tells, on and off are both healthy, as the panel always read them. */
+export const homelabBinaryHealthy = (hass, id) => {
+  if (!id?.startsWith("binary_sensor.")) return null;
+  const on = homelabOn(hass, id);
+  if (on === null) return null;
+  const cls = homelabState(hass, id)?.attributes?.device_class;
+  if (HOMELAB_ON_IS_PROBLEM.has(cls)) return !on;
+  return HOMELAB_ON_IS_HEALTHY.has(cls) ? on : true;
+};
+/** A percentage: the numeric state of a sensor in %, or without a unit unless it is a load average; never a size (#32). */
+export const homelabPctNum = (hass, id) => {
+  const n = homelabNum(hass, id);
+  if (n === null) return null;
+  const unit = homelabState(hass, id)?.attributes?.unit_of_measurement;
+  return unit === "%" || ((unit === undefined || unit === null || unit === "") && !/load/i.test(id)) ? n : null;
 };
 
 /** A number in the language's format, with at most `max` decimals. */

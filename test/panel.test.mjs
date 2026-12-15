@@ -390,6 +390,111 @@ test("the overview: the plan, what needs attention with its action, resources, s
   assert.doesNotMatch(html, /undefined|NaN|\[object Object\]/);
 });
 
+// Synology DSM's NAS as the reporter of #32 has it: the security status a safety binary sensor (off is safe), the swap
+// available in MB and the 15-minute load average besides the CPU and memory usage in %
+const homelabSynology32 = (status = "off") => {
+  const inv = clone(inventory);
+  const st = clone(states);
+  const ents = clone(entities);
+  const add = (id, key, state, attributes = {}) => {
+    st[id] = { entity_id: id, state, attributes, last_updated: st["sensor.nas_backup_temperature"].last_updated };
+    ents[id] = { entity_id: id, device_id: "dev_nas2", platform: "synology_dsm", translation_key: key };
+  };
+  add("binary_sensor.nas_backup_security_status", "status", status, { device_class: "safety" });
+  add("sensor.nas_backup_memory_available_swap", "memory_available_swap", "6958", { unit_of_measurement: "MB" });
+  add("sensor.nas_backup_cpu_load_average_15_min", "cpu_15min_load", "1.2", { unit_of_measurement: "load" });
+  const nas = inv.items.find((i) => i.id === "dev_nas2");
+  nas.entities = { ...nas.entities, status: "binary_sensor.nas_backup_security_status", ram: "sensor.nas_backup_memory_available_swap", cpu: "sensor.nas_backup_cpu_load_average_15_min" };
+  return { inv, nas, hass: { states: st, entities: ents, devices, language: "en", themes: { darkMode: false } } };
+};
+const homelabTabOf = (inv, hass, tab) => {
+  const p = new lib.HomelabPanel();
+  p._hass = { ...hass, callService: async () => {}, callWS: async () => ({}) };
+  p._inv = inv;
+  p._settings = { ...inventory.settings };
+  p._route = { path: `/${tab}` };
+  p._render(true);
+  return p.shadowRoot.innerHTML;
+};
+const homelabStorageOf = (inv, hass) => {
+  const html = homelabTabOf(inv, hass, "storage");
+  return html.slice(html.indexOf("nas-backup"));
+};
+const homelabNasAttention = (inv, hass) => /<b>nas-backup<\/b> · needs attention/.test(homelabTabOf(inv, hass, "overview"));
+
+test("a Synology DSM security status off is healthy, on needs attention (#32)", () => {
+  const { inv, hass } = homelabSynology32("off");
+  const nas = (h) => lib.homelabModel(inv, h, inv.settings, NOW).nas.find((n) => n.id === "dev_nas2");
+  assert.equal(nas(hass).healthy, true);
+  assert.equal(lib.homelabModel(inv, hass, inv.settings, NOW).alerts.some((a) => a.kind === "nas" && a.item.id === "dev_nas2"), false);
+  assert.equal(lib.homelabNasDetail(hass, inv.items.find((i) => i.id === "dev_nas2"), inv.items).scalars.server_status, "binary_sensor.nas_backup_security_status");
+  const ok = homelabStorageOf(inv, hass);
+  assert.match(ok, /<span class="pill ok"><i><\/i>healthy<\/span>/);
+  assert.doesNotMatch(ok, /<span class="pill [a-z]+"><i><\/i>off</);
+  assert.equal(homelabNasAttention(inv, hass), false, "the overview does not ask to check it");
+  hass.states["binary_sensor.nas_backup_security_status"].state = "on";
+  assert.equal(homelabNasAttention(inv, hass), true);
+  assert.equal(nas(hass).healthy, false);
+  assert.match(homelabStorageOf(inv, hass), /<span class="pill crit"><i><\/i>needs attention<\/span>/);
+});
+
+test("a binary sensor's health follows its class: on is a problem for safety and problem sensors", () => {
+  const { inv, hass } = homelabSynology32("on");
+  const nas = () => lib.homelabModel(inv, hass, inv.settings, NOW).nas.find((n) => n.id === "dev_nas2");
+  hass.states["binary_sensor.nas_backup_security_status"].attributes.device_class = "problem";
+  assert.equal(nas().healthy, false);
+  hass.states["binary_sensor.nas_backup_security_status"].attributes.device_class = "connectivity";
+  assert.equal(nas().healthy, true);
+  hass.states["binary_sensor.nas_backup_security_status"].state = "off";
+  assert.equal(nas().healthy, false);
+  // Without a class that tells, on and off are both healthy, as before
+  delete hass.states["binary_sensor.nas_backup_security_status"].attributes.device_class;
+  assert.equal(nas().healthy, true);
+  hass.states["binary_sensor.nas_backup_security_status"].state = "on";
+  assert.equal(nas().healthy, true);
+});
+
+test("a NAS's CPU without a unit is a percentage, unless it is a load average", () => {
+  const { inv, hass } = homelabSynology32();
+  const nas = () => lib.homelabModel(inv, hass, inv.settings, NOW).nas.find((n) => n.id === "dev_nas2");
+  const load = hass.states["sensor.nas_backup_cpu_load_average_15_min"];
+  delete load.attributes.unit_of_measurement;
+  assert.equal(nas().cpu, null, "a load average without a unit is still no CPU usage");
+  hass.states["sensor.nas_backup_cpu"] = { entity_id: "sensor.nas_backup_cpu", state: "42", attributes: {} };
+  inv.items.find((i) => i.id === "dev_nas2").entities.cpu = "sensor.nas_backup_cpu";
+  assert.equal(nas().cpu, 42);
+});
+
+test("a NAS's CPU and memory are percentages only, never a size or a load average (#32)", () => {
+  const { inv, hass } = homelabSynology32();
+  const nas = lib.homelabModel(inv, hass, inv.settings, NOW).nas.find((n) => n.id === "dev_nas2");
+  assert.equal(nas.ram, null, "6958 MB of swap is no memory usage");
+  assert.equal(nas.cpu, null, "a load average is no CPU usage");
+  const html = homelabStorageOf(inv, hass);
+  assert.doesNotMatch(html, /6[ ,.]?958 %/);
+  assert.match(html, /<span class="gl">RAM<\/span><b>31 %<\/b>/, "the real memory usage in %");
+});
+
+test("a reading chosen by hand comes before the registries' one in the Storage tab and the overview (#32)", () => {
+  const { inv, hass, nas } = homelabSynology32("on");
+  hass.states["sensor.nas_backup_volume_1_status"].state = "normal";
+  hass.states["sensor.beszel_nas_backup_cpu"] = { entity_id: "sensor.beszel_nas_backup_cpu", state: "64", attributes: { unit_of_measurement: "%" } };
+  nas.entities.status = "sensor.nas_backup_volume_1_status";
+  nas.entities.cpu = "sensor.beszel_nas_backup_cpu";
+  nas.manual = ["cpu", "status"];
+  const d = lib.homelabNasDetail(hass, nas, inv.items);
+  assert.equal(d.scalars.server_status, "sensor.nas_backup_volume_1_status");
+  assert.equal(d.scalars.cpu_usage, "sensor.beszel_nas_backup_cpu");
+  assert.equal(d.scalars.ram_usage, "sensor.nas_backup_memory_usage_real", "a reading not chosen stays the registries'");
+  const html = homelabStorageOf(inv, hass);
+  assert.match(html, /<span class="pill ok"><i><\/i>normal<\/span>/);
+  assert.match(html, /<span class="gl">CPU<\/span><b>64 %<\/b>/);
+  assert.equal(homelabNasAttention(inv, hass), false, "the overview reads the status chosen by hand too");
+  // Without the choice, the security status (on: a problem) is read again
+  nas.manual = [];
+  assert.match(homelabStorageOf(inv, hass), /<span class="pill crit">/);
+});
+
 test("NAS detail: UGREEN's states found by their UGNAS id, whatever device holds them", () => {
   // The volume's entities on no device the inventory knows: still read, as ha-nas-card does
   const ents = Object.fromEntries(Object.entries(entities).filter(([, e]) => e.device_id !== "dev_nas1_v1"));

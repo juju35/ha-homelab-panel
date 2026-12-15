@@ -130,8 +130,16 @@ ROLES: dict[str, list[Rule]] = {
         ("volume_total", ("sensor",), r"volume_\d+_(total_size|size_total)($|_raw)"),
         ("volume_total", ("sensor",), r"(volume|storage|pool).*(size_total|total_size|total$|capacity)"),
         ("temperature", ("sensor",), r"temperature|(^|[_ ])temp($|[_ ])"),
-        ("cpu", ("sensor",), r"cpu"),
-        ("ram", ("sensor",), r"memory|ram"),
+        # A usage in % first (Synology DSM's total CPU utilisation and real memory usage, #32), then any CPU or memory
+        # sensor but a load average, a size of swap or of free / available / cached memory
+        ("cpu", ("sensor",), r"cpu_total_load|cpu_(usage|utili[sz]ation|percent)(?!_)"),
+        ("cpu", ("sensor",), r"^(?!.*(\d+_?min_load|load_av(era)?ge?|loadavg)).*cpu"),
+        (
+            "ram",
+            ("sensor",),
+            r"memory_real_usage|memory_(usage_)?percent|memory_percent_used|mem(ory)?_used_percent|(ram|memory)_usage(?!_)",
+        ),
+        ("ram", ("sensor",), r"^(?!.*(swap|available|total|size|cached|free|buffer)).*(memory|ram)"),
         ("uptime", ("sensor",), r"uptime|last_boot"),
         ("update", ("update", "binary_sensor"), r"update"),
     ],

@@ -80,6 +80,8 @@ def apply_overrides(
         auto = dict(item.get("entities") or {})
         chosen = {role: entity for role, entity in (choice.get("entities") or {}).items() if entity}
         item["entities"] = {**auto, **chosen}
+        # The roles chosen by hand: the panel reads them before what the registries give (#32)
+        item["manual"] = sorted(chosen)
         editor.append(
             {
                 "id": item["id"],

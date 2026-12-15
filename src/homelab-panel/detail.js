@@ -69,6 +69,9 @@ const HOMELAB_REG_DISK = {
   drive_smart_status: "status",
 };
 
+// The readings chosen by hand in Settings › Devices (the item's `manual` roles), to the slots of the detail they replace
+const HOMELAB_NAS_MANUAL = { status: "server_status", server_status: "server_status", cpu: "cpu_usage", ram: "ram_usage", temperature: "sys_temp", update: "update" };
+
 const homelabSet = (obj, key, id) => {
   if (!(key in obj)) obj[key] = id;
 };
@@ -158,6 +161,18 @@ export const homelabNasDetail = (hass, nas, items) => {
     }
     const byName = (a, b) => a.fallback.localeCompare(b.fallback, undefined, { numeric: true });
     if (vols.length || disks.length) out.pools = [{ volumes: vols.sort(byName), disks: disks.sort(byName), fallback: "" }];
+  }
+  // A reading chosen by hand comes before the one the registries give (#32)
+  for (const role of nas.manual || []) {
+    const id = nas.entities?.[role];
+    if (!id) continue;
+    if (role === "uptime") {
+      // A duration (a plain number) is a runtime, else a boot time (a date, which parseFloat would read as its year)
+      const value = homelabValue(hass, id);
+      const runtime = value !== null && Number.isFinite(Number(value));
+      delete out.scalars[runtime ? "boot" : "runtime"];
+      out.scalars[runtime ? "runtime" : "boot"] = id;
+    } else if (HOMELAB_NAS_MANUAL[role]) out.scalars[HOMELAB_NAS_MANUAL[role]] = id;
   }
   return out;
 };
