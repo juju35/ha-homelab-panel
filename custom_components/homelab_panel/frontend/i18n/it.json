@@ -214,5 +214,14 @@
   "role_requests": "Richieste",
   "role_last_attempt": "Ultimo tentativo",
   "role_state": "Stato",
-  "role_expiry": "Scadenza"
+  "role_expiry": "Scadenza",
+  "router_wan": "WAN sensor",
+  "router_ports": "Expected port sensors (comma-separated)",
+  "router_show_ip": "Show WAN IP",
+  "router_temp": "Router temperature warning (°C)",
+  "backup_source": "Backup source",
+  "backup_vm": "VM backup timestamp",
+  "backup_hours": "Maximum age (hours)",
+  "both": "Both",
+  "auto_mode": "Automatic"
 }

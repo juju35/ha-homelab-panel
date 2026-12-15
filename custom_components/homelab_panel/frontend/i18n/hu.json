@@ -214,5 +214,14 @@
   "role_requests": "Kérések",
   "role_last_attempt": "Utolsó kísérlet",
   "role_state": "Állapot",
-  "role_expiry": "Lejárat"
+  "role_expiry": "Lejárat",
+  "router_wan": "WAN sensor",
+  "router_ports": "Expected port sensors (comma-separated)",
+  "router_show_ip": "Show WAN IP",
+  "router_temp": "Router temperature warning (°C)",
+  "backup_source": "Backup source",
+  "backup_vm": "VM backup timestamp",
+  "backup_hours": "Maximum age (hours)",
+  "both": "Both",
+  "auto_mode": "Automatic"
 }

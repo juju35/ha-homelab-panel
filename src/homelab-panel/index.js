@@ -2,6 +2,7 @@
 // order into the single module the integration serves (custom_components/homelab_panel/frontend/homelab-panel.js).
 import "./core.js";
 import "./drawings.js";
+import "./router.js";
 import "./model.js";
 import "./detail.js";
 import "./backup.js";
@@ -18,7 +19,8 @@ export { HOMELAB_EN, HOMELAB_LANGS, HOMELAB_PANEL_VERSION, homelabAgo, homelabBy
 export { homelabNasSvg } from "./drawings.js";
 export { homelabAlertKey, homelabModel } from "./model.js";
 export { homelabContainerStats, homelabDockerEnvs, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
-export { homelabBackupSources, homelabBackupState } from "./backup.js";
+export { homelabRouter } from "./router.js";
+export { homelabSelectBackups, homelabBackupSources, homelabBackupState } from "./backup.js";
 export { homelabBackupsRich, homelabContainersRich, homelabStorageRich } from "./rich.js";
 export { homelabScene } from "./scene.js";
 export { HOMELAB_STYLE } from "./styles.js";

@@ -214,5 +214,14 @@
   "role_requests": "Requêtes",
   "role_last_attempt": "Dernière tentative",
   "role_state": "État",
-  "role_expiry": "Expiration"
+  "role_expiry": "Expiration",
+  "router_wan": "Capteur WAN",
+  "router_ports": "Capteurs de ports attendus (séparés par des virgules)",
+  "router_show_ip": "Afficher l’adresse IP WAN",
+  "router_temp": "Température limite de la box (°C)",
+  "backup_source": "Source de sauvegarde",
+  "backup_vm": "Dernière sauvegarde de la VM",
+  "backup_hours": "Âge maximal (heures)",
+  "both": "Les deux",
+  "auto_mode": "Automatique"
 }

@@ -89,6 +89,7 @@ tr:last-child td { border-bottom:0; }
 .empty { padding:28px 16px; text-align:center; color:var(--hl-muted); }
 .set { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid var(--hl-line); font-size:13.5px; }
 .set:last-child { border-bottom:0; }
+.set input[type=text], .set select { min-width:0; max-width:52%; padding:6px; border-radius:8px; border:1px solid var(--hl-line); background:var(--hl-card); color:var(--hl-text); }
 .set input[type=number] { width:64px; font:inherit; padding:4px 6px; border-radius:8px; border:1px solid var(--hl-line); background:var(--hl-card); color:var(--hl-text); }
 .set input[type=checkbox] { width:18px; height:18px; accent-color:#0E9AA7; }
 /* The confirmation at the top, not centred (ha-* charter). */

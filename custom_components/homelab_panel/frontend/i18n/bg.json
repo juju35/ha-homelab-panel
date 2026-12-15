@@ -214,5 +214,14 @@
   "role_requests": "Заявки",
   "role_last_attempt": "Последен опит",
   "role_state": "Състояние",
-  "role_expiry": "Изтичане"
+  "role_expiry": "Изтичане",
+  "router_wan": "WAN sensor",
+  "router_ports": "Expected port sensors (comma-separated)",
+  "router_show_ip": "Show WAN IP",
+  "router_temp": "Router temperature warning (°C)",
+  "backup_source": "Backup source",
+  "backup_vm": "VM backup timestamp",
+  "backup_hours": "Maximum age (hours)",
+  "both": "Both",
+  "auto_mode": "Automatic"
 }

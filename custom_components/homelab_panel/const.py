@@ -1,7 +1,7 @@
 """Constants for the Homelab Panel integration."""
 
 DOMAIN = "homelab_panel"
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 
 # Files served by the integration, and the sidebar panel (its own path, not /homelab_panel, so the frontend's panel
 # route never shadows the files)
@@ -51,6 +51,13 @@ CONF_DISMISSED = "dismissed_alerts"
 # settings, outside DEFAULTS.
 CONF_DEVICES = "devices"
 DEFAULTS = {
+    "router_wan": "",
+    "router_ports": "",
+    "router_show_ip": False,
+    "router_temp": 75,
+    "backup_source": "ha",
+    "backup_vm": "",
+    "backup_hours": 26,
     CONF_SOURCES: list(SOURCES),
     CONF_CONFIRM_ACTIONS: True,
     CONF_SHOW_STOPPED: True,

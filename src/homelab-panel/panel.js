@@ -1,10 +1,11 @@
 // The <homelab-panel> element: loads the inventory (homelab_panel/inventory), renders the header and the active tab
 // from the states, and handles the buttons (tabs, filters, actions with their confirmation, settings).
 import { HOMELAB_TABS, homelabEsc, homelabLang, homelabLoadStrings, homelabPill, homelabT, HOMELAB_EN } from "./core.js";
-import { homelabModel } from "./model.js";
+import { homelabRouter } from "./router.js";
+import { homelabAlertKey, homelabModel } from "./model.js";
 import { homelabScene } from "./scene.js";
 import { homelabDockerEnvs, homelabNasDetail } from "./detail.js";
-import { homelabBackupSources } from "./backup.js";
+import { homelabBackupState, homelabSelectBackups, homelabBackupSources } from "./backup.js";
 import { homelabBackupsRich, homelabContainersRich, homelabHistoryIds, homelabOverviewHistoryIds, homelabOverviewRich, homelabStorageRich } from "./rich.js";
 import { HOMELAB_DOCKER_SVG, HOMELAB_MDI_DOCKER, HOMELAB_MDI_HASS, HOMELAB_PVE_SVG, HOMELAB_UPS_SVG, homelabNasSvg, homelabSized, homelabUid } from "./drawings.js";
 import { homelabDevicesCard } from "./devices.js";
@@ -154,7 +155,9 @@ export class HomelabPanel extends HTMLElement {
     const t = (k, v) => this._t(k, v);
     const lang = this._lang();
     const m = homelabModel(this._inv, this._hass, this._settings);
+    const box = homelabRouter(this._hass, this._settings || {});
     const ctx = {
+      box, routerOpen: this._routerOpen,
       t,
       lang,
       strings: this._strings,
@@ -171,7 +174,15 @@ export class HomelabPanel extends HTMLElement {
     // Dockhand environments and Portainer endpoints the inventory keeps (a source left out in the settings is not shown)
     const hostIds = new Set(m.dockerHosts.map((d) => d.id));
     const envs = (homelabDockerEnvs(this._hass) || []).filter((e) => hostIds.has(e.id));
-    const bkSources = homelabBackupSources(this._hass);
+    const bkSources = homelabSelectBackups(this._hass, homelabBackupSources(this._hass), this._settings || {});
+    if (bkSources?.length) {
+      m.alerts = m.alerts.filter((a) => a.kind !== "backup");
+      for (const src of bkSources) {
+        const status = homelabBackupState(this._hass, src, ctx.now, this._bkStarted?.[src.key]).status;
+        if (["failed", "late"].includes(status) && !m.dismissed.has(homelabAlertKey("backup", src.name))) m.alerts.push({ kind: "backup", item: src });
+      }
+    }
+    for (const alert of box?.alerts || []) if (!m.dismissed.has(homelabAlertKey("router", alert.id))) m.alerts.push({kind: alert.level === "crit" ? "host" : "router", item: alert});
     // A tab with nothing to show is hidden once the inventory is known (overview and settings always stay)
     const has = {
       hosts: m.hosts.length || m.guests.length,
@@ -186,7 +197,7 @@ export class HomelabPanel extends HTMLElement {
     if (this._error === "denied") body = `<div class="card empty">${homelabEsc(t("denied"))}</div>`;
     else if (this._error) body = `<div class="card empty">${homelabEsc(t("error", { error: this._error }))}<br><br><button class="btn accent" data-retry>${t("retry")}</button></div>`;
     else if (!this._inv) body = `<div class="card empty">${t("loading")}</div>`;
-    else if (!this._inv.configured && tab !== "settings") body = `<div class="card empty">${homelabEsc(t("nothing"))}</div>`;
+    else if (!this._inv.configured && !box && !bkSources?.length && tab !== "settings") body = `<div class="card empty">${homelabEsc(t("nothing"))}</div>`;
     else
       body = {
         overview: () => (this._hass.entities ? homelabOverviewRich(m, ctx, envs, bkSources, this._bkStarted, this._planArt()) : homelabOverview(m, ctx)),
@@ -204,6 +215,7 @@ export class HomelabPanel extends HTMLElement {
         settings: () => `${homelabSettings(this._inv, this._settings || {}, ctx)}<div style="height:14px"></div>${homelabDevicesCard(this._inv, this._dev, ctx)}`,
       }[tab]();
     this._watch = tab === "overview" && this._hass.entities ? [...this._watchIds(m, ctx, envs, "storage"), ...this._watchIds(m, ctx, envs, "containers"), ...(bkSources || []).flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean)] : tab === "storage" || tab === "containers" ? this._watchIds(m, ctx, envs, tab) : tab === "backups" && bkSources ? bkSources.flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean) : [];
+    this._watch.push(...(box?.watch || []), ...(bkSources || []).flatMap((src) => src.watch || []));
     if (tab === "overview" && this._hass.entities) this._loadHistory(homelabOverviewHistoryIds(m, ctx, envs));
     if (tab === "storage" || tab === "containers") this._loadHistory(homelabHistoryIds(tab === "storage" ? m : { nas: [] }, ctx, tab === "containers" ? envs : []));
     const alerts = m.alerts.length;
@@ -393,7 +405,11 @@ export class HomelabPanel extends HTMLElement {
     const el = ev.composedPath().find((n) => n?.dataset && Object.keys(n.dataset).length);
     if (!el) return;
     const d = el.dataset;
-    if (d.tab) this._navigate(d.tab);
+    if (d.policy) return this._save({ backup_source: d.policy });
+    if (d.tab === "router") {
+      this._routerOpen = !this._routerOpen;
+      this._render(true);
+    } else if (d.tab) this._navigate(d.tab);
     else if (d.more !== undefined) {
       if (d.more) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: d.more }, bubbles: true, composed: true }));
     } else if (d.review !== undefined) {
@@ -486,7 +502,10 @@ export class HomelabPanel extends HTMLElement {
   _onChange(ev) {
     const el = ev.target;
     const d = el?.dataset || {};
-    if (d.src) {
+    if (d.setting) {
+      if (["backup_vm", "router_wan"].includes(d.setting) && el.value && !this._hass.states[el.value]) return;
+      this._save({ [d.setting]: el.value.trim() });
+    } else if (d.src) {
       const set = new Set(this._settings?.sources || []);
       if (el.checked) set.add(d.src);
       else set.delete(d.src);

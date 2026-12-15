@@ -187,12 +187,40 @@ export const homelabBackupState = (hass, src, now = Date.now(), started = 0) => 
     if (out.failed) out.failedAt = failure ?? attempt ?? homelabBkTime(st(p.status)?.last_changed);
   }
   if (started && now - started < 120e3 && (out.last ?? 0) < started) out.running = true;
-  out.limit = HOMELAB_BK_MAX_AGE;
+  out.limit = src.limit || HOMELAB_BK_MAX_AGE;
   out.age = out.last === null ? null : now - out.last;
   if (out.running) out.status = "running";
   else if (out.failed) out.status = "failed";
-  else if (out.last === null) out.status = "unknown";
+  else if (out.last === null || out.age < 0) out.status = src.required ? "late" : "unknown";
   else if (stale || out.age > out.limit || (out.next !== null && out.next < now - 3.6e6)) out.status = "late";
   else out.status = "ok";
   return out;
+};
+
+// A node-wide timestamp cannot identify the VM. Auto accepts only one
+// unambiguous HA guest. A manual association takes precedence.
+export const homelabSelectBackups = (hass, sources, settings = {}, now = Date.now()) => {
+  if (!sources) return sources;
+  const mode = settings.backup_source || "ha";
+  const limit = settings.backup_hours ? settings.backup_hours * 3600000 : HOMELAB_BK_MAX_AGE;
+  const all = sources.map((x) => ({ ...x, limit }));
+  if (mode === "ha") return all;
+  const native = all.find((s) => s.platform === "backup");
+  const candidates = all.filter((s) => HOMELAB_BK_PROXMOX.has(s.platform) && /^sensor\.(vm|qemu)_.*(haos|home_assistant)_.*last_backup$/.test(s.parts.last));
+  const id = settings.backup_vm || (mode === "auto" && candidates.length === 1 ? candidates[0].parts.last : "");
+  if (!id) return all;
+  const detected = all.find((s) => s.parts.last === id && s !== native);
+  const vm = { ...detected, name: "Proxmox VE · " + (detected?.name || id), key: id, parts: { ...detected?.parts, last: id }, limit, platform: "proxmoxve" };
+  const state = homelabBackupState(hass, vm, now);
+  if (mode === "auto" && state.status !== "ok") return all;
+  const both = mode === "both" && native;
+  const own = both && homelabBackupState(hass, native, now);
+  const preferHA = own && (own.status === "ok" && (state.status !== "ok" || own.last >= state.last) || state.status !== "ok" && own.status === "failed");
+  const selected = preferHA ? native : vm;
+  const stamp = (s) => s?.last ? new Date(s.last).toISOString().slice(0,16).replace("T"," ") + " UTC" : "—";
+  const combined = { ...selected, name: "Home Assistant · " + (preferHA ? "HA" : vm.name),
+    dates: both ? "HA " + stamp(own) + " · Proxmox VE " + stamp(state) : "",
+    watch: [native?.parts.last, native?.parts.attempt, id, vm.parts.status, vm.parts.failed].filter(Boolean),
+    required: true };
+  return [combined, ...all.filter((x) => x !== native && x !== detected)];
 };

@@ -205,3 +205,9 @@ MIT — see [LICENSE](https://github.com/juju35/ha-homelab-panel/blob/main/LICEN
 ## Support
 
 If this project is useful to you, you can [buy me a coffee](https://buymeacoffee.com/julienstep9) ☕
+
+### Home Assistant backups and the internet gateway
+
+In Settings, select the backup source and the maximum age in hours. Home Assistant keeps the original list. For Proxmox VE or Both, enter the last-success timestamp entity of the **guest running Home Assistant**. Both accepts either recent successful source and lists both dates. Automatic uses an explicitly associated timestamp or one uniquely named HAOS or Home Assistant VM. An entire node's backup timestamp is insufficient to identify a guest.
+
+On Overview, click the router to see its readings and restart button when available. Settings accepts a WAN state sensor to identify the router by device if discovery misses it. Enter only the port link sensors expected to be up, separated by commas. The public IP stays hidden unless enabled. Temperature warnings default to 75 °C. Available readings depend on the integration.
