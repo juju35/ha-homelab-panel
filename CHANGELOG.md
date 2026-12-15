@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1 - 2026-12-15
+
+### Fixes
+- Show model-specific Freebox, Livebox, SFR Box and Bbox artwork on the network map. Use device-specific illustrations for Starlink and other supported routers (#37).
+
 ## 1.6.0 - 2026-12-15
 
 ### Features
