@@ -638,3 +638,28 @@ test("router artwork uses the provider and model with a safe WAN fallback", () =
   entry.platform = "upnp";
   assert.match(lib.homelabRouterArt(lib.homelabRouter(h, { router_wan: wan })), />WAN</);
 });
+
+test("Portainer RAM shows container bytes without endpoint capacity and a percentage when known", () => {
+  const hass = { devices: { dev_docker: { id: "dev_docker", model: "Endpoint", name: "Local" } }, entities: {}, states: {} };
+  const sensor = (device_id, translation_key, state, unit) => {
+    const entity_id = `sensor.${device_id}_${translation_key}`;
+    hass.entities[entity_id] = { entity_id, device_id, platform: "portainer", translation_key };
+    hass.states[entity_id] = { entity_id, state, attributes: { unit_of_measurement: unit } };
+  };
+  sensor("dev_docker", "containers_count", "3");
+  for (const id of ["app", "db", "other"]) hass.devices[id] = { id, name: id, model: "Container", via_device_id: "dev_docker" };
+  sensor("app", "memory_usage", "195", "MB");
+  sensor("db", "memory_usage", "5000", "KB");
+  sensor("other", "memory_usage", "unavailable", "MB");
+  const tile = () => panel("/containers", hass).html();
+  assert.match(tile(), />RAM<\/span><b>200 MB<\/b>/);
+  assert.match(panel("/overview", hass).html(), />Local · RAM<\/span><b>200 MB<\/b>/);
+  sensor("app", "memory_usage", "0", "MB");
+  sensor("db", "memory_usage", "unknown", "KB");
+  assert.match(tile(), />RAM<\/span><b>0 B<\/b>/);
+  sensor("app", "memory_usage", "unavailable", "MB");
+  assert.match(tile(), />RAM<\/span><b>—<\/b>/);
+  sensor("app", "memory_usage", "200", "MB");
+  sensor("dev_docker", "memory_total", "400", "MB");
+  assert.match(tile(), />RAM<\/span><b>50 %<\/b>/);
+});
