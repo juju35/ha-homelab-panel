@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2 - 2026-12-17
+
+### Fixes
+- Show the sum of available container RAM readings on the Containers and Overview tabs when Portainer reports no endpoint memory capacity (#40).
+
 ## 1.6.1 - 2026-12-15
 
 ### Fixes

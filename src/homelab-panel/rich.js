@@ -11,6 +11,8 @@ import { homelabRouterArt, homelabRouterDetail } from "./router.js";
 import { homelabAlertKey } from "./model.js";
 
 const homelabRichPct = (v, lang) => (v === null || v === undefined ? "—" : `${homelabFmt(v, lang, v < 10 ? 1 : 0)} %`);
+// Portainer can report container usage without an endpoint capacity for the percentage.
+const homelabDockerRam = (st, lang) => (st.mem === null ? homelabBytes(st.used, lang) : homelabRichPct(st.mem, lang));
 const homelabRichLevel = (v, warn, crit) => (v === null ? "" : v >= crit ? "crit" : v >= warn ? "warn" : "ok");
 
 // A rate sensor in bytes per second, from its unit (B/s, kB/s, MiB/s, bit/s, Mbit/s…)
@@ -189,7 +191,7 @@ const homelabEnvCard = (c, env, i) => {
   const total = st.containers ?? env.containers.length;
   const gauges = [
     homelabGauge(c, st.cpuId, t("cpu"), homelabRichPct(st.cpu, lang), homelabRichLevel(st.cpu, 75, 90)),
-    homelabGauge(c, st.memId, t("ram"), homelabRichPct(st.mem, lang), homelabRichLevel(st.mem, 80, 92), 100, st.used && st.total ? `${homelabBytes(st.used, lang)} / ${homelabBytes(st.total, lang)}` : ""),
+    homelabGauge(c, st.memId, t("ram"), homelabDockerRam(st, lang), homelabRichLevel(st.mem, 80, 92), 100, st.used && st.total ? `${homelabBytes(st.used, lang)} / ${homelabBytes(st.total, lang)}` : ""),
     homelabGauge(c, env.entities.containers || env.entities._running, t("k_containers"), `${homelabFmt(running, lang)} / ${homelabFmt(total, lang)}`, total && running < total ? "warn" : "ok", 100, t("st_running")),
   ].join("");
   const counter = (id, label, value, cls = "") => (id && homelabState(hass, id) ? `<button class="count ${cls}" data-more="${homelabEsc(id)}"><b>${homelabEsc(value)}</b><span>${homelabEsc(label)}</span></button>` : "");
@@ -416,7 +418,7 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
   }
   for (const { env, st } of ctStats) {
     tiles.push(homelabGauge(c, st.cpuId, `${env.name} · ${t("cpu")}`, homelabRichPct(st.cpu, lang), homelabRichLevel(st.cpu, 75, 90)));
-    tiles.push(homelabGauge(c, st.memId, `${env.name} · ${t("ram")}`, homelabRichPct(st.mem, lang), homelabRichLevel(st.mem, 80, 92)));
+    tiles.push(homelabGauge(c, st.memId, `${env.name} · ${t("ram")}`, homelabDockerRam(st, lang), homelabRichLevel(st.mem, 80, 92)));
   }
   for (const { n, f } of nasFig) {
     if (f.cpuId) tiles.push(homelabGauge(c, f.cpuId, `${n.name} · ${t("cpu")}`, homelabRichPct(f.cpu, lang), homelabRichLevel(f.cpu, 75, 90)));
