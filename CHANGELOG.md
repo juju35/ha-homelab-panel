@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 - 2026-12-20
+
+### Changes
+- Show detailed monitoring data directly in full-width panel sections. Remove embedded Lovelace cards, their editors and repeated illustrated headers.
+- Use dividers for the overview, device lists and settings. Open System Hub from Applications when available.
+
 ## 2.0.0 - 2026-12-20
 
 ### Features

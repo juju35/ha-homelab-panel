@@ -1,79 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
-// Days and hours are formatted by Intl (NumberFormat units, RelativeTimeFormat): no counted noun to translate here.
 const STRINGS = {
   en: {
     certificates: "Certificates",
@@ -1530,21 +1454,6 @@ const STRINGS = {
   },
 };
 
-/*
- * Certificate Card for Home Assistant
- * https://github.com/juju35/ha-certificate-card
- *
- * Lovelace cards for the Certificate Expiry integration (core, cert_expiry): every monitored SSL/TLS certificate with
- * its expiry date and the days left, coloured against configurable thresholds and sorted by expiry. Optional basic DNS
- * checks from existing entities: DNS IP sensors (core, dnsip: is the host name resolved?) and connectivity binary
- * sensors such as Ping (is the host reachable?).
- * Domain names watched by the Whois integration (core, whois) are listed with their own expiry, next to the certificates.
- * Certificate Expiry, Whois and DNS IP entities are found through the entity registry (platform), so they work whatever
- * the Home Assistant language or entity ids.
- */
-
-const VERSION = "1.4.0";
-
 const ICONS = {
   // mdi:certificate
   certificate:
@@ -1568,37 +1477,6 @@ const ICONS = {
   collapse: "M19.5,3.09L15,7.59V4H13V11H20V9H16.41L20.91,4.5L19.5,3.09M4,13V15H7.59L3.09,19.5L4.5,20.91L9,16.41V20H11V13H4Z",
 };
 
-
-const LANGUAGES = [
-  ["en", "English"],
-  ["fr", "Français"],
-  ["de", "Deutsch"],
-  ["es", "Español"],
-  ["sr", "Српски"],
-  ["sr-Latn", "Srpski (latinica)"],
-  ["it", "Italiano"],
-  ["nl", "Nederlands"],
-  ["pt", "Português (Portugal)"],
-  ["pl", "Polski"],
-  ["ro", "Română"],
-  ["da", "Dansk"],
-  ["sv", "Svenska"],
-  ["bg", "Български"],
-  ["ru", "Русский"],
-  ["uk", "Українська"],
-  ["hu", "Magyar"],
-  ["sk", "Slovenčina"],
-  ["cs", "Čeština"],
-  ["sl", "Slovenščina"],
-  ["lv", "Latviešu"],
-  ["el", "Ελληνικά"],
-];
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-// The width of an element's whole text in fractional pixels, even while an ellipsis cuts it.
 const textWidth = (el) => {
   const range = document.createRange();
   range.selectNodeContents(el);
@@ -1616,9 +1494,6 @@ const lang = (hass, config) => {
 const t = (hass, config, key, vars = {}) =>
   String(STRINGS[lang(hass, config)][key] ?? STRINGS.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
-// Locale of the dates and numbers: Home Assistant's own language when its base matches the card's language
-// (keeps the region, e.g. de-CH or fr-CA), otherwise the card's language. Home Assistant's "pt" is European
-// Portuguese, which Intl would format as Brazilian, so bare "pt" becomes "pt-PT".
 const fmtLang = (hass, config) => {
   const l = lang(hass, config);
   const ha = hass && (hass.locale?.language || hass.language);
@@ -1626,16 +1501,18 @@ const fmtLang = (hass, config) => {
   return loc === "pt" ? "pt-PT" : loc;
 };
 
-// The time the card counts from. The screenshot harness pins it (window.__CERT_CARD_NOW__) so the captures do not
-// change every day.
 const now = () => globalThis.__CERT_CARD_NOW__ ?? Date.now();
 
 const DAY = 864e5;
+
 const HOUR = 36e5;
-// Days left drawn as a full bar: a Let's Encrypt certificate lives 90 days, a domain name is renewed every year.
+
 const BAR_DAYS = 90;
+
 const DOMAIN_BAR_DAYS = 365;
+
 const THRESHOLDS = { warning_days: 30, critical_days: 7 };
+
 const OFF = new Set(["unavailable", "unknown"]);
 
 const thresholds = (config) => {
@@ -1645,7 +1522,6 @@ const thresholds = (config) => {
   return [Math.max(warn, crit), crit];
 };
 
-// Compact days left, in the card's language: "12d", "12 j", "5h".
 const fmtLeft = (ms, loc) => {
   const unit = ms >= DAY ? "day" : "hour";
   const v = Math.max(0, Math.floor(ms / (unit === "day" ? DAY : HOUR)));
@@ -1656,7 +1532,6 @@ const fmtLeft = (ms, loc) => {
   }
 };
 
-// The time left in full words, for a domain name: "24 days", past a year in years ("1 year", "2 years").
 const fmtLong = (ms, loc) => {
   if (ms < DAY) return fmtLeft(ms, loc);
   const days = Math.floor(ms / DAY);
@@ -1668,7 +1543,6 @@ const fmtLong = (ms, loc) => {
   }
 };
 
-// "in 12 days", "tomorrow", "2 days ago": the language's own phrasing, under a day in hours.
 const fmtWhen = (ms, loc) => {
   const abs = Math.abs(ms);
   const [unit, size] = abs >= DAY ? ["day", DAY] : abs >= HOUR ? ["hour", HOUR] : ["minute", 6e4];
@@ -1680,7 +1554,6 @@ const fmtWhen = (ms, loc) => {
   }
 };
 
-// A duration, compact: "12 min", "3 h", "2 d".
 const fmtFor = (ms, loc) => {
   const abs = Math.max(0, ms);
   const [unit, size] = abs >= DAY ? ["day", DAY] : abs >= HOUR ? ["hour", HOUR] : ["minute", 6e4];
@@ -1700,18 +1573,17 @@ const fmtDate = (ms, loc, timeZone) => {
   }
 };
 
-// Same values, compared by identity: used to skip a render when nothing the card shows has changed.
 const sameSig = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
 
-// Patch the shadow DOM in place from the new HTML: nodes whose tag is unchanged are kept, so keyboard focus, hover
-// and CSS transitions survive an update, and only the changed text and attributes are written. Rows carry a data-key
-// (their entity id) and are matched by it, wherever they moved; nodes without a data-key are matched by position.
 const patchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
+
 const sameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+
 const place = (parent, node, ref) => {
   if (node === ref) return;
   try {
@@ -1721,6 +1593,7 @@ const place = (parent, node, ref) => {
   }
   parent.insertBefore(node, ref);
 };
+
 const patchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -1748,6 +1621,7 @@ const patchChildren = (cur, next) => {
   });
   while (cur.childNodes.length > fresh.length) cur.removeChild(cur.lastChild);
 };
+
 const morph = (root, html) => {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
@@ -1756,15 +1630,10 @@ const morph = (root, html) => {
 
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 
-// A click inside a dialog (more-info opened from the card, say) is not a click outside the card.
 const inDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
+
 const isOutside = (card, ev) => !ev.composedPath().includes(card) && !inDialog(ev);
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. It counts when the press and the release are both outside the card (a slider dragged out of the card
-// does not fold it), and a scroll does not count (the browser cancels the pointer). Keyboard clicks still go through
-// the click event. `tap(ev)` (press and release at the same spot) is for the tests.
 const watchOutside = (isOut, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -1795,20 +1664,13 @@ const watchOutside = (isOut, handler) => {
   };
 };
 
-// ---------------------------------------------------------------------------
-// Entities
-// ---------------------------------------------------------------------------
-
-// `entities` / `dns_entities` items: an entity id, or { entity, name }.
 const items = (list) =>
   (Array.isArray(list) ? list : [])
     .map((i) => (typeof i === "string" ? { entity: i } : i && typeof i.entity === "string" ? { entity: i.entity, name: i.name } : null))
     .filter(Boolean);
 
-// Entities of an integration, from the entity registry (whatever their ids and the language), in the given domain.
-// The registry scan is kept per registry object (Home Assistant replaces it only when the registry changes): the card
-// looks its entities up on every state change, which should not walk thousands of entries each time.
 const platformCache = new WeakMap();
+
 const byPlatform = (hass, platform, domain) => {
   const reg = hass?.entities;
   if (!reg) return [];
@@ -1826,8 +1688,6 @@ const byPlatform = (hass, platform, domain) => {
   return ids.filter((id) => hass.states?.[id]);
 };
 
-// The certificates the card lists: `entities` when set, else every Certificate Expiry sensor (from the registry,
-// else by its entity id when the registry is not there), minus `exclude`.
 const findCerts = (hass, config = {}) => {
   const exclude = new Set(Array.isArray(config.exclude) ? config.exclude : []);
   let list = items(config.entities);
@@ -1842,17 +1702,11 @@ const findCerts = (hass, config = {}) => {
   return list.filter((i) => !exclude.has(i.entity));
 };
 
-// The domain names: `domain_entities` when set, else every Whois "days until expiration" sensor (enabled by default,
-// it carries the expiry date and the registrar as attributes), minus `exclude`. The registry gives its translation key;
-// without it, the Whois sensor holding a number of days is the one.
 const isWhoisExpiry = (hass, id) => {
   const tk = hass.entities?.[id]?.translation_key;
   return tk ? tk === "days_until_expiration" : hass.states?.[id]?.attributes?.unit_of_measurement === "d";
 };
-// `domains` (YAML): a domain name with its checks — `domain`, its Whois sensor (`entity`, else the Whois row of that
-// name), `records` (entity ids or { entity, type }: a DNS IP sensor, a sensor holding a record), `answer` (a binary
-// sensor, or a sensor holding an HTTP code or up / down) and `response_time` (a sensor in ms or s). A domain with no
-// Whois sensor is listed all the same.
+
 const domainItems = (config) =>
   (Array.isArray(config?.domains) ? config.domains : [])
     .filter((d) => d && typeof d === "object" && (typeof d.domain === "string" || typeof d.entity === "string"))
@@ -1868,8 +1722,6 @@ const domainItems = (config) =>
       auto_renew: typeof d.auto_renew === "boolean" ? d.auto_renew : null,
     }));
 
-// The host an entity watches: its device's name (a DNS IP, Ping or Whois device is named after its host), else its
-// friendly name's first word, in lower case.
 const hostOf = (hass, id) => {
   const reg = hass?.entities?.[id];
   const dev = reg?.device_id ? hass.devices?.[reg.device_id] : null;
@@ -1877,8 +1729,6 @@ const hostOf = (hass, id) => {
   return String(name).trim().split(/\s+/)[0].toLowerCase();
 };
 
-// Checks found by themselves for a domain without `records` / `answer`: its DNS IP sensors (the domain itself), and
-// a Ping or Uptime Kuma binary sensor of the domain or its www.
 const autoChecks = (hass, domain) => {
   if (!domain) return { records: [], answer: null };
   const records = byPlatform(hass, "dnsip", "sensor")
@@ -1916,7 +1766,6 @@ const findDomains = (hass, config = {}) => {
   return out;
 };
 
-// A domain row's checks: those of `domains`, else the ones found by themselves.
 const withChecks = (hass, item, d) => {
   const auto = autoChecks(hass, item.domain);
   return {
@@ -1928,16 +1777,13 @@ const withChecks = (hass, item, d) => {
   };
 };
 
-// The entities of a domain row besides its expiry: what the render depends on.
 const domainEntities = (d) => [...(d.records || []).map((r) => r.entity), d.answer, d.response_time].filter(Boolean);
 
-// The DNS checks minus the records already shown on a domain's row.
 const withoutDomainRecords = (dns, domains) => {
   const used = new Set(domains.flatMap((d) => (d.records || []).map((r) => r.entity)));
   return dns.filter((i) => !used.has(i.entity));
 };
 
-// The DNS checks: `dns_entities` when set, else every DNS IP sensor.
 const findDns = (hass, config = {}) => {
   if (config.show_dns === false) return [];
   const list = items(config.dns_entities);
@@ -1946,8 +1792,6 @@ const findDns = (hass, config = {}) => {
 
 const SUFFIX = /\s*[-–·:]?\s*(cert(ificate)?\s*expiry(\s*timestamp)?|certificate expiration|expiration du certificat)\s*$/i;
 
-// Name of a row: `name` of the item, else the device name (a Certificate Expiry device is named after the host, a DNS
-// IP device after the host name), else the friendly name without its "Cert expiry" suffix.
 const nameOf = (hass, item) => {
   if (item.name) return item.name;
   const reg = hass?.entities?.[item.entity];
@@ -1958,16 +1802,13 @@ const nameOf = (hass, item) => {
   return fn?.replace(SUFFIX, "").trim() || fn || item.entity;
 };
 
-// A date attribute ("2027-06-12T10:00:00", no time zone with Whois: UTC), as ms, or NaN.
 const parseDate = (v) => (typeof v === "string" && v ? Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(v) || !v.includes("T") ? v : `${v}Z`) : Number.NaN);
 
-// One certificate or domain name: { entity, name, type, cls (ok, warn, crit, idle), kind, expiry (ms), left (ms), error,
-// registrar }. A timestamp sensor gives the expiry date; a numeric sensor (Whois, an older "days left" sensor) the days
-// left, or the exact date when it carries it (`expires`).
 const certInfo = (hass, config, item, at = now()) => {
   const info = expiryInfo(hass, config, item, at);
   return item.type === "domain" ? domainInfo(hass, item, info, at) : info;
 };
+
 const expiryInfo = (hass, config, item, at) => {
   const s = item.entity ? hass?.states?.[item.entity] : null;
   const base = { entity: item.entity, name: item.entity ? nameOf(hass, item) : item.name || item.domain || "", type: item.type || "cert", expiry: null, left: null, error: null, registrar: null };
@@ -1992,8 +1833,6 @@ const expiryInfo = (hass, config, item, at) => {
   return { ...info, cls: "ok", kind: "valid" };
 };
 
-// One record of a domain: resolved (ok) or missing (crit), with its type (A, AAAA, MX…: given, the DNS IP sensor's
-// query type, or A / AAAA from its name).
 const recordInfo = (hass, r) => {
   const d = dnsInfo(hass, r);
   const a = hass?.states?.[r.entity]?.attributes || {};
@@ -2001,8 +1840,6 @@ const recordInfo = (hass, r) => {
   return { entity: r.entity, type: String(type).toUpperCase(), cls: d.cls };
 };
 
-// Whether the domain answers: a binary sensor (on: up), or a sensor holding an HTTP code (2xx, 3xx: up) or up / down;
-// its response time (ms; a sensor in s is converted), and since when it is down.
 const answerInfo = (hass, item) => {
   const s = item.answer ? hass?.states?.[item.answer] : null;
   if (!s || OFF.has(s.state)) return null;
@@ -2023,8 +1860,6 @@ const answerInfo = (hass, item) => {
   return { up, code, ms: up && Number.isFinite(ms) ? Math.round(ms) : null, since: !up && Number.isFinite(since) ? since : null };
 };
 
-// A domain's row: its expiry (`info`) and its checks. A missing record turns it orange, no answer red; with no expiry
-// and no check it stays grey.
 const domainInfo = (hass, item, info) => {
   const records = (item.records || []).map((r) => recordInfo(hass, r)).filter((r) => r.cls !== "idle");
   const answer = answerInfo(hass, item);
@@ -2047,12 +1882,9 @@ const domainInfo = (hass, item, info) => {
   };
 };
 
-// Soonest expiry first; certificates with no date (unavailable, unknown) last, by name.
 const sortCerts = (certs) =>
   [...certs].sort((a, b) => (a.expiry ?? Number.POSITIVE_INFINITY) - (b.expiry ?? Number.POSITIVE_INFINITY) || a.name.localeCompare(b.name));
 
-// One DNS check: a sensor (DNS IP) holds the resolved address, empty (unknown) when the name does not resolve; a
-// binary sensor (Ping, connectivity) is on when the host answers.
 const dnsInfo = (hass, item) => {
   const s = hass?.states?.[item.entity];
   const base = { entity: item.entity, name: nameOf(hass, item), value: null };
@@ -2066,7 +1898,6 @@ const dnsInfo = (hass, item) => {
   return { ...base, cls: "ok", kind: "resolved", value: s.state };
 };
 
-// Overall status: the chip of the header and the tint of its icon, with the row it opens.
 const summary = (certs, dns) => {
   const first = (pred) => certs.find(pred);
   const pick = (cert, cls, key) => ({ cls, key, entity: cert?.entity });
@@ -2095,22 +1926,10 @@ const summary = (certs, dns) => {
 
 const problem = (c) => c.cls === "crit" || c.cls === "warn";
 
-// ---------------------------------------------------------------------------
-// Illustrated header: a certificate framed on the wall and a padlock on the desk, at the right of a 90 px banner
-// (a 200 × 80 picture above a 10 px desk strip, edge to edge). The left of the banner is plain wall: the icon, the
-// title and the status sit there. The picture follows the overall status (the padlock and the icon take its colour:
-// green, amber, red or grey):
-// - valid: gold seal, sparkles;
-// - expiring (expiring soon, DNS issue): an hourglass on the desk, its sand running;
-// - expired (expired, invalid): the padlock open, the certificate askew with a red stamp on it;
-// - idle (unknown, unavailable): grey padlock and seal, nothing moves.
-// ---------------------------------------------------------------------------
-
 const DEFAULTS = { illustration: true, illustration_theme: "auto" };
+
 const opt = (config, key) => config?.[key] ?? DEFAULTS[key];
 
-// Night picture: forced by illustration_theme, else Home Assistant's dark mode alone (a light theme keeps the day
-// picture after sunset).
 const isNight = (hass, config) => {
   const theme = opt(config, "illustration_theme");
   if (theme === "night") return true;
@@ -2118,11 +1937,9 @@ const isNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// A four-pointed sparkle centred on (x, y).
 const sparkle = (x, y, r, cls) =>
   `<path class="cc-spark ${cls}" d="M${x} ${y - r}L${x + r * 0.28} ${y - r * 0.28}L${x + r} ${y}L${x + r * 0.28} ${y + r * 0.28}L${x} ${y + r}L${x - r * 0.28} ${y + r * 0.28}L${x - r} ${y}L${x - r * 0.28} ${y - r * 0.28}Z"/>`;
 
-// The hourglass standing on the desk (expiring soon): sand running from the top bulb to the bottom one.
 const hourglass = (uid) => `<g class="cc-hourglass" transform="translate(183 80) scale(1.3)">
     <clipPath id="cc-top-${uid}"><path d="M-5 -21H5L0.6 -12.2H-0.6Z"/></clipPath>
     <clipPath id="cc-bot-${uid}"><path d="M-0.6 -11.8H0.6L5 -3H-5Z"/></clipPath>
@@ -2134,11 +1951,9 @@ const hourglass = (uid) => `<g class="cc-hourglass" transform="translate(183 80)
     <path class="cc-post" d="M-6 -21.6V-2.4M6 -21.6V-2.4"/>
   </g>`;
 
-// The picture shown for a status key of summary().
 const sceneKind = (key) =>
   ({ all_valid: "valid", all_ok: "valid", expiring: "expiring", renew_soon: "expiring", dns_issue: "expiring", expired: "expired", invalid: "expired", site_down: "expired" })[key] ?? "idle";
 
-// The whole picture; `uid` keeps each card's clip paths apart on a page with several cards.
 const certSceneSvg = (kind, uid) => {
   const crit = kind === "expired";
   // Open padlock: the shackle lifted and swung out on its right leg.
@@ -2166,7 +1981,6 @@ const certSceneSvg = (kind, uid) => {
   </svg>`;
 };
 
-// The banner: wall colour, desk strip, the picture's colours and animations, day and night.
 const SCENE_STYLE = `
   .banner { position: relative; overflow: hidden; height: 90px; --g: 10px; color: #10283f; background: #eef1f6;
             --lock: #43a047; --seal: #f5b400; }
@@ -2234,15 +2048,11 @@ const SCENE_STYLE = `
   @container (max-width: 299px) { .cc-scene { display: none; } .htext { right: 36px; } }
 `;
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const BASE_STYLE = `
   :host { --cc-accent: #2e7d32; --cc-ok: var(--success-color, #43a047); --cc-warn: var(--warning-color, #ffa600);
           --cc-crit: var(--error-color, #db4437); --cc-idle: var(--secondary-text-color, #9e9e9e); }
   :host { display: block; }
-  ha-card { overflow: hidden; container: cc-card / inline-size; }
+  article { overflow: hidden; container: cc-card / inline-size; }
   /* A size container has no content width: this empty, zero-height grid gives the card a natural width of 300 px with
      no minimum, so it still shrinks to its track in a grid or a flex row. */
   :host::before { content: ""; display: grid; grid-template-columns: minmax(0, 300px); height: 0; }
@@ -2310,7 +2120,6 @@ const BASE_STYLE = `
   .left.idle { color: var(--secondary-text-color); }
 `;
 
-// Appended last to every card style: with "reduce motion" set, bars and chevrons jump to their new value.
 const MOTION_STYLE = `
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -2365,28 +2174,6 @@ const FULL_STYLE = `
   .dtile .k { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dtile .v { font-size: 15px; font-weight: 700; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 `;
-
-const MINI_STYLE = `
-  .content { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  /* Name column, a bar of at least 24 px, the days left at their width. */
-  .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(24px, 72px) auto; align-items: center; gap: 8px; font-size: 13px; }
-  .row .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
-  .row .lbl span { overflow: hidden; text-overflow: ellipsis; }
-  .row .lbl .web { width: 12px; height: 12px; color: var(--c); margin: 0 -3px; }
-  @container (max-width: 229px) {
-    .row { grid-template-columns: minmax(0, 1fr) auto; }
-    .row .bar { display: none; }
-  }
-  .foot { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; flex-wrap: wrap; }
-  .foot span { display: inline-flex; align-items: center; gap: 4px; }
-  .foot .icon { width: 14px; height: 14px; }
-  .foot .warn, .foot .crit { color: var(--c); }
-  .foot .more { margin-left: auto; }
-`;
-
-// ---------------------------------------------------------------------------
-// Cards
-// ---------------------------------------------------------------------------
 
 let certUid = 0;
 
@@ -2484,7 +2271,7 @@ class CertificateBase extends HTMLElement {
     this._timer = undefined;
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     this.toggleAttribute?.("hide-title", config.show_title === false);
@@ -2678,32 +2465,13 @@ class CertificateBase extends HTMLElement {
   }
 
   _error(key) {
-    return `<style>${BASE_STYLE}${MOTION_STYLE}</style><ha-card><div class="warning">${esc(this._t(key))}</div></ha-card>`;
+    return `<style>${BASE_STYLE}${MOTION_STYLE}</style><article><div class="warning">${esc(this._t(key))}</div></article>`;
   }
 }
 
-class CertificateCard extends CertificateBase {
-  static getConfigElement() {
-    return document.createElement("certificate-card-editor");
-  }
-
-  static getStubConfig() {
-    return {};
-  }
+class CertificateView extends CertificateBase {
 
   // Rows of about 50 px: header, counters, certificates, then the DNS title and, when open, its rows.
-  getCardSize() {
-    if (!this._hass || !this._config) return 3;
-    const { certs, domains, dns } = this._model();
-    const c = this._config;
-    const listed = c.only_problems ? certs.filter(problem).length || 1 : certs.length;
-    const doms = c.only_problems ? domains.filter(problem).length : domains.length;
-    return 1 + (c.show_counts !== false ? 1 : 0) + listed + (doms ? 1 + doms : 0) + (dns.length ? 1 + (this._isOpen("dns") ? dns.length : 0) : 0);
-  }
-
-  getGridOptions() {
-    return { columns: 12, min_columns: 6 };
-  }
 
   _render() {
     const { certs, domains, all, dns, at } = this._model();
@@ -2715,10 +2483,10 @@ class CertificateCard extends CertificateBase {
     if (domains.length) parts.push(this._domainSection(domains, at));
     if (dns.length) parts.push(this._dnsSection(dns));
     return `<style>${BASE_STYLE}${FULL_STYLE}${this._sceneStyle()}${MOTION_STYLE}</style>
-      <ha-card>
+      <article>
         ${this._header(all, dns, at)}
         <div class="content">${parts.join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 
   _counts(certs) {
@@ -2856,280 +2624,6 @@ class CertificateCard extends CertificateBase {
   }
 }
 
-// The mini card extends the full card: its detail button (top right, `zoom: false` removes it) switches it to the
-// full card's content, same configuration, and back; a click anywhere outside the card brings it back too.
-class CertificateMiniCard extends CertificateCard {
-  static getConfigElement() {
-    return document.createElement("certificate-mini-card-editor");
-  }
-
-  static getStubConfig() {
-    return {};
-  }
-
-  constructor() {
-    super();
-    this._zoomed = false;
-    this.shadowRoot.addEventListener("click", (ev) => this._zoomClick(ev));
-    this._unzoom = watchOutside(
-      (ev) => isOutside(this, ev),
-      () => {
-        if (this._zoomed) this._setZoom(false);
-      },
-    );
-  }
-
-  connectedCallback() {
-    super.connectedCallback();
-    this._unzoom.on();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unzoom.off();
-    // Back to the compact view once off the screen (see the full card).
-    this._zoomed = false;
-  }
-
-  // A config change (the editor, say) starts over from the compact view.
-  setConfig(config) {
-    this._zoomed = false;
-    this.setAttribute("mini", "");
-    super.setConfig(config);
-  }
-
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 2 + Math.min(this._max(), 5);
-  }
-
-  getGridOptions() {
-    return { ...(this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 }), rows: "auto" };
-  }
-
-  _max() {
-    const n = Number(this._config?.max_items);
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 3;
-  }
-
-  _setZoom(zoomed) {
-    this._zoomed = zoomed;
-    this._update();
-  }
-
-  _zoomClick(ev) {
-    if (!ev.target?.closest?.(".zoom")) return;
-    ev.stopPropagation();
-    this._setZoom(!this._zoomed);
-    // Keyboard use (Enter / Space: no click count) keeps the focus on the button, without scrolling the view.
-    if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-  }
-
-  _zoomButton() {
-    if (this._config.zoom === false) return "";
-    const z = this._zoomed;
-    return `<button type="button" class="zoom" title="${esc(this._t(z ? "zoom_out" : "zoom_in"))}" aria-label="${esc(this._t(z ? "zoom_out" : "zoom_in"))}">${svgIcon(
-      z ? ICONS.collapse : ICONS.expand
-    )}</button>`;
-  }
-
-  _render() {
-    if (this._zoomed) return super._render();
-    const { certs, domains, all, dns, at } = this._model();
-    if (!all.length && !dns.length) return this._error("no_certs");
-    // Certificates and domain names together, the soonest to expire first; a domain name has a globe instead of a dot.
-    const rows = all.slice(0, this._max()).map(
-      (x) => `<div class="row clickable ${x.cls}" role="button" tabindex="0" data-key="${esc(x.entity)}" data-entity="${esc(x.entity)}" aria-label="${esc(x.name)}">
-        <span class="lbl">${x.type === "domain" ? svgIcon(ICONS.web, "web") : '<span class="dot"></span>'}<span>${esc(x.name)}</span></span>${this._bar(x)}${this._badge(x)}
-      </div>`
-    );
-    const foot = [];
-    if (certs.length) foot.push(`<span title="${esc(this._t("certificates"))}">${svgIcon(ICONS.lock)}${certs.length}</span>`);
-    if (domains.length) foot.push(`<span title="${esc(this._t("domains"))}">${svgIcon(ICONS.web)}${domains.length}</span>`);
-    const bad = all.filter(problem).length;
-    if (bad) foot.push(`<span class="${all.some((x) => x.cls === "crit") ? "crit" : "warn"}" title="${esc(this._t("expiring"))}">${svgIcon(ICONS.alert)}${bad}</span>`);
-    if (dns.length) {
-      const ok = dns.filter((d) => d.cls === "ok").length;
-      const bad = dns.find((d) => d.cls === "crit");
-      foot.push(
-        `<span class="clickable ${bad ? "crit" : ""}" role="button" tabindex="0" data-key="dns" data-entity="${esc((bad ?? dns[0]).entity)}" title="${esc(this._t("dns"))}">${svgIcon(ICONS.dns)}${ok}/${dns.length}</span>`
-      );
-    }
-    const more = all.length - rows.length;
-    if (more > 0) foot.push(`<span class="more">${esc(this._t("more", { n: more }))}</span>`);
-    return `<style>${BASE_STYLE}${MINI_STYLE}${this._sceneStyle()}${MOTION_STYLE}</style>
-      <ha-card>
-        ${this._header(all, dns, at)}
-        <div class="content">
-          ${rows.join("")}
-          ${foot.length ? `<div class="foot">${foot.join("")}</div>` : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-const CERT_FILTER = [{ integration: "cert_expiry" }, { domain: "sensor", device_class: "timestamp" }];
-const DNS_FILTER = [{ integration: "dnsip" }, { domain: "binary_sensor" }];
-const DOMAIN_FILTER = [{ integration: "whois" }];
-
-class CertificateEditorBase extends HTMLElement {
-  // [name, default]
-  static get toggles() {
-    return [];
-  }
-
-  static get numbers() {
-    return { ...THRESHOLDS };
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _schema() {
-    const tr = (k) => t(this._hass, this._config, k);
-    const numbers = this.constructor.numbers;
-    return [
-      { name: "title", selector: { text: {} } },
-      { name: "entities", selector: { entity: { multiple: true, filter: CERT_FILTER } } },
-      { name: "exclude", selector: { entity: { multiple: true, filter: [...CERT_FILTER, ...DOMAIN_FILTER] } } },
-      { name: "domain_entities", selector: { entity: { multiple: true, filter: DOMAIN_FILTER } } },
-      { type: "grid", name: "", schema: this.constructor.toggles.map(([name]) => ({ name, selector: { boolean: {} } })) },
-      {
-        type: "grid",
-        name: "",
-        schema: Object.keys(numbers).map((name) => ({
-          name,
-          selector: { number: { min: name === "max_items" ? 1 : 0, max: name === "max_items" ? 20 : 365, step: 1, mode: "box" } },
-        })),
-      },
-      { name: "dns_entities", selector: { entity: { multiple: true, filter: DNS_FILTER } } },
-      {
-        name: "illustration_theme",
-        selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: tr(`theme_${value}`) })) } },
-      },
-      {
-        name: "language",
-        selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } },
-      },
-    ];
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    const defaults = { ...Object.fromEntries(this.constructor.toggles), ...this.constructor.numbers, illustration_theme: DEFAULTS.illustration_theme };
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value };
-        // A row renamed in YAML ({ entity, name }) keeps its name while it stays selected.
-        for (const key of ["entities", "domain_entities", "dns_entities"]) {
-          if (!Array.isArray(config[key])) continue;
-          const named = new Map(items(this._config[key]).filter((i) => i.name).map((i) => [i.entity, i]));
-          config[key] = config[key].map((id) => named.get(id) ?? id);
-        }
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: drop empty values and options left at their default.
-          if (v === "" || v === undefined || v === null || (Array.isArray(v) && !v.length) || (k in defaults && v === defaults[k])) delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    const data = { ...defaults, ...this._config };
-    for (const key of ["entities", "domain_entities", "dns_entities"]) if (Array.isArray(data[key])) data[key] = items(data[key]).map((i) => i.entity);
-    this._form.hass = this._hass;
-    // hass is pushed on every state change while the editor is open: reassign data and schema only when they changed.
-    const dataKey = JSON.stringify(data);
-    if (dataKey !== this._dataKey) {
-      this._dataKey = dataKey;
-      this._form.data = data;
-    }
-    // The schema follows the language and its texts: set again once the language's translations have loaded after a
-    // first render in English (scripts/i18n-split.mjs), with new label functions so that the field names are translated
-    // again as well.
-    const schema = this._schema();
-    const schemaKey = JSON.stringify([lang(this._hass, this._config), schema]);
-    if (schemaKey !== this._schemaKey) {
-      this._schemaKey = schemaKey;
-      this._form.computeLabel = (s) => t(this._hass, this._config, s.name);
-      this._form.computeHelper = (s) => STRINGS[lang(this._hass, this._config)][`${s.name}_helper`];
-      this._form.schema = schema;
-    }
-  }
-}
-
-class CertificateCardEditor extends CertificateEditorBase {
-  static get toggles() {
-    return [
-      ["illustration", true],
-      ["show_title", true],
-      ["show_subtitle", true],
-      ["show_counts", true],
-      ["show_date", true],
-      ["only_problems", false],
-      ["show_domains", true],
-      ["show_dns", true],
-      ["expand_dns", false],
-    ];
-  }
-}
-
-class CertificateMiniCardEditor extends CertificateEditorBase {
-  static get toggles() {
-    // The full card's options, used by the detailed view the zoom button opens, and the button itself.
-    return [...CertificateCardEditor.toggles, ["zoom", true]];
-  }
-
-  static get numbers() {
-    return { ...THRESHOLDS, max_items: 3 };
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-define("certificate-card", CertificateCard);
-define("certificate-mini-card", CertificateMiniCard);
-define("certificate-card-editor", CertificateCardEditor);
-define("certificate-mini-card-editor", CertificateMiniCardEditor);
-
-localCards = localCards || [];
-for (const card of [
-  {
-    type: "certificate-card",
-    name: "Certificate Card",
-    description: "SSL/TLS certificates (Certificate Expiry) and domain names (Whois): days left, expiry dates and basic DNS checks.",
-  },
-  {
-    type: "certificate-mini-card",
-    name: "Certificate Mini Card",
-    description: "Compact view of the certificates expiring next (Certificate Expiry), with DNS checks.",
-  },
-]) {
-  if (!localCards.some((c) => c.type === card.type))
-    localCards.push({ ...card, preview: true, documentationURL: "https://github.com/juju35/ha-certificate-card" });
-}
-
-console.info(
-  `%c CERTIFICATE-CARD %c v${VERSION} `,
-  "color: white; background: #2e7d32; font-weight: 700;",
-  "color: #2e7d32; background: white; font-weight: 700;"
-);
-
 export const instances = () => [];
+
+export { CertificateView as View };

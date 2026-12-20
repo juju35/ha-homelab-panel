@@ -1,78 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
 const STRINGS = {
   en: {
     title: "Services",
@@ -1860,21 +1785,6 @@ const STRINGS = {
   },
 };
 
-/*
- * Uptime Card for Home Assistant
- * https://github.com/juju35/ha-uptime-card
- *
- * Lovelace cards to watch services at a glance, on top of the integrations you already use: Uptime Kuma
- * (https://www.home-assistant.io/integrations/uptime_kuma/), Healthchecks.io (https://github.com/custom-components/healthchecksio),
- * Ping (https://www.home-assistant.io/integrations/ping/), any connectivity binary sensor and Certificate Expiry
- * (https://www.home-assistant.io/integrations/cert_expiry/).
- * Services are found through the entity and device registries (platform, translation_key and device), so they work
- * whatever the Home Assistant language or entity ids.
- */
-
-const VERSION = "1.3.6";
-
-// Accent of the card (light, dark theme): the buttons, the header icon without a state and the group icons.
 const ACCENT = ["#5c6bc0", "#8c9eff"];
 
 const ICONS = {
@@ -1902,7 +1812,6 @@ const ICONS = {
   collapse: "M19.5,3.09L15,7.59V4H13V11H20V9H16.41L20.91,4.5L19.5,3.09M4,13V15H7.59L3.09,19.5L4.5,20.91L9,16.41V20H11V13H4Z",
 };
 
-// Integrations the services come from: label (a product name, not translated) and the icon of their rows.
 const SOURCES = {
   uptime_kuma: { label: "Uptime Kuma", icon: "web" },
   healthchecks: { label: "Healthchecks.io", icon: "timer_check" },
@@ -1910,11 +1819,8 @@ const SOURCES = {
   cert_expiry: { label: "Certificate Expiry", icon: "certificate" },
   entity: { label: null, icon: "connection" },
 };
-const SOURCE_ORDER = Object.keys(SOURCES);
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+const SOURCE_ORDER = Object.keys(SOURCES);
 
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -1924,8 +1830,6 @@ const lang = (hass, config) => {
   return STRINGS[l] ? l : STRINGS[l.split("-")[0]] ? l.split("-")[0] : "en";
 };
 
-// Locale for Intl: the card's language: option, else HA's full locale (keeps its region) when its base matches the
-// resolved card language, else that language. A bare "pt" (European Portuguese in HA) becomes "pt-PT".
 const intlLocale = (hass, config) => {
   const l = lang(hass, config);
   const src = config?.language || (hass && (hass.locale?.language || hass.language)) || "";
@@ -1947,10 +1851,10 @@ const num = (s) => {
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 
 const UNIT_FMT = {};
+
 const fmtUnit = (v, unit, locale, digits = 0) =>
   (UNIT_FMT[`${locale}|${unit}|${digits}`] ??= new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: digits })).format(v);
 
-// A duration in milliseconds as one short unit: "12 min", "3 h", "2 d" (whole units, rounded down).
 const fmtDuration = (ms, locale) => {
   const min = Math.max(0, Math.floor(ms / 60000));
   if (min < 60) return fmtUnit(min, "minute", locale);
@@ -1959,8 +1863,6 @@ const fmtDuration = (ms, locale) => {
   return fmtUnit(Math.floor(h / 24), "day", locale);
 };
 
-// A longer duration in hours and minutes: "12 min", "3 h", "3 h 20 min" (rounded down to the minute); in days and
-// hours from 48 hours: "6 d 23 h".
 const fmtDurationHM = (ms, locale) => {
   const min = Math.max(0, Math.floor(ms / 60000));
   const h = Math.floor(min / 60);
@@ -1973,13 +1875,12 @@ const fmtDurationHM = (ms, locale) => {
   return m ? `${fmtUnit(h, "hour", locale)} ${fmtUnit(m, "minute", locale)}` : fmtUnit(h, "hour", locale);
 };
 
-// A response time: "42 ms" below a second, "1.2 s" above.
 const fmtLatency = (ms, locale) => (ms < 1000 ? fmtUnit(Math.round(ms), "millisecond", locale) : fmtUnit(ms / 1000, "second", locale, 1));
 
-// Uptime as a whole percentage, rounded down below 100: any downtime shows (99.97 % reads 99 %, never 100 %).
 const fmtPct = (p, locale) => `${(p >= 100 ? 100 : Math.max(0, Math.floor(p))).toLocaleString(locale)} %`;
 
 const RTF = {};
+
 const ago = (locale, ms) => {
   const rtf = (RTF[locale] ??= new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "long" }));
   const s = Math.round((ms - Date.now()) / 1000);
@@ -1990,20 +1891,14 @@ const ago = (locale, ms) => {
   return rtf.format(Math.trunc(s / 86400), "day");
 };
 
-// ---------------------------------------------------------------------------
-// Statuses
-// ---------------------------------------------------------------------------
-
-// A service status, from best to worst; its class colors the dots, chips and bars.
-// "off" is a service down that the card tracks for its time up (`track: up`, a PC or a console): a normal state, in
-// grey, not a problem; any time up in a slice of the bar outweighs it.
 const STATUS_RANK = { unknown: 0, off: 0.5, up: 1, maintenance: 2, pending: 3, down: 4 };
+
 const STATUS_CLASS = { up: "ok", down: "crit", pending: "warn", maintenance: "maint", unknown: "idle", off: "idle" };
+
 const UP_WORDS = new Set(["up", "on", "online", "ok", "connected", "home", "true", "running", "available", "alive", "healthy"]);
+
 const DOWN_WORDS = new Set(["down", "off", "offline", "error", "problem", "disconnected", "false", "unreachable", "failed", "dead", "unhealthy"]);
 
-// Status of one raw state of a service's status entity. `deviceClass` is the one of its binary sensor: a "problem"
-// sensor is on when the service is down.
 const statusFromState = (entityId, raw, deviceClass) => {
   const s = String(raw ?? "").toLowerCase();
   if (!s || s === "unknown" || s === "unavailable") return "unknown";
@@ -2020,15 +1915,6 @@ const statusFromState = (entityId, raw, deviceClass) => {
 
 const worst = (list) => list.reduce((a, b) => (STATUS_RANK[b] > STATUS_RANK[a] ? b : a), "unknown");
 
-// ---------------------------------------------------------------------------
-// Picture: a drawn server rack with a heartbeat badge, colored and animated by the overall state
-// ---------------------------------------------------------------------------
-
-// Animations of the picture. It is an <img>, so CSS animations run but no script does.
-//   up          — the heartbeat trace runs across the badge, the drive lights flicker
-//   down        — alarm rings spread from the badge, the failed unit's lights blink red, the trace is flat
-//   pending     — the badge's three dots light up in turn, the lights blink orange
-//   maintenance — the wrench of the badge swings, the lights stay blue
 const ANIM_CSS = `
   .trace { stroke-dasharray: 34 60; animation: trace 1.6s linear infinite; }
   .flicker { animation: flicker 1.2s steps(2, jump-none) infinite; }
@@ -2047,8 +1933,6 @@ const ANIM_CSS = `
 
 const STATE_COLORS = { ok: "#43a047", warn: "#ffa600", crit: "#db4437", maint: "#039be5", idle: "#9e9e9e" };
 
-// The rack for an overall status (up, down, pending, maintenance, unknown): three units with their lights, and the
-// badge at the bottom right.
 const rackSvg = (status = "up") => {
   const cls = STATUS_CLASS[status] || "idle";
   const col = STATE_COLORS[cls];
@@ -2094,13 +1978,6 @@ const rackSvg = (status = "up") => {
 
 const svgUri = (svg) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
 
-// ---------------------------------------------------------------------------
-// Illustrated header ("banner"): the rack in a server room
-// ---------------------------------------------------------------------------
-
-// The server room, a 200 × 80 picture drawn at the banner's right over a 10 px concrete floor strip: a cable tray
-// along the ceiling, a network cable running down into a small switch whose lights follow the overall status. The
-// rack (rackSvg, with its own animations) stands on the strip at the right. `uid` keeps the ids of each card apart.
 const sceneSvg = (status, night, uid) => {
   const cls = STATUS_CLASS[status] || "idle";
   const led = cls === "ok" ? "#43c463" : STATE_COLORS[cls];
@@ -2118,8 +1995,6 @@ const sceneSvg = (status, night, uid) => {
     <circle class="${live ? "uc-blink" : ""}" cx="34" cy="28" r="1.4" fill="${led}" style="animation-delay:.8s" opacity=".7"/></svg>`;
 };
 
-// Night picture: forced by illustration_theme, else Home Assistant's dark theme alone (a light theme keeps the day
-// picture after sunset).
 const isNight = (hass, config) => {
   const theme = config?.illustration_theme;
   if (theme === "night") return true;
@@ -2127,8 +2002,6 @@ const isNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// The header icon's colour on the banner follows the overall status: all up in green, pending or a warning in amber,
-// a service down in red, maintenance in blue, nothing known in neutral grey.
 const BANNER_STYLE = `
   .banner { position: relative; height: 90px; overflow: hidden; flex: none; --sky-text: #0d2a45; --sky-muted: #3b5b78;
             color: var(--sky-text); background: #e7eaee; }
@@ -2183,11 +2056,6 @@ const BANNER_STYLE = `
   .banner + .content { padding-top: 12px; }
 `;
 
-// ---------------------------------------------------------------------------
-// Discovery: services from the registries
-// ---------------------------------------------------------------------------
-
-// Host of a URL ("https://cloud.example.net/login" → "cloud.example.net"); null when it is not one.
 const hostOf = (url) => {
   try {
     return new URL(String(url)).hostname.toLowerCase() || null;
@@ -2198,10 +2066,8 @@ const hostOf = (url) => {
 
 const deviceName = (dev) => (dev ? dev.name_by_user || dev.name || "" : "");
 
-// The services found in the registries, cached per registry objects (Home Assistant replaces them when they change):
-// [{ key, source, name?, device_id, status, latency?, cert?, cert_kind?, uptime?, url?, hostname?, type?, tags_entity? }]
-// The name, host and tags are read at render time, from the states.
 const _cache = new WeakMap();
+
 const discover = (hass) => {
   const ents = hass.entities;
   const devs = hass.devices || {};
@@ -2257,9 +2123,6 @@ const discover = (hass) => {
   return list;
 };
 
-// A service as given in the `entities` option (an entity id, or { entity, name, tags, latency_entity, cert_entity,
-// uptime_entity }): a discovered service when the entity is the status of one (its latency, certificate… come along),
-// else a service of its own.
 const fromConfig = (item, found) => {
   const o = typeof item === "string" ? { entity: item } : item || {};
   if (!o.entity) return null;
@@ -2275,9 +2138,6 @@ const fromConfig = (item, found) => {
   return svc;
 };
 
-// The services a card shows, in discovery order: the `entities` option, or everything found (`auto`, the default
-// without `entities`). A Certificate Expiry certificate whose host is the one of another service goes to that service
-// (its row shows the expiry); the others are services of their own.
 const servicesFor = (hass, config) => {
   const found = discover(hass);
   const list = [];
@@ -2320,8 +2180,6 @@ const servicesFor = (hass, config) => {
   return out;
 };
 
-// Host of a service, for the certificate matching and its subtitle: the URL or hostname of an Uptime Kuma monitor,
-// the device name of a Ping host.
 const hostFor = (hass, svc) => {
   const st = (id) => (id ? hass.states[id] : undefined);
   if (svc.url && valid(st(svc.url))) return hostOf(st(svc.url).state);
@@ -2331,22 +2189,18 @@ const hostFor = (hass, svc) => {
   return null;
 };
 
-// ---------------------------------------------------------------------------
-// History: the uptime bar
-// ---------------------------------------------------------------------------
-
 const BUCKETS = 48;
+
 const PERIODS_SHOWN = 6;
+
 const HISTORY_TTL = 5 * 60000;
 
-// History of the websocket (compressed: { s, lu, lc } in seconds; or full: { state, last_changed }) as [{ t, s }].
 const toTimeline = (rows) =>
   (Array.isArray(rows) ? rows : [])
     .map((r) => ({ t: r.lc != null || r.lu != null ? (r.lc ?? r.lu) * 1000 : Date.parse(r.last_changed || r.last_updated), s: r.s ?? r.state }))
     .filter((r) => Number.isFinite(r.t))
     .sort((a, b) => a.t - b.t);
 
-// Status segments of the window [start, end): [{ from, to, status }], the current status closing the last one.
 const segments = (timeline, start, end, statusOf, current) => {
   const out = [];
   let cur = null;
@@ -2365,7 +2219,6 @@ const segments = (timeline, start, end, statusOf, current) => {
   return out;
 };
 
-// The bar: BUCKETS equal slices of the window, each with the worst status seen in it ("none": no data).
 const buckets = (segs, start, end, n = BUCKETS) => {
   const w = (end - start) / n;
   const out = [];
@@ -2379,8 +2232,6 @@ const buckets = (segs, start, end, n = BUCKETS) => {
   return out;
 };
 
-// Share of the window the service was up, among the time it was up or down (maintenance, pending and no data left
-// out); null without any.
 const uptimeShare = (segs) => {
   let up = 0;
   let down = 0;
@@ -2391,8 +2242,6 @@ const uptimeShare = (segs) => {
   return up + down > 0 ? (100 * up) / (up + down) : null;
 };
 
-// The periods a service was up in the window, the latest first: [{ from, to, open }] (open: still up), with the
-// total time up. Back-to-back up segments make one period.
 const upPeriods = (segs, end) => {
   const out = [];
   for (const s of segs) {
@@ -2406,16 +2255,14 @@ const upPeriods = (segs, end) => {
   return { periods: out.reverse(), total };
 };
 
-// The history window (`period`), in the browser's time: the last `hours` (rolling, the default), today, yesterday or
-// this week. The time is counted over [start, end) (end: now, or midnight for yesterday); the bar spans
-// [start, barEnd), so that today and this week fill up as they go on. live: the window ends now (the current status
-// closes it and a period up can still be open).
 const PERIODS = ["rolling", "today", "yesterday", "week"];
+
 const addDays = (ms, n) => {
   const d = new Date(ms);
   d.setDate(d.getDate() + n);
   return d.getTime();
 };
+
 const historyWindow = (period, hours, now = Date.now(), firstDay = 1) => {
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   if (period === "today") return { start: midnight, end: now, barEnd: addDays(midnight, 1), live: true };
@@ -2427,8 +2274,8 @@ const historyWindow = (period, hours, now = Date.now(), firstDay = 1) => {
   return { start: now - hours * 3600e3, end: now, barEnd: now, live: true };
 };
 
-// First day of the week of a locale (1 Monday … 7 Sunday), Monday when the browser cannot tell.
 const WEEK_START = {};
+
 const firstDayOfWeek = (locale) => {
   if (!(locale in WEEK_START)) {
     let day = 1;
@@ -2443,10 +2290,6 @@ const firstDayOfWeek = (locale) => {
   return WEEK_START[locale];
 };
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const BASE_STYLE = `
   :host { --uc-accent: ${ACCENT[0]}; --uc-ok: var(--success-color, #43a047); --uc-warn: var(--warning-color, #ffa600);
           --uc-crit: var(--error-color, #db4437); --uc-idle: var(--secondary-text-color, #9e9e9e); --uc-maint: var(--info-color, #039be5);
@@ -2454,7 +2297,7 @@ const BASE_STYLE = `
              bars and icons keep the plain color. */
           --uc-accent-text: color-mix(in srgb, var(--uc-accent) 50%, var(--primary-text-color)); }
   :host([dark]) { --uc-accent: ${ACCENT[1]}; }
-  ha-card { overflow: hidden; container: ut-card / inline-size; }
+  article { overflow: hidden; container: ut-card / inline-size; }
   /* A size container has no width of its own content: this empty, zero-height grid gives the card a natural width
      without any minimum, so that it neither falls to its borders in a parent sized by its content nor overflows a
      narrow grid track. */
@@ -2557,7 +2400,7 @@ const FULL_STYLE = `
   .section-title.toggle[aria-expanded="false"] .chevron { transform: rotate(-90deg); }
   .list { display: flex; flex-direction: column; gap: 4px; }
   .svc { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 6px; align-items: center;
-         padding: 8px 10px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+         padding: 10px 0; border-bottom: 1px solid var(--hl-line); }
   .svc:hover { background: color-mix(in srgb, var(--uc-accent) 8%, var(--secondary-background-color, rgba(127,127,127,.08))); }
   .svc-main { min-width: 0; }
   .svc-name { font-size: 14px; font-weight: 500; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2627,24 +2470,15 @@ const MINI_STYLE = `
   }
 `;
 
-// ---------------------------------------------------------------------------
-// Cards
-// ---------------------------------------------------------------------------
-
 let _uid = 0;
 
-// Element names of Home Assistant dialogs (the more-info opened from the card, among others).
 const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"]);
+
 const isOutside = (card, ev) => {
   const path = ev.composedPath();
   return !path.includes(card) && !path.some((n) => DIALOG_TAGS.has(n.tagName));
 };
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. It counts when the press and the release are both outside the card (a slider dragged out of the card
-// does not fold it), and a scroll does not count (the browser cancels the pointer). Keyboard clicks still go through
-// the click event.
 const watchOutside = (card, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -2677,6 +2511,7 @@ const watchOutside = (card, handler) => {
 };
 
 const FOCUS_SELECTOR = "[data-action], [data-entity]";
+
 const focusKey = (el) => {
   const data = Object.entries({ ...el.dataset });
   return data.length ? `${el.tagName}|${JSON.stringify(data)}` : "";
@@ -2684,18 +2519,15 @@ const focusKey = (el) => {
 
 const sameDeps = (a, b) => !!a && a.length === b.length && a.every((d, i) => d === b[i]);
 
-// ---------------------------------------------------------------------------
-// Shadow DOM patching: an update rewrites only what changed, so the kept nodes keep their running animations (the
-// rack's lights, the ECG trace), their decoded pictures, focus and hover, and <ha-card> is never replaced (Home
-// Assistant draws a new one a moment later: the card would collapse to its border while the pill is measured and
-// the page jump).
-// ---------------------------------------------------------------------------
 const patchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
+
 const sameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+
 const patchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -2724,7 +2556,7 @@ const patchChildren = (cur, next) => {
   });
   while (cur.childNodes.length > fresh.length) cur.removeChild(cur.lastChild);
 };
-// Writes `html` into `root` in place; a plain rewrite where there is no DOM to patch (the tests' stand-ins).
+
 const morph = (root, html) => {
   const tpl = typeof document !== "undefined" ? document.createElement("template") : null;
   if (!tpl?.content || !root.childNodes) {
@@ -2848,7 +2680,7 @@ class UptimeBase extends HTMLElement {
     this._toggled = new Map();
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     this.toggleAttribute?.("hide-title", config.show_title === false);
@@ -3048,8 +2880,8 @@ class UptimeBase extends HTMLElement {
       this._html = html;
       morph(this.shadowRoot, html);
       this._fitPill();
-      // A new <ha-card> draws its frame a moment later: the pill is measured again once it has.
-      const card = this.shadowRoot.querySelector?.("ha-card");
+      // A new <article> draws its frame a moment later: the pill is measured again once it has.
+      const card = this.shadowRoot.querySelector?.("article");
       if (card && card !== this._card) {
         this._card = card;
         Promise.resolve(card.updateComplete).then(() => {
@@ -3361,7 +3193,7 @@ class UptimeBase extends HTMLElement {
   _toggleZoom() {}
 
   _errorCard(key) {
-    return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(this._t(key))}</div></ha-card>`;
+    return `<style>${BASE_STYLE}</style><article><div class="warning">${esc(this._t(key))}</div></article>`;
   }
 
   _statusText(v) {
@@ -3371,23 +3203,7 @@ class UptimeBase extends HTMLElement {
   }
 }
 
-class UptimeCard extends UptimeBase {
-  static getConfigElement() {
-    return document.createElement("uptime-card-editor");
-  }
-
-  static getStubConfig() {
-    return {};
-  }
-
-  getCardSize() {
-    const n = this._lastCount ?? 4;
-    return Math.max(3, Math.ceil(n * 1.2) + 2);
-  }
-
-  getGridOptions() {
-    return { columns: 12, min_columns: 9, rows: "auto" };
-  }
+class UptimeView extends UptimeBase {
 
   _isCollapsed(key, problem) {
     if (this._toggled?.has(key)) return this._toggled.get(key);
@@ -3575,325 +3391,13 @@ class UptimeCard extends UptimeBase {
     const hero = this._config.show_hero === false ? "" : this._hero(all, sum);
     const ill = this._illustrated();
     return `<style>${BASE_STYLE}${FULL_STYLE}${ill ? BANNER_STYLE : ""}</style>
-      <ha-card>
+      <article>
         ${ill ? this._banner(sum, this._overall(sum), all) : this._header(sum, this._t("summary", { up: sum.up, total: sum.total }))}
         <div class="content">${hero}${body}</div>
-      </ha-card>`;
+      </article>`;
   }
 }
-
-// The mini card: X/Y services up and the services down. Its detail button (top right, `zoom: false` removes it)
-// switches it to the full list and back, and a click anywhere else on the page brings the compact view back.
-class UptimeMiniCard extends UptimeCard {
-  constructor() {
-    super();
-    this._onUnzoom = (ev) => {
-      if (this._zoomed && isOutside(this, ev)) this._setZoom(false);
-    };
-  }
-
-  static getConfigElement() {
-    return document.createElement("uptime-mini-card-editor");
-  }
-
-  connectedCallback() {
-    super.connectedCallback();
-    (this._unzoom ??= watchOutside(this, (ev) => this._onUnzoom(ev))).on();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unzoom?.off();
-    // Back to the compact view once off the screen (see the full card).
-    this._zoomed = false;
-  }
-
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 3;
-  }
-
-  getGridOptions() {
-    return { ...(this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 }), rows: "auto" };
-  }
-
-  _zoomButton() {
-    if (this._config.zoom === false) return "";
-    const z = this._zoomed;
-    const label = esc(this._t(z ? "zoom_out" : "zoom_in"));
-    return `<button class="zoom" data-action="zoom" title="${label}" aria-label="${label}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
-  }
-
-  _setZoom(on) {
-    this._zoomed = on;
-    this._update();
-    this.dispatchEvent(new CustomEvent("iron-resize", { bubbles: true, composed: true }));
-  }
-
-  _toggleZoom(ev) {
-    this._setZoom(!this._zoomed);
-    if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-  }
-
-  _render() {
-    if (this._zoomed) return super._render();
-    if (!this._hass.entities) return this._errorCard("no_registry");
-    const views = this._allViews();
-    if (!views.length) return this._errorCard("no_services");
-    const sum = this._summary(views);
-    const locale = this._locale();
-    const down = views.filter((v) => v.status === "down").sort((a, b) => (b.since || 0) - (a.since || 0) || String(a.name).localeCompare(String(b.name), locale));
-    const max = Math.max(0, Math.round(this._opt("max_items")));
-    const shown = down.slice(0, max);
-    const items = shown.length
-      ? `<div class="items">${shown
-          .map(
-            (v) =>
-              `<div class="item crit clickable" role="button" tabindex="0" data-entity="${esc(v.entity)}" aria-label="${esc(`${v.name}: ${this._statusText(v)}`)}"><span class="dot crit"></span><span class="nm">${esc(v.name)}</span>${
-                Number.isFinite(v.since) ? `<span class="since">${esc(fmtDuration(Date.now() - v.since, locale))}</span>` : ""
-              }</div>`,
-          )
-          .join("")}${down.length > shown.length ? `<div class="more">+${down.length - shown.length}</div>` : ""}</div>`
-      : !down.length
-        ? `<div class="ok-line">${svgIcon(ICONS.check_circle)}<span>${esc(sum.up === sum.total ? this._t("all_operational") : sum.chip?.text || "")}</span></div>`
-        : "";
-    const ill = this._illustrated();
-    return `<style>${BASE_STYLE}${MINI_STYLE}${ill ? BANNER_STYLE : ""}</style>
-      <ha-card>
-        ${ill ? this._banner(sum, this._overall(sum), views) : this._header(sum, "")}
-        <div class="content">
-          ${ill ? "" : this._pictureBlock(this._overall(sum), views)}
-          <div class="info">
-            <div class="total"><span class="big">${sum.up.toLocaleString(locale)}</span><span class="of">/${sum.total.toLocaleString(locale)}</span><span class="lbl">${esc(this._t("services_up"))}</span></div>
-            ${this._ratio(sum)}
-            ${items}
-          </div>
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-const LANGUAGES = [
-  ["en", "English"],
-  ["fr", "Français"],
-  ["de", "Deutsch"],
-  ["es", "Español"],
-  ["sr", "Српски"],
-  ["sr-Latn", "Srpski (latinica)"],
-  ["it", "Italiano"],
-  ["nl", "Nederlands"],
-  ["pt", "Português (Portugal)"],
-  ["pl", "Polski"],
-  ["ro", "Română"],
-  ["da", "Dansk"],
-  ["sv", "Svenska"],
-  ["bg", "Български"],
-  ["ru", "Русский"],
-  ["uk", "Українська"],
-  ["hu", "Magyar"],
-  ["sk", "Slovenčina"],
-  ["cs", "Čeština"],
-  ["sl", "Slovenščina"],
-  ["lv", "Latviešu"],
-  ["el", "Ελληνικά"],
-];
-
-class UptimeEditorBase extends HTMLElement {
-  // [name, default]
-  static get toggles() {
-    return [
-      ["illustration", true],
-      ["show_title", true],
-      ["show_subtitle", true],
-      ["show_hero", true],
-      ["show_latency", true],
-      ["show_history", true],
-      ["show_uptime", true],
-      ["show_ssl", true],
-      ["show_periods", true],
-      ["only_problems", false],
-    ];
-  }
-
-  static get numbers() {
-    return ["hours", "ssl_warning_days", "ssl_critical_days", "latency_warning"];
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _schema() {
-    const tr = (k) => t(this._hass, this._config, k);
-    const nums = { hours: [1, 168, "h"], ssl_warning_days: [0, 365, "d"], ssl_critical_days: [0, 365, "d"], latency_warning: [1, 60000, "ms"], max_items: [0, 50] };
-    return [
-      { name: "title", selector: { text: {} } },
-      { name: "entities", selector: { entity: { multiple: true, filter: [{ domain: "binary_sensor" }, { domain: "sensor" }] } } },
-      ...this._discoveryFields(),
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "group_by", selector: { select: { mode: "dropdown", options: ["tag", "source", "none"].map((v) => ({ value: v, label: tr(`group_${v}`) })) } } },
-          { name: "sort", selector: { select: { mode: "dropdown", options: ["status", "name"].map((v) => ({ value: v, label: tr(`sort_${v}`) })) } } },
-          { name: "track", selector: { select: { mode: "dropdown", options: ["down", "up"].map((v) => ({ value: v, label: tr(`track_${v}`) })) } } },
-          { name: "period", selector: { select: { mode: "dropdown", options: PERIODS.map((v) => ({ value: v, label: tr(`period_${v}`) })) } } },
-          {
-            name: "uptime_display",
-            selector: { select: { mode: "dropdown", options: [{ value: "percent", label: tr("uptime_percent") }, { value: "duration", label: tr("time_up") }] } },
-          },
-        ],
-      },
-      { type: "grid", name: "", schema: this.constructor.toggles.map(([name]) => ({ name, selector: { boolean: {} } })) },
-      {
-        type: "grid",
-        name: "",
-        // The history length only counts for the rolling window.
-        schema: this.constructor.numbers
-          .filter((name) => name !== "hours" || !PERIODS.includes(this._config.period) || this._config.period === "rolling")
-          .map((name) => ({
-          name,
-          selector: { number: { min: nums[name][0], max: nums[name][1], mode: "box", ...(nums[name][2] ? { unit_of_measurement: nums[name][2] } : {}) } },
-        })),
-      },
-      { name: "illustration_theme", selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } } },
-      {
-        name: "language",
-        selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } },
-      },
-    ];
-  }
-
-  // What the card finds by itself: `auto`, the integrations to look in, the services found to leave out, and the tag
-  // and folded-group filters (lists of names). `collapsed: true` (every group) stays as written, out of the form.
-  _discoveryFields() {
-    const found = this._hass ? discover(this._hass).map((s) => s.key) : [];
-    const excluded = [].concat(this._config.exclude || []).filter((id) => !found.includes(id));
-    const ids = [...found, ...excluded];
-    return [
-      { name: "auto", selector: { boolean: {} } },
-      {
-        name: "sources",
-        selector: { select: { multiple: true, mode: "list", options: SOURCE_ORDER.filter((k) => SOURCES[k].label).map((value) => ({ value, label: SOURCES[value].label })) } },
-      },
-      ...(ids.length ? [{ name: "exclude", selector: { entity: { multiple: true, include_entities: ids } } }] : []),
-      { name: "tags", selector: { text: { multiple: true } } },
-      ...(this._config.collapsed === true ? [] : [{ name: "collapsed", selector: { text: { multiple: true } } }]),
-    ];
-  }
-
-  // `auto` defaults to true without `entities`, else false.
-  static autoDefault(config) {
-    return ![].concat(config.entities || []).length;
-  }
-
-  _defaults() {
-    return { ...Object.fromEntries(this.constructor.toggles), group_by: "tag", sort: "status", track: "down", period: "rolling", uptime_display: "percent", illustration_theme: "auto", ...Object.fromEntries(this.constructor.numbers.map((n) => [n, DEFAULTS[n]])) };
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => t(this._hass, this._config, s.name);
-      this._form.computeHelper = (s) => (s.name === "zoom" ? t(this._hass, this._config, "zoom_helper") : undefined);
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value };
-        // The entities keep their options (name, tags…) when they were objects in the YAML.
-        if (Array.isArray(config.entities)) {
-          const prev = new Map([].concat(this._config.entities || []).map((e) => [typeof e === "string" ? e : e?.entity, e]));
-          config.entities = config.entities.map((id) => prev.get(id) ?? id);
-        }
-        const defaults = this._defaults();
-        // `auto` left at its default (the one shown, or the one of the new `entities`) stays out of the YAML.
-        const auto = this.constructor.autoDefault;
-        if ((this._config.auto === undefined && config.auto === auto(this._config)) || config.auto === auto(config)) delete config.auto;
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: drop empty values and options left at their default.
-          if (v === "" || v === undefined || v === null || (Array.isArray(v) && !v.length) || (k in defaults && JSON.stringify(v) === JSON.stringify(defaults[k])))
-            delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    const data = { ...this._defaults(), ...this._config };
-    data.entities = [].concat(this._config.entities || []).map((e) => (typeof e === "string" ? e : e?.entity)).filter(Boolean);
-    data.auto ??= this.constructor.autoDefault(this._config);
-    for (const k of ["sources", "exclude", "tags"]) if (data[k] !== undefined) data[k] = [].concat(data[k]).map(String);
-    if (data.collapsed !== undefined && data.collapsed !== true) data.collapsed = [].concat(data.collapsed).map(String);
-    this._form.hass = this._hass;
-    const h = this._hass;
-    const dataDeps = [this._config];
-    if (!sameDeps(this._dataDeps, dataDeps)) {
-      this._dataDeps = dataDeps;
-      this._form.data = data;
-    }
-    // The services found (the exclude list) and `collapsed: true` (no field) change the form too. The schema carries
-    // translated option labels: it is set again when they change too, e.g. once the language's translations have
-    // loaded after a first render in English, with a new label function so that the field names are translated again.
-    const schema = this._schema();
-    const deps = [lang(h, this._config), JSON.stringify(schema), this._config.collapsed === true, String(this._config.exclude ?? "")];
-    if (!sameDeps(this._schemaDeps, deps)) {
-      this._schemaDeps = deps;
-      this._form.computeLabel = (s) => t(this._hass, this._config, s.name);
-      this._form.schema = schema;
-    }
-  }
-}
-
-class UptimeCardEditor extends UptimeEditorBase {}
-
-class UptimeMiniCardEditor extends UptimeEditorBase {
-  static get toggles() {
-    return [...UptimeEditorBase.toggles, ["zoom", true]];
-  }
-
-  static get numbers() {
-    return [...UptimeEditorBase.numbers, "max_items"];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-define("uptime-card", UptimeCard);
-define("uptime-mini-card", UptimeMiniCard);
-define("uptime-card-editor", UptimeCardEditor);
-define("uptime-mini-card-editor", UptimeMiniCardEditor);
-
-localCards = localCards || [];
-for (const card of [
-  {
-    type: "uptime-card",
-    name: "Uptime Card",
-    description: "Services from Uptime Kuma, Healthchecks.io, Ping, connectivity sensors and Certificate Expiry: status, latency, 24-hour uptime bar, certificate expiry and groups by tag.",
-  },
-  {
-    type: "uptime-mini-card",
-    name: "Uptime Mini Card",
-    description: "Compact service overview: how many services are up, and which ones are down.",
-  },
-]) {
-  if (!localCards.some((c) => c.type === card.type))
-    localCards.push({ ...card, preview: true, documentationURL: "https://github.com/juju35/ha-uptime-card" });
-}
-
-
 
 export const instances = () => [];
+
+export { UptimeView as View };

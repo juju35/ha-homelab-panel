@@ -1,78 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
 const STRINGS = {
   en: {
     network: "Network",
@@ -2612,34 +2537,21 @@ const STRINGS = {
   },
 };
 
-/*
- * Internet Box Card for Home Assistant
- * https://github.com/juju35/ha-internet-box-card
- *
- * Lovelace cards for internet boxes: the Freebox, Livebox (Orange, KPN), SFR Box, Bbox (Bouygues), FRITZ!Box,
- * Vodafone Station, Swisscom Internet-Box, Sagemcom F@st, Huawei LTE, ZTE Hyperbox and Starlink integrations.
- * Entities are discovered automatically from the entity registry (integration platform and translation key),
- * whatever the language and the entity ids; the legacy Bbox integration is found by entity id.
- */
-
-const VERSION = "3.10.0";
-// Freebox pictures, drawn: rounded boxes as an extruded top shape (plan flattened by the view angle), square boxes
-// in parallel projection (each face drawn flat and placed with shared axes).
 const FONT = 'font-family="Arial, Helvetica, sans-serif"';
-// Extrusion of a convex top shape: the shape `top(dy)` drawn at dy = h (bottom), a band between its left / right
-// extremes (x0, x1 at height yExt), then the shape at dy = 0 (top).
+
 const extrude = (top, x0, x1, yExt, h, side, cap) =>
   `<path d="${top(h)}" fill="${side}"/><rect x="${x0}" y="${yExt}" width="${x1 - x0}" height="${h}" fill="${side}"/><path d="${top(0)}" fill="${cap}"/>`;
+
 const svgDoc = (w, h, defs, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${body}</svg>`;
+
 const grad = (id, stops, x2 = 0, y2 = 1) =>
   `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>`;
-// Stadium (pill) outline centred on (cx, cy), half-sizes a × b, ends of radius b.
+
 const stadium = (cx, cy, a, b) => `M${cx - a + b} ${cy - b} H${cx + a - b} A${b} ${b} 0 0 1 ${cx + a - b} ${cy + b} H${cx - a + b} A${b} ${b} 0 0 1 ${cx - a + b} ${cy - b} Z`;
-// Squircle-like rounded ellipse (Ultra): superellipse approximated with cubic curves.
+
 const roundEllipse = (cx, cy, a, b, k = 0.82) =>
   `M${cx} ${cy - b} C${cx + a * k} ${cy - b} ${cx + a} ${cy - b * k} ${cx + a} ${cy} C${cx + a} ${cy + b * k} ${cx + a * k} ${cy + b} ${cx} ${cy + b} C${cx - a * k} ${cy + b} ${cx - a} ${cy + b * k} ${cx - a} ${cy} C${cx - a} ${cy - b * k} ${cx - a * k} ${cy - b} ${cx} ${cy - b} Z`;
 
-// Freebox Ultra: white rounded oval with the black "free" pill and its button on top.
 const ultraSvg = () => {
   const h = 46;
   const top = (dy) => roundEllipse(150, 46 + dy, 140, 40);
@@ -2651,7 +2563,7 @@ const ultraSvg = () => {
   s += `<circle cx="187" cy="34" r="5.5" fill="#2a2c30" stroke="#3d4045"/>`;
   return svgDoc(300, 140, defs, s);
 };
-// Freebox Pop: white puck, silver "free" pill with its dark button on top, LED on the front.
+
 const popSvg = () => {
   const h = 42;
   const top = (dy) => `M10 ${48 + dy} A140 38 0 0 1 290 ${48 + dy} A140 38 0 0 1 10 ${48 + dy} Z`;
@@ -2664,14 +2576,14 @@ const popSvg = () => {
   s += `<circle cx="150" cy="${48 + 38 + h * 0.5}" r="1.8" fill="#fff"/><circle cx="150" cy="${48 + 38 + h * 0.5}" r="4" fill="#fff" opacity=".3"/>`;
   return svgDoc(300, 136, defs, s);
 };
-// Dot-matrix glyphs (5 × 7) of the Delta clock.
+
 const DOTS = {
   1: ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
   3: [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
   7: ["#####", "....#", "...#.", "..#..", "..#..", "..#..", "..#.."],
   ":": [".", ".", "#", ".", "#", ".", "."],
 };
-// "text" in glowing dots from (x, y), dot pitch p.
+
 const dotText = (text, x, y, p) => {
   let s = "";
   for (const ch of text) {
@@ -2685,8 +2597,7 @@ const dotText = (text, x, y, p) => {
   }
   return `<g fill="#ffffff" filter="url(#d-glow)">${s}</g>`;
 };
-// Freebox Delta, seen from the front and low: white rounded-triangle top much foreshortened, tall curved front
-// with its raised rim, dot-matrix clock with the up / down keys, "free" under it, slim base.
+
 const deltaSvg = () => {
   const defs =
     grad("d-cap", [[0, "#fdfdfd"], [1, "#e9e9e7"]]) +
@@ -2708,12 +2619,13 @@ const deltaSvg = () => {
   s += `<text x="168" y="139" text-anchor="middle" font-size="9" font-style="italic" fill="#9b9b97" ${FONT}>free</text>`;
   return svgDoc(300, 156, defs, s);
 };
-// Yellow segmented "13 / 37" display of the Freebox player boxes, at (x, y), digit height dh.
+
 const display1337 = (x, y, dh, fill = "#d8c21a") =>
   `<text x="${x}" y="${y + dh}" font-size="${dh * 1.25}" font-weight="700" fill="${fill}" ${FONT} letter-spacing="1">13</text><text x="${x}" y="${y + 2.1 * dh}" font-size="${dh * 1.25}" font-weight="700" fill="${fill}" ${FONT} letter-spacing="1">37</text>`;
+
 const dpad = (cx, cy, r, col) =>
   `<path d="M${cx - 3} ${cy - r + 3} l3 -3 l3 3 M${cx - 3} ${cy + r - 3} l3 3 l3 -3 M${cx - r + 3} ${cy - 3} l-3 3 l3 3 M${cx + r - 3} ${cy - 3} l3 3 l-3 3" fill="none" stroke="${col}" stroke-width="1.3" stroke-linecap="round"/>`;
-// Freebox mini 4K (photo): seen from above, brushed grey top, black front with the yellow display.
+
 const mini4kSvg = () => {
   const [X0, Y0] = [6, 54];
   const front = `matrix(1 0 0 1 ${X0} ${Y0})`;
@@ -2727,7 +2639,7 @@ const mini4kSvg = () => {
   s += `<text x="252" y="13" text-anchor="end" font-size="8" font-style="italic" fill="#c8c8c8" ${FONT}>freebox</text></g>`;
   return svgDoc(278, 120, defs, s);
 };
-// Freebox Revolution (photo): black box seen from the front left, yellow display and red tab on the front.
+
 const revolutionSvg = () => {
   const [X0, Y0] = [10, 52];
   const front = `matrix(1 .16 0 1 ${X0} ${Y0})`;
@@ -2745,13 +2657,9 @@ const revolutionSvg = () => {
   s += `<rect x="6" y="26" width="20" height="13" rx="1.5" fill="#d61f1f"/><rect x="9" y="29" width="8" height="4" fill="#fff"/></g>`;
   return svgDoc(320, 136, defs, s);
 };
-// Orange Livebox: original stylised drawings of each model's form factor (no logo), with the brand orange used
-// only as an accent. The Livebox 6 and 7 are dark anthracite upright boxes with a flat top, a fabric-effect
-// finish, an orange status light line (the 7 adds a white dot) and a small front screen; the Livebox 5 is a
-// light upright rounded box; the Livebox 4 a dark box with a rounded top and a front display; the Livebox S a
-// small light box.
+
 const LB = "#ff7900";
-// Dark upright box with a flat top (Livebox 6 / 7). `diode` adds the white dot under the orange status line.
+
 const liveboxDark = ({ w, h, diode }) => {
   const x = (300 - w) / 2;
   const bottom = 172;
@@ -2775,11 +2683,11 @@ const liveboxDark = ({ w, h, diode }) => {
   s += `<rect x="${(300 - 44) / 2}" y="${bottom - 14 - 26}" width="44" height="26" rx="4" fill="#111214" stroke="#000" stroke-opacity=".35"/>`;
   return svgDoc(300, 182, defs, s);
 };
+
 const livebox6Svg = () => liveboxDark({ w: 94, h: 116, diode: false });
+
 const livebox7Svg = () => liveboxDark({ w: 102, h: 128, diode: true });
-// Light upright rounded box (Livebox 5).
-// Low, wide black box with a diagonally ridged top (Livebox 5): a tall ridged top face and a front face with
-// three vertical orange indicator bars over small icons on the left.
+
 const livebox5Svg = () => {
   const w = 252;
   const x = (300 - w) / 2;
@@ -2807,8 +2715,7 @@ const livebox5Svg = () => {
   s += `<path d="M${bx + 2 * gap - 1} ${iy - 3} q0 6 6 6 l0 -2 -3 .6 q-.8 -2 -.8 -4.6 z" fill="#9a9a9e"/>`;
   return svgDoc(300, 170, defs, s);
 };
-// Low, wide black box seen from the front (Livebox 4): a short top face and a taller glossy front face carrying a
-// strip of small orange indicator lights on the left and a few neutral touch marks on the right, with a corner nub.
+
 const livebox4Svg = () => {
   const w = 252;
   const x = (300 - w) / 2;
@@ -2843,9 +2750,7 @@ const livebox4Svg = () => {
   s += `<rect x="${x + w - 30}" y="${cy - 4}" width="12" height="8" rx="1.5" fill="none" stroke="#6a6a6e" stroke-width="1.1"/>`;
   return svgDoc(300, 162, defs, s);
 };
-// Small light box (Livebox S).
-// Dark upright box on feet, fabric-textured rounded top and a smooth lower half, with a central front screen
-// showing a Wi-Fi glyph (Livebox S).
+
 const liveboxSSvg = () => {
   const w = 132;
   const x = (300 - w) / 2;
@@ -2876,8 +2781,6 @@ const liveboxSSvg = () => {
   return svgDoc(300, 200, defs, s);
 };
 
-// SFR Box: original stylised drawings. The Box 8 is a dark rounded cube with a glossy top and a mesh body; the
-// Box 7 a tall slim upright black box with a mesh grille and a column of status lights, on a foot.
 const sfrBox8Svg = () => {
   const w = 128;
   const x = (300 - w) / 2;
@@ -2898,6 +2801,7 @@ const sfrBox8Svg = () => {
   s += `<circle cx="${x + w - 28}" cy="${top + 15}" r="2" fill="#7fb0e0"/>`;
   return svgDoc(300, 176, defs, s);
 };
+
 const sfrBox7Svg = () => {
   const w = 72;
   const h = 138;
@@ -2922,8 +2826,6 @@ const sfrBox7Svg = () => {
   return svgDoc(300, 180, defs, s);
 };
 
-// SFR NB6VAC (Box Plus / Power / Fibre): a low, wide, glossy black box seen from the front, with a column of
-// status lights on the left (green at the bottom) and a ventilation grille on the right.
 const sfrNB6VACSvg = () => {
   const w = 236;
   const x = (300 - w) / 2;
@@ -2949,9 +2851,6 @@ const sfrNB6VACSvg = () => {
   return svgDoc(300, 170, defs, s);
 };
 
-// Bbox (Bouygues): original stylised drawings. The Miami is a low, wide black box with stacked ventilation fins
-// and a thin accent line; the Ultym a tall upright glossy tower with a round front dial; the Fibre a slim
-// rounded matte tower with a column of green status lights and a bright central bar.
 const bboxMiamiSvg = () => {
   const w = 228;
   const x = (300 - w) / 2;
@@ -2976,6 +2875,7 @@ const bboxMiamiSvg = () => {
   s += `<circle cx="${x + w - 18}" cy="${fy + 11}" r="2" fill="#36c24a"/>`;
   return svgDoc(300, 170, defs, s);
 };
+
 const bboxUltymSvg = () => {
   const w = 104;
   const h = 150;
@@ -2999,6 +2899,7 @@ const bboxUltymSvg = () => {
   s += `<circle cx="${x + 16}" cy="${top + 118}" r="2.2" fill="#54545a"/><circle cx="${x + w - 16}" cy="${top + 118}" r="2.2" fill="#36c24a"/>`;
   return svgDoc(300, 180, defs, s);
 };
+
 const bboxFibreSvg = () => {
   const w = 86;
   const h = 150;
@@ -3021,11 +2922,6 @@ const bboxFibreSvg = () => {
   return svgDoc(300, 182, defs, s);
 };
 
-// Generic form factors, shared by the boxes of the other integrations (FRITZ!Box, Vodafone Station, Swisscom,
-// Sagemcom F@st, Huawei LTE, ZTE, Starlink): neutral drawings of a kind of device, not of a given product. Each takes
-// an optional accent colour (the provider's), used for its status lights and a thin trim; without one, the lights
-// keep the neutral green / blue of the README pictures.
-// Wide desktop router with two antennas at the back.
 const genRouterSvg = ({ accent } = {}) => {
   const w = 176;
   const h = 34;
@@ -3041,7 +2937,7 @@ const genRouterSvg = ({ accent } = {}) => {
   for (let i = 0; i < 5; i++) s += `<circle cx="${x + 30 + i * 13}" cy="${top + 21}" r="2.4" fill="${accent || (i < 4 ? "#3ad64f" : "#4f8fe6")}"/>`;
   return svgDoc(300, 160, defs, s);
 };
-// Low rounded hub without antennas, with a status light bar.
+
 const genHubSvg = ({ accent } = {}) => {
   const w = 150;
   const h = 46;
@@ -3055,7 +2951,7 @@ const genHubSvg = ({ accent } = {}) => {
   s += `<rect x="${150 - 24}" y="${top + h - 15}" width="48" height="5" rx="2.5" fill="${accent || "#3ad64f"}"/>`;
   return svgDoc(300, 150, defs, s);
 };
-// Slim upright tower on a foot, with a column of status lights.
+
 const genTowerSvg = ({ accent } = {}) => {
   const w = 64;
   const h = 132;
@@ -3071,7 +2967,7 @@ const genTowerSvg = ({ accent } = {}) => {
   for (let i = 0; i < 4; i++) s += `<circle cx="150" cy="${top + 30 + i * 16}" r="2.6" fill="${accent || (i ? "#3ad64f" : "#4f8fe6")}"/>`;
   return svgDoc(300, 172, defs, s);
 };
-// Compact 4G / 5G cube with signal bars on its front.
+
 const genMobileSvg = ({ accent } = {}) => {
   const w = 104;
   const h = 120;
@@ -3088,7 +2984,7 @@ const genMobileSvg = ({ accent } = {}) => {
   s += `<rect x="${150 - 22}" y="${top + 84}" width="44" height="4" rx="2" fill="${accent || "#3ad64f"}"/>`;
   return svgDoc(300, 168, defs, s);
 };
-// Flat satellite dish on a mast.
+
 const genDishSvg = ({ accent } = {}) => {
   const defs = grad("gdsb", [[0, "#ffffff"], [1, "#cfd3d9"]], 1, 1);
   let s = `<ellipse cx="150" cy="164" rx="40" ry="6" opacity=".28"/>`;
@@ -3098,11 +2994,11 @@ const genDishSvg = ({ accent } = {}) => {
   s += `<rect x="104" y="28" width="92" height="76" rx="11" fill="none" stroke="#000" stroke-opacity=".07"/></g>`;
   return svgDoc(300, 176, defs, s);
 };
+
 const GENERIC = { generic_router: genRouterSvg, generic_hub: genHubSvg, generic_tower: genTowerSvg, generic_mobile: genMobileSvg, generic_dish: genDishSvg };
 
 const svgUri = (svg) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
-// Pictures of the box models, by picture id: a model's `pic`, else its own id (Freebox, Livebox, SFR Box, Bbox drawings,
-// then the generic form factors of the other integrations).
+
 const IMG_BOX = {
   ultra: svgUri(ultraSvg()),
   pop: svgUri(popSvg()),
@@ -3126,9 +3022,9 @@ const IMG_BOX = {
   generic_mobile: svgUri(genMobileSvg()),
   generic_dish: svgUri(genDishSvg()),
 };
-/** Picture of a model: its shared `pic` drawing, else the drawing named after it. A generic form factor is drawn in
- *  the provider's accent colour when one is given (status lights and trim), each variant built once. */
+
 const _tinted = new Map();
+
 const modelPic = (m, accent) => {
   if (!m) return undefined;
   const pic = m.pic ?? m.id;
@@ -3138,14 +3034,6 @@ const modelPic = (m, accent) => {
   return _tinted.get(key);
 };
 
-// ---------------------------------------------------------------------------
-// Illustrated header: an internet scene at the right of the banner, in a 200 × 80 picture drawn from its bottom
-// right corner (fibre arriving into the box, world dots, Wi-Fi waves to the connected devices). The left of the
-// picture (x < 80) is open sky, under the title. The box is the model's own drawing, drawn big on the ground strip.
-// ---------------------------------------------------------------------------
-
-// Drawn part of each model picture (x, y, width, height in its viewBox), so the box fills its place in the scene
-// whatever the margins of its drawing. The generic form factors keep their geometry when tinted.
 const PIC_FIT = {
   ultra: [10, 6, 280, 130],
   pop: [10, 10, 280, 122],
@@ -3170,22 +3058,20 @@ const PIC_FIT = {
   generic_dish: [84, 6, 131, 164],
 };
 
-// Dots of the world map behind the scene, on a fixed pseudo-random pattern.
 const SCENE_DOTS = (() => {
   const dots = [];
   for (let y = 6; y < 60; y += 6) for (let x = 86; x < 200; x += 6) if ((x * 7 + y * 13) % 11 < 6) dots.push(`<circle cx="${x}" cy="${y}" r=".9"/>`);
   return dots.join("");
 })();
 
-// Connected devices around the box (laptop, phone, TV): position and outline.
 const SCENE_DEVICES = [
   [110, 22, "M-5 -3 h10 v6 h-10z M-7 3 h14"],
   [132, 12, "M-3 -5 h6 v10 h-6z"],
   [184, 16, "M-6 -4 h12 v7 h-12z M-2 5 h4"],
 ];
 
-// Size of a model picture's viewBox (every drawing starts at 0 0), read once per picture.
 const _picSize = new Map();
+
 const picSize = (pic) => {
   if (!_picSize.has(pic)) {
     const m = decodeURIComponent(pic).match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
@@ -3194,11 +3080,8 @@ const picSize = (pic) => {
   return _picSize.get(pic);
 };
 
-// Colour of the link by scene state: online, syncing, offline, unavailable.
 const SCENE_LINK = { ok: "#2fd0ff", wait: "#ffa600", down: "#e5484d", off: "#9aa3ae" };
 
-/** The banner picture. `state`: ok | wait | down | off (the internet link); `wifi`: the Wi-Fi is on; `pic` / `fit`:
- *  the box picture (data: URI) and its drawn part; `href`: the box admin page opened by a click on the box. */
 const sceneSvg = ({ state, wifi, pic, fit, href, label }) => {
   const c = SCENE_LINK[state] || SCENE_LINK.ok;
   const up = state === "ok" || state === "wait";
@@ -3240,11 +3123,17 @@ const sceneSvg = ({ state, wifi, pic, fit, href, label }) => {
     ${box}
   </svg>`;
 };
+
 const IMG_LOGO = "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+Cgo8c3ZnCiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iCiB4bWxuczpjYz0iaHR0cDovL2NyZWF0aXZlY29tbW9ucy5vcmcvbnMjIgogeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIgogeG1sbnM6c3ZnPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKIHZlcnNpb249IjEuMSIKIHdpZHRoPSI2MDAiCiBoZWlnaHQ9IjI1MCIKIHhtbDpzcGFjZT0icHJlc2VydmUiPjxkZWZzCiBpZD0iZGVmczYiIC8+Cgo8cGF0aCBpZD0iZnJlZSIgZD0ibSAxODcuMjQxMzMsMjMuMzg2MzI3IGMgLTE0Ljk4Mjk0LDAuMDE4NDcgLTMxLjE2NzMyLDQuOTE3OTEzIC00MS43NDI1MSw5LjgyNzIgbCAwLC0wLjAzMDgxIGMgLTE3LjcwNTM1LDguMDg3MjYyIC0yOS4yNDk1NiwxNi40NDE5MjUgLTM3Ljg2MDkxLDI1LjYzMDgyNSAtOC4yNzQ0NTksOC44MjYzNSAtMTMuNzk5MzUsMTguMzQ3MzEyIC0xOS42MjM2LDI4LjkyNzEgbCAtMzIuMDA3NzIyLDAgYyAtMC45Mjc2MzksMCAtMS43NjU1NywwLjUyODYzNyAtMi4xODcyNDcsMS4zNTU0NzUgbCAtNC4xODk2NTQsOC4xOTQ0NzUgYyAtMC4zODkzOTEsMC43NjM5ODcgLTAuMzU0NzY1LDEuNjcyMTYzIDAuMDkyNDIsMi40MDI4ODggMC40NDcxODQsMC43MzA3MiAxLjI2ODg0OSwxLjE3MDY0IDIuMTI1NjM0LDEuMTcwNjQgbCAzMC4zMTMzNzgsMCAtNTYuOTMwMDAzLDEyMS4wMzc4NyBjIC0wLjQzNDE3MSwwLjkyMTM1IC0wLjI0MzU2NywyLjAzNjU0IDAuNDYyMDk0LDIuNzcyNTYgbCAxLjEzOTgzMiwxLjE3MDY0IGMgMC41NTg4MDIsMC41ODI5NyAxLjM1ODQzNCwwLjg2NDA1IDIuMTU2NDQsMC43MzkzNSBsIDIzLjIyNzkzNCwtMy42MDQzNCBjIDAuNzcyOTkxLC0wLjExOTg4IDEuNDU2NjQ0LC0wLjYwMDIzIDEuODE3NTcsLTEuMjkzODYgbCA2Mi44MTQwMDQsLTEyMC44MjIyMiAzOS45NTU3NCwwIGMgMC44OTU4NCwwIDEuNzE4OTksLTAuNDgxODIgMi4xNTY0NCwtMS4yNjMwNjUgbCA0LjU1OTMzLC04LjE5NDQ2MyBjIDAuNDI1MTIsLTAuNzYxNTM3IDAuNDEwMzMsLTEuNjgyMDI1IC0wLjAzMDgsLTIuNDMzNyAtMC40NDExNSwtMC43NTI5MTIgLTEuMjUzMiwtMS4yMzIyNSAtMi4xMjU2NCwtMS4yMzIyNSBsIC0zNy44OTE3MiwwIDExLjU4MzE2LC0yMy44NDQwNjIgMC4wMzA4LC0wLjAzMDggYyAyLjY0MzU1LC01LjY4MDY4OCA1LjU3MTAxLC0xMS41NzcgMTAuNDEyNTIsLTE1Ljk4ODQ2MyAyLjQyMzg0LC0yLjIxMTg4NyA1LjMxMjI0LC00LjA3OTk4OCA4Ljk5NTQ0LC01LjQyMTkxMyAzLjY4MTk2LC0xLjM0MDY4NyA4LjE3NzIyLC0yLjE1NTE5OSAxMy43Mzk1OSwtMi4xNTY0MzcgMy45OTYxOSwtMC4wMDM4IDcuOTc3NiwwLjk0MDIxMiAxMS45NTI4NCwxLjk0MDggMy45NzUyNCwwLjk4ODI2MyA3LjkxNDc1LDIuMDU0MTYzIDExLjk4MzY0LDIuMDY0MDI1IDIuMTIzMTcsMC4wMDI1IDQuMDY3NjYsLTAuNTQyMiA1LjY5OTE2LC0xLjM4NjI4NyAyLjQ1NzExLC0xLjI3NDE1IDQuMjU4NjYsLTMuMTgwNDM4IDUuNDgzNTIsLTUuMDgzMDM4IDAuNjEyNDMsLTAuOTU2MjI1IDEuMDg1NjIsLTEuOTA2Mjg3IDEuNDE3MDksLTIuODM0MTc1IDAuMzI5MDEsLTAuOTM0MDUgMC41MTc1NCwtMS44MzQ4MjUgMC41MjM3LC0yLjc3MjU2MiAwLjAwMiwtMC45NDE0MzggLTAuMjAzMzEsLTEuODU5NDc1IC0wLjU4NTMxLC0yLjY4MDE1IC0wLjY3NTI3LC0xLjQ0NTQyNSAtMS44MjAwNCwtMi40ODU0NSAtMy4wODA2MiwtMy4yNjU0NjMgLTEuOTA3NTMsLTEuMTY5NDEyIC00LjE4MzUxLC0xLjgzODUyNSAtNi42NTQxNywtMi4yNzk2NjIgLTIuNDcwNjYsLTAuNDMzNzYzIC01LjEyLC0wLjYxNDkgLTcuNzMyMzcsLTAuNjE2MTI1IHogTSAzOTAuNjg1OTksNzQuOTg2ODQgYyAtMjguMDk3NzksMC4wMDk5IC01NS44NzM5Niw4LjgwODEyNSAtNzYuNzY5MjUsMjEuNjU2ODEyIC0xMC40NDcwMyw2LjQzMjM0OCAtMTkuMTg3MzcsMTMuODk5Nzg4IC0yNS4zODQzNywyMS44NzI0NTggLTYuMTg1OSw3Ljk2NTI3IC05Ljg1MDYyLDE2LjQ5NDQzIC05Ljg1OCwyNS4wNzYzMiAtMC4wMDIsMy42NTYzMyAwLjgyNjgzLDcuMzk5MyAyLjY4MDEzLDEwLjg3NDYxIDIuNzc3NSw1LjIyMjE1IDcuODMyMTksOS44MDEyIDE1LjQzMzk1LDEzLjAwMDI1IDcuNjEwMzksMy4yMDcxOSAxNy43ODg3OCw1LjA4MDcgMzEuMTQ1MTUsNS4wODMwNCAzNC4wMzIzMSwwLjAwNCA2Mi4yNTIwOSwtMTEuMzcxMzQgODcuNTUxNDQsLTI1LjgxNTY3IDAuNzUwNDUsLTAuNDI4ODIgMS4yNDU4MSwtMS4yMjk5MSAxLjI2MzA2LC0yLjA5NDgyIDAuMDE4NSwtMC44NjQwNSAtMC40Mzc0NSwtMS42OTc2OCAtMS4xNzA2MywtMi4xNTY0NCBsIC01LjMyOTQ5LC0zLjMyNzA3IGMgLTAuNzI1OCwtMC40NTQ5NSAtMS42MzY0MywtMC41MDUzNyAtMi40MDI4OSwtMC4xMjMyMyAtMjEuNDc2OTEsMTAuNzAxODUgLTQzLjU4ODQzLDE4LjAyODgxIC02NS4wOTM2OCwxOC4wMjE2NiAtOC42OTM1MiwwLjAwOSAtMTYuMTkzMDEsLTEuMzI5NDcgLTIxLjI1NjMyLC0zLjY2NTkzIC0yLjUzNTk4LC0xLjE2MTA0IC00LjQ1NzA1LC0yLjU0MTA0IC01LjY2ODM2LC00LjAzNTYzIC0xLjIwODg0LC0xLjUwNzA1IC0xLjc3NDQ0LC0zLjA2NzIgLTEuNzg2NzcsLTQuOTU5ODEgMC4wMDUsLTQuNDA1OTQgMC41NzI5NywtOC41MDc2MyAyLjI0ODg3LC0xMi43NTM4IDIwLjMzNTI4LC0xLjA1MTY0IDQ3LjkwMTc4LC0zLjgzNDc3IDcwLjg1NDQzLC05LjY0MjM4IDExLjc2OTI0LC0yLjk4Njk3IDIyLjMxMjM4LC02Ljc0NDEgMzAuMTI4NTQsLTExLjYxMzk2IDMuOTA2MjQsLTIuNDQxMDkgNy4xNjY3OCwtNS4xNjU2IDkuNDg4MzQsLTguMzE3NyAyLjMyMDMyLC0zLjEzOTc3MyAzLjY3MzM0LC02Ljc4MzUzNSAzLjY2NTk1LC0xMC42ODk3NzMgMC4wMDQsLTEuNzMzNzc1IC0wLjQwNzg4LC0zLjM4NDk4NyAtMS4xNzA2NCwtNC44MzY1ODcgLTEuMzQzMTUsLTIuNTU1Njg4IC0zLjYxNjY2LC00LjQzODU2MyAtNi4zMTUyOSwtNS45MTQ4IC00LjA2NjQyLC0yLjIwODIgLTkuMjU3OSwtMy41NjczNzUgLTE0Ljg3OTQzLC00LjQzNjExMyAtNS42MjAzLC0wLjg2MDEgLTExLjY1NDYzLC0xLjIwMDIxMiAtMTcuMzc0NzQsLTEuMjAxNDM3IHogbSAxNDQuNTczODYsMCBjIC0yOC4wOTY1NSwwLjAwOTkgLTU1LjgzOTQ2LDguODA4MTI1IC03Ni43Mzg0NCwyMS42NTY4MTIgLTEwLjQ0ODI2LDYuNDMyMzQ4IC0xOS4xODYxNSwxMy44OTk3ODggLTI1LjM4NDM3LDIxLjg3MjQ1OCAtNi4xODcxNCw3Ljk2NTI3IC05Ljg4MTQyLDE2LjQ5NDQzIC05Ljg4ODgxLDI1LjA3NjMyIC0wLjAwMiwzLjY1NjMzIDAuODI2ODQsNy4zOTkzIDIuNjgwMTUsMTAuODc0NjEgMi43Nzc0OSw1LjIyMjE1IDcuODMzNDEsOS44MDEyIDE1LjQzMzk0LDEzLjAwMDI1IDcuNjEwMzgsMy4yMDcxOSAxNy43ODg3Nyw1LjA4MDcgMzEuMTQ1MTUsNS4wODMwNCAzNC4wNDM0LDAuMDA0IDYyLjI1MjEsLTExLjM3MjMyIDg3LjU1MTQzLC0yNS44MTU2NyAwLjc1MTY4LC0wLjQyODgyIDEuMjQ0NTgsLTEuMjI5NzggMS4yNjMwNywtMi4wOTQ4MiAwLjAxNzIsLTAuODYzNDQgLTAuNDM4NjgsLTEuNjk2ODEgLTEuMTcwNjQsLTIuMTU2NDQgbCAtNS4zMjk0OSwtMy4zMjcwNyBjIC0wLjcyNTgsLTAuNDU0MzQgLTEuNjM2NDIsLTAuNTA1MzcgLTIuNDAyODksLTAuMTIzMjMgLTIxLjQ4OTIyLDEwLjcwMTg1IC00My42MDA3MywxOC4wMjg4MSAtNjUuMDkzNjYsMTguMDIxNjYgLTguNjkzNTQsMC4wMDkgLTE2LjE5MzAxLC0xLjMyOTQ3IC0yMS4yNTYzNCwtMy42NjU5MyAtMi41MzU5NywtMS4xNjEwNCAtNC40MjYyNSwtMi41NDEwNCAtNS42Mzc1NSwtNC4wMzU2MyAtMS4yMDg4MywtMS41MDcwNSAtMS44MDUyNSwtMy4wNjcyIC0xLjgxNzU2LC00Ljk1OTgxIDAuMDA1LC00LjQwMTYgMC41NzgyNiwtOC41MDI3NyAyLjI0ODg1LC0xMi43NTM4IDIwLjMzNzM5LC0xLjA1MDY2IDQ3Ljg5NTExLC0zLjgzMjQ5IDcwLjg1NDQ0LC05LjY0MjM4IDExLjc2OCwtMi45ODY5NyAyMi4zMTM2MSwtNi43NDQxIDMwLjEyODU1LC0xMS42MTM5NiAzLjkwNSwtMi40NDEwOSA3LjE2Njc2LC01LjE2NTYgOS40ODgzMiwtOC4zMTc3IDIuMzE5MSwtMy4xMzk3NzMgMy42NzQ1OCwtNi43ODQ3NzMgMy42NjU5NSwtMTAuNjg5NzczIDAuMDA0LC0xLjczMzc3NSAtMC40MDc4NywtMy4zODQ5ODcgLTEuMTcwNjMsLTQuODM2NTg3IC0xLjM0MzE1LC0yLjU1NDQ1IC0zLjYxNjY3LC00LjQzODU2MyAtNi4zMTUyOSwtNS45MTQ4IC00LjA2NTIsLTIuMjA4MiAtOS4yNjAzNiwtMy41NjczNzUgLTE0Ljg3OTQ0LC00LjQzNjExMyAtNS42MTUzNiwtMC44NjAxIC0xMS42NjMyNSwtMS4yMDAyMTIgLTE3LjM3NDc0LC0xLjIwMTQzNyB6IG0gLTMxMS43OTAzMywyLjM0MTI3NSBjIC01LjA3Njg4LDAuMDA2MSAtMTAuNjE4MzIsMS4yODI3NzUgLTE2LjI5NjUzLDMuMjM0NjYyIC04LjUxMTE2LDIuOTMzOTg4IC0xNy4zMzQwNyw3LjQyNDMxMyAtMjQuOTUzMDksMTEuODkxMjI2IC03LjYyMDIzLDQuNDcxODM3IC0xNC4wMTQzOCw4LjkwMzAwNyAtMTcuNjgyNzksMTEuNzA2Mzg3IC0wLjYyODQ1LDAuNDc5MzQgLTAuOTc5NjQsMS4yNDMzNCAtMC45NTUsMi4wMzMyMSAwLjAyNDcsMC43ODk4OCAwLjQyMTQ0LDEuNTMwNDUgMS4wNzgyMiwxLjk3MTYgbCA0Ljk1OTgxLDMuMzI3MDggYyAwLjgxNDUxLDAuNTQ3MTIgMS44ODUzNCwwLjU2MTkxIDIuNzEwOTUsMC4wMzA4IDIuOTc4MzUsLTEuOTE4NjIgOC4zMTY0NiwtNS4xNjA2NyAxNC4xMDkyOCwtNy44ODY0MSAyLjg5NDU2LC0xLjM2Mjg4IDUuOTAwMDEsLTIuNjAyNTEgOC43NDg5OCwtMy40ODExMSAyLjg0NTI2LC0wLjg4MjI5MiA1LjUzNDA0LC0xLjM4OTk4IDcuNzMyMzgsLTEuMzg2MjggMS45OTI1NSwwLjAwNjEgMy4xODE2NiwwLjU1MzI3NSAzLjg4MTU4LDEuMTM5ODI1IDAuNzA3MzIsMC41ODY1NDUgMC45MDgxNywxLjI2NDI4NSAwLjg5MzM4LDEuNDc4Njk1IDAuMDA1LDAuMzY5NjggLTAuMDkzNiwxLjEwMDQgLTAuMzM4ODYsMS45NDA4MSAtMC43MTg0LDIuNTU5MzggLTIuNTQzMzcsNi4xOTMzIC0zLjg4MTU5LDguMzc5MzEgbCAtMC4wMzA4LDAuMDYxNiAtMjkuOTc0NTIsNTQuMDM0MjEgYyAtMC4xOTcxNSwwLjMwODA3IC0wLjQ0MzYsMC42ODE1NSAtMC42Nzc3MywxLjE3MDY0IC0wLjIyNzk3LDAuNDg2NjMgLTAuNDU4MzksMS4xMjI1OSAtMC40NjIwOSwxLjk0MDggLTAuMDAxLDAuNTMzODEgMC4xNDY2NCwxLjAyODY4IDAuMzM4ODYsMS40MTcwOSAwLjM3MzM4LDAuNzMzMDYgMC44NDE2NCwxLjE2MTg5IDEuMjkzODYsMS41MDk1IDAuODAwOTgsMC41ODg2NiAxLjY2MjMyLDAuOTYxMjcgMi42NDkzNSwxLjMyNDY3IDEuNDcxMywwLjUzMTQ3IDMuMTk1MjMsMC45NTg4MiA0Ljk5MDYyLDEuMjYzMDcgMS43OTQxNiwwLjMwMDc4IDMuNjU4NTUsMC40OTE0MSA1LjM2MDI4LDAuNDkyOSAzLjQ1Mjc4LC0wLjAwMSA2LjcxMzMyLC0wLjA0NDcgOS4zMzQzMiwtMC4yNzcyNyAxLjMxNzI3LC0wLjExOTc3IDIuNDYwOCwtMC4yODIwNiAzLjQ4MTEsLTAuNTU0NTEgMC41MTM4NSwtMC4xMzkxMSAxLjAwNjc1LC0wLjMxODE2IDEuNTA5NTEsLTAuNTg1MzEgMC40ODkyLC0wLjI3MjQ1IDEuMDYzNDQsLTAuNjQyOTkgMS41MDk1MSwtMS40MTcxIGwgMC4wMzA4LC0wLjAzMDggNi44MzksLTEyLjUzODE1IGMgNi4yMjg3OCwtOS45MjgzIDE2LjAyNTM5LC0yNC4yNzA0NCAyNy4zODY3OCwtMzYuMDQzMzYgNS42OTY3LC01LjkwODY0IDExLjc2OCwtMTEuMTU1NTcgMTcuOTI5MjUsLTE0Ljg3OTQzIDYuMTY0OTYsLTMuNzMzNzIgMTIuMzc1NSwtNS45MTk3NCAxOC4zMjk3MywtNS45MTQ4MSA0LjI5ODEsLTAuMDEgOS4yMzMyNywwLjc2MDMgMTQuMDc4NDgsMC43NzAxNiAzLjI5NjI3LDAuMDAyIDYuMTQxNTQsLTAuNjk4NjkgOC41MzMzNCwtMS44NzkxOSAzLjU5ODE3LC0xLjc2OTUxIDYuMDg4NTUsLTQuNTMwOTg1IDcuNjM5OTYsLTcuMzAxMDg1IDAuNzc3NTUsLTEuMzg5OTc1IDEuMzI1OSwtMi43Nzk5NSAxLjY5NDM0LC00LjA5NzIzNyAwLjM2NzIxLC0xLjMxODUgMC41NTMyOCwtMi41NjggMC41NTQ1MSwtMy42OTY3NSAwLjAwNCwtMS40MzY4IC0wLjMyNTMxLC0yLjg1NjM1IC0xLjA0NzQxLC00LjA5NzIzOCAtMC41MzcyNywtMC45MzAzNSAtMS4yODI3OCwtMS43NTEwMjUgLTIuMTU2NDQsLTIuNDAyODg3IC0xLjMxNzI4LC0wLjk3ODQgLTIuOTE0MjgsLTEuNjExNzg4IC00Ljc0NDE2LC0yLjAzMzIxMyAtMS44MzIzNywtMC40MjAyIC0zLjkwMTMyLC0wLjYxNDg4NyAtNi4yODQ0OSwtMC42MTYxMjUgLTYuNTg2MzgsMC4wMTIzOCAtMTMuNjE3NiwyLjMzNjM1IC0yMC43MDE4MSw1LjgyMjM4OCAtMTAuNjE3MDgsNS4yNDQ0NjIgLTIxLjM4Njk1LDEzLjIxMzQyNSAtMzAuNTI5MDMsMjAuODI1MDQ3IC00LjA0OTIsMy4zNzI4OCAtNy43MDcsNi42MTk4OSAtMTAuOTM2MjIsOS41ODA3NSBsIDguMDA5NjIsLTE0LjkxMDIzNSAwLjAzMDgsLTAuMDMwODEgYyAxLjE2OTQsLTIuMjIwNTEzIDIuMTQxNjUsLTQuMjgwODM4IDIuODY0OTgsLTYuMTYxMjUgMC4zNjEwNSwtMC45NDE0NSAwLjY4MDIxLC0xLjg1OTQ3NSAwLjg5MzM5LC0yLjcxMDk2MyAwLjIxMDcxLC0wLjg1Mzk1IDAuMzM2NCwtMS42NjM1MzcgMC4zMzg4NiwtMi40OTUzIDAuMDExMSwtMS43OTUzODcgLTAuNTUyMDQsLTMuNTA1NzYyIC0xLjYwMTkzLC00Ljg2NzQgLTAuNzgwMDEsLTEuMDI1MjI1IC0xLjc5MjkyLC0xLjg1MDgzNyAtMi45MjY1OCwtMi40OTUzIC0xLjcwNTQ0LC0wLjk2NjA4NyAtMy43MTE1NSwtMS41NzExMjUgLTUuOTc2NDMsLTEuOTcxNiAtMi4yNjM2NCwtMC4zOTY3ODcgLTQuODAwODUsLTAuNTg0MDg3IC03LjU3ODM0LC0wLjU4NTMyNSB6IE0gMzgxLjkzNyw4Ni4yMDAzMjcgYyA0LjY2NDA4LC0wLjAwODYgOC4yMDY4LDAuODE4MjEzIDEwLjMyMDExLDIuMDAyNCAxLjA2MzQzLDAuNTg5MDI1IDEuNzU5NjYsMS4yMzk2NSAyLjE4NzI0LDEuODc5MTg4IDAuNDI2MzYsMC42NDU3IDAuNjA5OTYsMS4yODQgMC42MTYxMywyLjA5NDgyNSAtMC4wMDQsMi4yMzAzNzUgLTAuNTkxNDgsNC4yNDAxNzUgLTEuNzI1MTUsNi4yMjI4NzUgLTEuOTc0MDcsMy40NTg5MjUgLTUuNzg0MTksNi43NDE2MzUgLTEwLjk5Nzg0LDkuNTgwNzU1IC03LjgwNTA3LDQuMjczNDUgLTE4LjYyNzk0LDcuNTcwOTQgLTMwLjMxMzM4LDkuODI3MiAtMTAuMTY1ODYsMS45Njk5MyAtMjAuOTkwNjMsMy4xOTI4OCAtMzEuMTE0MzUsMy43Mjc1NiAxLjUyMzcsLTIuMjQzNjEgMy41NzM4OCwtNC44MDUzNyA2LjA2ODg0LC03LjQ1NTEzIDYuMDE4MzEsLTYuNDEyNjQgMTQuNTQ1NSwtMTMuNDUzNzEgMjQuMTgyOTQsLTE4LjgyMjYzNSA5LjYzODY2LC01LjM4IDIwLjM4MTQyLC05LjA2NTY2MiAzMC43NzU0NiwtOS4wNTcwMzcgeiBtIDE0NC41NzM4OCwwIGMgNC42NjQwNiwtMC4wMDg2IDguMjEyOTUsMC44MTk0MzggMTAuMzIwMSwyLjAwMjQgMS4wNTk3MywwLjU4Nzc4OCAxLjc2MDg5LDEuMjM4NDEzIDIuMTg3MjQsMS44NzkxODggMC40MjM5LDAuNjQ1NyAwLjYwOTk3LDEuMjgyNzc1IDAuNjE2MTIsMi4wOTQ4MjUgLTAuMDA0LDIuMjMxNjEyIC0wLjU5MDI0LDQuMjQwMTc1IC0xLjcyNTE1LDYuMjIyODc1IC0xLjk3MjgyLDMuNDU4OTI1IC01Ljc4NTQxLDYuNzQxNjM1IC0xMC45OTc4NCw5LjU4MDc1NSAtNy44MDI2MSw0LjI3MzQ1IC0xOC41OTk2LDcuNTcwOTQgLTMwLjI4MjU3LDkuODI3MiAtMTAuMTc0OTYsMS45NzE5MSAtMjEuMDEyOTksMy4xOTM3MSAtMzEuMTQ1MTQsMy43Mjc1NiAxLjUyMzYzLC0yLjI0MzYxIDMuNTczODYsLTQuODA1MzcgNi4wNjg4MywtNy40NTUxMyA2LjAxOTU1LC02LjQxMjY0IDE0LjU3NTA3LC0xMy40NTM3MSAyNC4yMTM3MywtMTguODIyNjM1IDkuNjQxMTQsLTUuMzggMjAuMzQ1NywtOS4wNjU2NjIgMzAuNzQ0NjgsLTkuMDU3MDM3IHoiIHN0eWxlPSJmaWxsOiNjZDFlMjU7ZmlsbC1vcGFjaXR5OjE7ZmlsbC1ydWxlOm5vbnplcm87c3Ryb2tlOm5vbmUiIC8+Cgo8L3N2Zz4K";
+
 const IMG_ORANGE = "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPCEtLSBHZW5lcmF0b3I6IEFkb2JlIElsbHVzdHJhdG9yIDE4LjAuMCwgU1ZHIEV4cG9ydCBQbHVnLUluIC4gU1ZHIFZlcnNpb246IDYuMDAgQnVpbGQgMCkgIC0tPgo8IURPQ1RZUEUgc3ZnIFBVQkxJQyAiLS8vVzNDLy9EVEQgU1ZHIDEuMS8vRU4iICJodHRwOi8vd3d3LnczLm9yZy9HcmFwaGljcy9TVkcvMS4xL0RURC9zdmcxMS5kdGQiPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHdpZHRoPSIyODMuNXB4IiBoZWlnaHQ9IjI4My41cHgiIHZpZXdCb3g9IjAgMCAyODMuNSAyODMuNSIgZW5hYmxlLWJhY2tncm91bmQ9Im5ldyAwIDAgMjgzLjUgMjgzLjUiIHhtbDpzcGFjZT0icHJlc2VydmUiPgo8Zz4KCTxyZWN0IHg9IjAiIHk9IjAiIGZpbGw9IiNGRjc5MDAiIHdpZHRoPSIyODMuNSIgaGVpZ2h0PSIyODMuNSIvPgoJPGc+CgkJPHBhdGggZmlsbD0iI0ZGRkZGRiIgZD0iTTExMS4yLDI1NmMtNCwyLjYtOC40LDMuOS0xMywzLjljLTcuNCwwLTExLjctNC45LTExLjctMTEuNWMwLTguOCw4LjEtMTMuNSwyNC44LTE1LjR2LTIuMgoJCQljMC0yLjktMi4yLTQuNS02LjItNC41Yy00LDAtNy4zLDEuNi05LjYsNC41bC03LTRjMy43LTUuMSw5LjMtNy43LDE2LjgtNy43YzEwLjMsMCwxNi4xLDQuNSwxNi4xLDExLjdjMCwwLDAsMjguNSwwLDI4LjZoLTkuMgoJCQlMMTExLjIsMjU2eiBNOTYuNiwyNDcuN2MwLDIuNiwxLjcsNS4xLDQuNyw1LjFjMy4zLDAsNi40LTEuNCw5LjYtNC4ydi05LjNDMTAxLjIsMjQwLjYsOTYuNiwyNDMsOTYuNiwyNDcuN3oiLz4KCQk8cGF0aCBmaWxsPSIjRkZGRkZGIiBkPSJNMTI5LjUsMjIxLjFsOC42LTEuMmwwLjksNC43YzQuOS0zLjUsOC43LTUuNCwxMy42LTUuNGM4LjEsMCwxMi4zLDQuMywxMi4zLDEyLjh2MjcuNWgtMTAuNHYtMjUuNwoJCQljMC00LjgtMS4zLTctNS03Yy0zLjEsMC02LjIsMS40LTkuNyw0LjR2MjguM2gtMTAuM1YyMjEuMXoiLz4KCQk8cGF0aCBmaWxsPSIjRkZGRkZGIiBkPSJNMjMzLjcsMjYwLjJjLTExLjYsMC0xOC42LTcuNS0xOC42LTIwLjVjMC0xMy4xLDctMjAuNiwxOC40LTIwLjZjMTEuNCwwLDE4LjIsNy4yLDE4LjIsMjAuMQoJCQljMCwwLjctMC4xLDEuNC0wLjEsMmgtMjYuM2MwLjEsNy41LDMuMiwxMS4yLDkuMywxMS4yYzMuOSwwLDYuNS0xLjYsOC45LTUuMWw3LjYsNC4yQzI0Ny44LDI1Ny4yLDI0MS44LDI2MC4yLDIzMy43LDI2MC4yegoJCQkgTTI0MS41LDIzNC41YzAtNS4zLTMtOC40LTcuOS04LjRjLTQuNywwLTcuNiwzLTgsOC40SDI0MS41eiIvPgoJCTxwYXRoIGZpbGw9IiNGRkZGRkYiIGQ9Ik0zNC45LDI2MC42Yy0xMC4zLDAtMTkuNS02LjUtMTkuNS0yMC44YzAtMTQuMyw5LjMtMjAuOCwxOS41LTIwLjhjMTAuMywwLDE5LjUsNi41LDE5LjUsMjAuOAoJCQlDNTQuNCwyNTQuMSw0NS4yLDI2MC42LDM0LjksMjYwLjZ6IE0zNC45LDIyNy43Yy03LjcsMC05LjIsNy05LjIsMTJjMCw1LjEsMS40LDEyLDkuMiwxMmM3LjgsMCw5LjItNyw5LjItMTIKCQkJQzQ0LjEsMjM0LjcsNDIuNiwyMjcuNywzNC45LDIyNy43eiIvPgoJCTxwYXRoIGZpbGw9IiNGRkZGRkYiIGQ9Ik02MS41LDIyMGg5Ljl2NC42YzEuOS0yLjUsNi41LTUuNSwxMC45LTUuNWMwLjQsMCwwLjksMCwxLjMsMC4xdjkuN2MtMC4yLDAtMC4zLDAtMC41LDAKCQkJYy00LjUsMC05LjUsMC43LTExLDQuMnYyNi4ySDYxLjVWMjIweiIvPgoJCTxwYXRoIGZpbGw9IiNGRkZGRkYiIGQ9Ik0xOTAuMywyNTFjNy45LTAuMSw4LjUtOC4xLDguNS0xMy4zYzAtNi4yLTMtMTEuMi04LjYtMTEuMmMtMy43LDAtNy45LDIuNy03LjksMTEuNgoJCQlDMTgyLjQsMjQzLDE4Mi43LDI1MSwxOTAuMywyNTF6IE0yMDguOSwyMTkuOXYzNy40YzAsNi42LTAuNSwxNy40LTE5LjMsMTcuNmMtNy44LDAtMTQuOS0zLjEtMTYuNC05LjhsMTAuMi0xLjYKCQkJYzAuNCwxLjksMS42LDMuOSw3LjQsMy45YzUuNCwwLDgtMi42LDgtOC43di00LjZsLTAuMS0wLjFjLTEuNiwyLjktNC4yLDUuNy0xMC4yLDUuN2MtOS4yLDAtMTYuNC02LjQtMTYuNC0xOS43CgkJCWMwLTEzLjIsNy41LTIwLjYsMTUuOS0yMC42YzcuOSwwLDEwLjgsMy42LDExLjUsNS41bC0wLjEsMGwwLjktNC43SDIwOC45eiIvPgoJCTxwYXRoIGZpbGw9IiNGRkZGRkYiIGQ9Ik0yNTUuNywyMDYuOGgtNC4xdjExLjNoLTIuMnYtMTEuM2gtNC4xdi0xLjdoMTAuM1YyMDYuOHogTTI3Mi43LDIxOC4xaC0yLjJ2LTEwLjloLTAuMWwtNC4zLDEwLjloLTEuNAoJCQlsLTQuMy0xMC45aC0wLjF2MTAuOWgtMi4ydi0xM2gzLjNsMy45LDkuOWwzLjgtOS45aDMuM1YyMTguMXoiLz4KCTwvZz4KPC9nPgo8L3N2Zz4K";
+
 const IMG_SFR = "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjxzdmcKICAgeG1sbnM6ZGM9Imh0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvIgogICB4bWxuczpjYz0iaHR0cDovL2NyZWF0aXZlY29tbW9ucy5vcmcvbnMjIgogICB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiCiAgIHhtbG5zOnN2Zz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICAgeG1sbnM6c29kaXBvZGk9Imh0dHA6Ly9zb2RpcG9kaS5zb3VyY2Vmb3JnZS5uZXQvRFREL3NvZGlwb2RpLTAuZHRkIgogICB4bWxuczppbmtzY2FwZT0iaHR0cDovL3d3dy5pbmtzY2FwZS5vcmcvbmFtZXNwYWNlcy9pbmtzY2FwZSIKICAgd2lkdGg9IjEwMDAiCiAgIGhlaWdodD0iMTAwMC4wMDA0IgogICB2aWV3Qm94PSIwIDAgMTAwMCAxMDAwLjAwMDQiCiAgIHZlcnNpb249IjEuMSIKICAgaWQ9InN2ZzYiCiAgIHNvZGlwb2RpOmRvY25hbWU9IlNGUi5zdmciCiAgIHN0eWxlPSJmaWxsOm5vbmUiCiAgIGlua3NjYXBlOnZlcnNpb249IjAuOTIuNCAoNWRhNjg5YzMxMywgMjAxOS0wMS0xNCkiPgogIDxtZXRhZGF0YQogICAgIGlkPSJtZXRhZGF0YTEyIj4KICAgIDxyZGY6UkRGPgogICAgICA8Y2M6V29yawogICAgICAgICByZGY6YWJvdXQ9IiI+CiAgICAgICAgPGRjOmZvcm1hdD5pbWFnZS9zdmcreG1sPC9kYzpmb3JtYXQ+CiAgICAgICAgPGRjOnR5cGUKICAgICAgICAgICByZGY6cmVzb3VyY2U9Imh0dHA6Ly9wdXJsLm9yZy9kYy9kY21pdHlwZS9TdGlsbEltYWdlIiAvPgogICAgICAgIDxkYzp0aXRsZT48L2RjOnRpdGxlPgogICAgICA8L2NjOldvcms+CiAgICA8L3JkZjpSREY+CiAgPC9tZXRhZGF0YT4KICA8ZGVmcwogICAgIGlkPSJkZWZzMTAiIC8+CiAgPHNvZGlwb2RpOm5hbWVkdmlldwogICAgIHBhZ2Vjb2xvcj0iI2ZmZmZmZiIKICAgICBib3JkZXJjb2xvcj0iIzExMTExMSIKICAgICBib3JkZXJvcGFjaXR5PSIxIgogICAgIG9iamVjdHRvbGVyYW5jZT0iMTAiCiAgICAgZ3JpZHRvbGVyYW5jZT0iMTAiCiAgICAgZ3VpZGV0b2xlcmFuY2U9IjEwIgogICAgIGlua3NjYXBlOnBhZ2VvcGFjaXR5PSIwIgogICAgIGlua3NjYXBlOnBhZ2VzaGFkb3c9IjIiCiAgICAgaW5rc2NhcGU6d2luZG93LXdpZHRoPSIxOTIwIgogICAgIGlua3NjYXBlOndpbmRvdy1oZWlnaHQ9IjEwMTciCiAgICAgaWQ9Im5hbWVkdmlldzgiCiAgICAgc2hvd2dyaWQ9ImZhbHNlIgogICAgIGZpdC1tYXJnaW4tdG9wPSIwIgogICAgIGZpdC1tYXJnaW4tbGVmdD0iMCIKICAgICBmaXQtbWFyZ2luLXJpZ2h0PSIwIgogICAgIGZpdC1tYXJnaW4tYm90dG9tPSIwIgogICAgIGlua3NjYXBlOnpvb209IjAuNDc0MDgyOTYiCiAgICAgaW5rc2NhcGU6Y3g9IjE5My4zMzIxIgogICAgIGlua3NjYXBlOmN5PSI5My40ODgxODciCiAgICAgaW5rc2NhcGU6d2luZG93LXg9IjE5MTIiCiAgICAgaW5rc2NhcGU6d2luZG93LXk9Ii04IgogICAgIGlua3NjYXBlOndpbmRvdy1tYXhpbWl6ZWQ9IjEiCiAgICAgaW5rc2NhcGU6Y3VycmVudC1sYXllcj0ic3ZnNiIgLz4KICA8cGF0aAogICAgIGQ9Ik0gOTk5Ljk5OTk4LDAgSCAwIHYgMTAwMC4wMDA0IGggOTk5Ljk5OTk4IHoiCiAgICAgaWQ9InBhdGgyIgogICAgIGlua3NjYXBlOmNvbm5lY3Rvci1jdXJ2YXR1cmU9IjAiCiAgICAgc3R5bGU9ImZpbGw6I2UyMDAxYTtzdHJva2Utd2lkdGg6MjIuNzI3MjgxNTciIC8+CiAgPHBhdGgKICAgICBkPSJNIDQ5NC4zOTA2OSw2NDYuOTM0MzcgViAzMzcuODI1MTUgaCAxODguOTUyMzYgdiA0OC44MjUwMiBIIDU0NS4yNjM0NCB2IDg0LjY2ODIyIGggMTE4Ljg4NjQyIHYgNDcuOTc5NTYgSCA1NDUuMjYzNDQgdiAxMjcuNjM2NDIgeiBtIDQwMy40NDMzNiwwIC02OS4xNDU0OSwtMTI0LjQ2MTQyIEggNzc3LjA0MDgxIFYgNjQ2LjkzNDM3IEggNzI2LjE3MDM0IFYgMzM3LjgyNTE1IGggMTE0LjE2MTQxIGMgNDUuOTMxODQsMCAxMDcuMjQ1NSwxMi45MTEzNyAxMDcuMjQ1NSw4OS44MTgyMiAwLDUyLjI4NDExIC0yNy4wOTMxOSw3Ni40ODQxMiAtNjkuODUyMyw4Ny43NzI3NiBsIDgwLjM2NTk0LDEzMS41MTgyNCBIIDg5Ny42OTMxNCBaIE0gODM0LjEyMjY2LDQ3Ni4yNTcwMiBjIDQ2LjA3Mjc0LDAgNjAuNTM2MzgsLTE5LjY4NDA5IDYwLjUzNjM4LC00OS4xNzcyOSAwLC0xOS40NzUwMSAtOC43NDc3MywtNDMuNjA0NTYgLTU4Ljc3Mjc1LC00My42MDQ1NiBoIC01OC43NzUwMiB2IDkyLjc4MTg1IHogTSAzMjYuMzk1MTcsNDU5LjI1MjQ3IGMgLTM2LjY4ODY2LC0xMC4zIC00MC45OTMyLC0yOS42MzE4MyAtNDAuOTkzMiwtNDIuMTkwOTMgMCwtMjMuOTkwOTEgMTguNTU2ODIsLTQwLjA3NzI5IDUyLjAwMDAyLC00MC4wNzcyOSAyMy4wNzI3NCwwIDQzLjQ2MzY1LDkuODc3MjggNTguMzUwMDIsMjkuNTYzNjUgbCA0MC4yODg2NiwtMjMuNDk1NDYgYyAtMTkuNTQzMTksLTI4LjcxNTkyIC00OS44MTM2NiwtNTIuNjM2MzkgLTk4Ljc3OTU5LC01Mi42MzYzOSAtNTcuNzg2MzksMCAtMTA1LjIwMDA1LDM1LjkxMzY1IC0xMDUuMjAwMDUsODguOTAyMzEgMCw1Mi45ODg2NiA0NC44MDQ1Nyw3NS45MTgyMiA5Mi41NzA1LDg5LjMyNTA0IDAsMCAyMS45NDMxOSw2LjM1IDIyLjE1NDU1LDYuNDIwNDYgNDAuOTkzMiwxMC43OTU0NiA0NC4xNjgyLDI5LjM1MjI4IDQ0LjE2ODIsNDUuMzY4MiAwLDI5LjI3OTU2IC0zMC42OTA5Miw0Ny40MTM2NiAtNTcuMjIwNDcsNDcuNDEzNjYgLTI2LjUyOTU2LDAgLTQ5Ljc0MzIxLC05LjEwMjI4IC02Ny41OTMyMiwtNDAuNzgxODQgbCAtNDAuMjg4NjUsMjMuOTg4NjUgYyAyNi4xMDY4Myw0NC44NzUwMiA1Ny40MzQxMiw2My4xNTAwMiAxMDguMTYzNjgsNjMuMTUwMDIgNTUuOTUyMywwIDExMC4wNjgyMywtNDIuNjg4NjUgMTEwLjA2ODIzLC05Ni4wMjk1OCAwLC02My4xNDc3NiAtNTEuMjIyNzUsLTgwLjk5Nzc2IC05NS41MzQxMywtOTIuNTAwMDQgLTAuMjExMzYsMCAtMjIuMDg0MSwtNi4zNSAtMjIuMDg0MSwtNi4zNSB6IgogICAgIGlkPSJwYXRoNCIKICAgICBpbmtzY2FwZTpjb25uZWN0b3ItY3VydmF0dXJlPSIwIgogICAgIHN0eWxlPSJmaWxsOiNmZmZmZmY7c3Ryb2tlLXdpZHRoOjIyLjcyNzI4MTU3IiAvPgo8L3N2Zz4K";
+
 const IMG_BBOX = "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjwhRE9DVFlQRSBzdmcgUFVCTElDICItLy9XM0MvL0RURCBTVkcgMS4xLy9FTiIgImh0dHA6Ly93d3cudzMub3JnL0dyYXBoaWNzL1NWRy8xLjEvRFREL3N2ZzExLmR0ZCI+CjwhLS0gQ3JlYXRlZCB3aXRoIElua3NjYXBlIChodHRwOi8vd3d3Lmlua3NjYXBlLm9yZy8pIGJ5IE1hcnN1cGlsYW1pIC0tPgo8c3ZnCiAgIHhtbG5zOnN2Zz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICAgdmVyc2lvbj0iMS4xIgogICB3aWR0aD0iMTAyNCIKICAgaGVpZ2h0PSIzMzAiCiAgIHZpZXdCb3g9Ii03Ljk4MjM4MTQgLTcuOTgyMzgxNCA4NzYuNDQ5MjYyOCAyODIuMDQ0MTQyOCIKICAgaWQ9InN2ZzMzNjQiPgogIDxkZWZzCiAgICAgaWQ9ImRlZnMzMzY2IiAvPgogIDxwYXRoCiAgICAgZD0ibSA1MDIuMTc2LDk3Ljc5NDAwMSBjIDAuMzk4LDAuMTAyIDAuODE1LDAuMTU2IDEuMjQ1LDAuMTU1IDIuNzg1LDAgNS4wNDYsLTIuMjY1IDUuMDQ2LC01LjA2IDAuMDAyLC0wLjA2MyAtMC4wMDMsLTAuMTI1IC0wLjAwMywtMC4xODggMCwtMS42MjcgLTEuMDI3LC00LjAzIC0zLjAwOCwtNS4yNiAtNC44ODUsLTMuMzgyIC0xMi4zMzgsLTQuNjUgLTE4LjgyNiwtNC42NSAtNi40OTYsMCAtMTMuMzY1LDEuNjQyIC0xNy42MzMsNC44NzkgLTQuMzE4LDMuMjc5IC02LjUwNiw3LjkwMyAtNi41MDYsMTMuNzQwOTk5IDAsMTAuNzAxIDcuOTEyLDE4LjQ3OSAyMy41MiwyMS43MDEgNi44OTUsMS40NDUgMTQuNDEsNC45OTMgMTQuNDEsMTEuMTM0IDAsMy4xIC0xLjQ3Nyw2LjQ3IC0zLjk4Niw4LjI4NSAtNC4wMjEsMi45MjQgLTkuODMyLDMuNTA2IC0xMi42ODgsMy41MjcgLTMuNzcsMC4wMzIgLTkuNjg0LC0wLjc4OSAtMTQuNjY4LC0zLjU4MiAtMC4yMTUsLTAuMTUgLTAuNDQ4LC0wLjI3NiAtMC42ODgsLTAuNDA2IC0wLjc3LC0wLjQyMiAtMS42NTIsLTAuNjYzIC0yLjU5MiwtMC42NjMgLTIuOTg1LDAgLTUuNDA1LDIuNDI3IC01LjQwNSw1LjQyNSAwLDEuMjc1IDAuNDM4LDIuNDQ3IDEuMTczLDMuMzczIDAuNDQ1LDAuNjA1IDEuMDAyLDEuMTUgMS42NjgsMS41NjYgNi43MzgsNC42NjUgMTYuMzM0LDUuMzY4IDIwLjY5Nyw1LjM2OCA0LjEyMSwwIDguMTE5LC0wLjg1MyAxMi41MzMsLTIuMjE5IDMuMTcsLTAuOTg0IDUuOTE4LC0yLjQxOCA4LjE3NiwtNC4yNzIgMi4yNTQsLTEuODU1IDQuMDQ3LC00LjEyNSA1LjMyNCwtNi43NDQgMS4yNzksLTIuNjI2IDIuMTkxLC02LjUyNiAyLjE5MSwtOS42NTggMCwtMTQuMzU0IC0xMi43NDQsLTIwLjAyOCAtMjMuODY3LC0yMi4xOTYgLTkuNDQ5LC0xLjk2MSAtMTQuMjM2LC02LjAxNyAtMTQuMjM2LC0xMC42MzkgMCwtMS4zMzggMC4zMzIsLTIuNTA0OTk5IDAuOTg4LC0zLjQ3Mzk5OSAwLjY3OCwtMC45ODggMS41NDMsLTEuNzggMi41ODQsLTIuMzU0IDEuMDY4LC0wLjU4NyAyLjMyLC0xLjAyMSAzLjcxNSwtMS4yOTMgMS40MywtMC4yNzIgMy4wMjEsLTAuNDIzIDUuMjg5LC0wLjQxNCAzLjIwMSwwLjAxMyAxMC4wMSwxLjQ1OSAxMi45NDksMi45MTIgMC44MjQsMC40MDYgMS43MDMsMC43ODUgMi41OTgsMS4wMDYgbCAwLDAgeiBtIC01Mi40NDEsLTUuNjM4IGMgLTguMDcxLC05LjQ2IC0yMS4wMzYsLTkuMzc1IC0yMy42ODksLTkuMzYgLTIuNDU1LDAuMDE0IC0xNS4yODIsMC4wNzYgLTIzLjA0Niw5LjM2IC0zLjUxNyw0LjIwNiAtNC45MTEsOC44MTM5OTkgLTUuODc1LDEyLjg3OTk5OSAtMS4yMTIsNS4xMTQgLTEuMzcxLDkuODMzIC0xLjM3MSwxNC44OSAwLDkuNTEzIDAuODEzLDIwLjQ1NyA3LjI0NywyNy44NTIgNi40NDQsNy40MTQgMTUuNzUzLDkuMzYxIDIzLjM2Nyw5LjM2MSA4LjQxNCwwIDE3LjU3MiwtMC42OTcgMjQuMzA5LC01LjM0NSAxLjMxMSwtMC44MTMgMi4yMTQsLTIuMTM2IDIuNjYyLC0zLjQwNiAwLjIyLC0wLjU3OCAwLjM0LC0xLjIwNSAwLjM0LC0xLjg2IDAsLTIuODkyIC0yLjM0MSwtNS4yMzIgLTUuMjMsLTUuMjMyIC0wLjY3NCwwIC0xLjMwOSwwLjE0NyAtMS45MDcsMC4zNTggLTAuMzM5LDAuMTE5IC0wLjc2NywwLjM3NyAtMS43MSwwLjg3OSAtNC45NzcsMi43ODMgLTkuNzI3LDQuMDc0IC0xOC40NjMsMy44NzMgLTUuODcxLDAgLTExLjQwNiwtMS42MDggLTE1LjA0OSwtNi4xNjUgLTMuNDAzLC00LjI1NCAtMy45MTYsLTExLjAxOSAtMy45OTEsLTE4LjUwMyBsIDQzLjg1MSwwIGMgMy4yODYsMCA1Ljk0NywtMi42NjEgNS45NDcsLTUuOTQ1IC0wLjAwMiwtMTUuOTk4OTk5IC03LjM5MiwtMjMuNjM2OTk5IC03LjM5MiwtMjMuNjM2OTk5IGwgMCwwIHogTSA0MDcuNjE1LDExMS41MjcgYyAtMC4wMjQsLTEuMTk5IC0wLjE3NiwtOS41NTkgNi42NjksLTE0LjY3Mzk5OSA0LjE4MSwtMy4xMjQgOC43NDksLTMuMzMyIDExLjUzOCwtMy4zMzIgMi43ODgsMCA4LjA2LC0wLjEwOSAxMi42OTEsMy40MDYgNi44NDYsNS4xOTU5OTkgNi45MTIsMTMuNDM4OTk5IDYuODg5LDE0LjU5OTk5OSBsIC0zNy43ODcsMCAwLDAgeiBNIDM4Ni43OTcsOTAuMDgyMDAxIGMgMCwtMy4xIC0yLjUxMiwtNS42MTEgLTUuNjEsLTUuNjExIC0zLjA5OSwwIC01LjYxMSwyLjUxMSAtNS42MTEsNS42MTEgTCAzNzUuNTY3LDE0Mi44MDcgYyAwLDAuOTU1IC0wLjY5OSwxLjgzIC0xLjQyMiwyLjEyNiAtMC43MjMsMC4yOTYgLTMuODMzLDEuNTExIC0xNC40MjUsMS41MTEgLTUuMzEzLDAgLTEwLjk0NCwtMi4xMjIgLTE0LjM5LC02LjY3NyAtMy40NzUsLTQuNTk1IC0zLjg5NCwtMTIuNTk5IC0zLjg5NCwtMjAuNzkgbCAtMTBlLTQsLTI4Ljg5NDk5OSBjIDAsLTMuMSAtMi41MTIsLTUuNjExIC01LjYxLC01LjYxMSAtMy4wOTksMCAtNS42MTEsMi41MTEgLTUuNjExLDUuNjExIEwgMzMwLjIxLDExOC45NTUgYyAwLDEwLjA5IDAuNjM3LDIwLjkyOCA3LjE5MywyOC44NjIgNS43MjcsNi45MyAxNS4zMTQsOS4zNTkgMjIuMzE4LDkuMzU5IDQuNDQ0LDAgMTQuMTY3LDAuMzA4IDIyLjkyOSwtMi45NTEgMi40MTEsLTAuODA4IDQuMTMyLC0zLjkzOSA0LjEzMiwtNi42MjEgbCAwLjAxNSwtNTcuNTIxOTk5IDAsMCB6IG0gLTY1LjI5NCwyLjkzNSBjIDAsLTIuNDUzIC0xLjQ1LC00LjU2NSAtMy41MzcsLTUuNTI4IC05LjQ4LC00LjA3MyAtMjAuMjMyLC00LjY3MSAtMjUuMDk2LC00LjY3MSAtNy40MDMsMCAtMTYuOTIzLDEuOTIzIC0yMy4zNjcsOS4zMzkgLTYuNDM0LDcuMzkyIC03LjM1OSwxOC42OTg5OTkgLTcuMzU5LDI4Ljc4OTk5OSAwLDEwLjA5MSAwLjkyNSwxOS4zOTEgNy4zNTksMjYuNzg1IDYuNDQ0LDcuNDE1IDE1LjczLDkuNDE4IDIzLjM2Nyw5LjQxOCA3LjAyOSwwIDE0Ljc4NSwtMy4xNTEgMTcuMjM4LC01LjgxNiBsIDAsOS42MzggYyAwLDUuMTc2IC0xLjIzNSw5LjI2IC0zLjcyMywxMi4xMjkgLTIuNDU5LDIuODQzIC01Ljk1Miw0LjI4MyAtMTAuMzc5LDQuMjgzIC0yLjkyMywwIC01Ljk0NywtMC4zODMgLTguOTkxLC0xLjEzMSAtMy4wMjYsLTAuNzQ4IC04LjE1OCwtMy4xOTEgLTkuOTc3LC00LjA2NyAtMS44MTksLTAuODc1IC01LjE4NywtMC4yMDIgLTYuNzE2LDIuMjU5IC0xLjUyOSwyLjQ2MiAtMC41MTIsNi4xMzcgMS44OTUsNy40NiAyLjQwNywxLjMyNCA1LjQ2NCwzLjEzMiAxMS44NzYsNC43ODYgNC4wOTEsMS4wNTUgOC4xLDEuNTUgMTEuOTEyLDEuNTUgNC4xODMsMCA3LjkxOCwtMC42NzMgMTEuMTAzLC0yLjA4MSAzLjE4NiwtMS40MDQgNS44NzMsLTMuMzQ0IDcuOTgzLC01Ljc2NCAyLjEwNSwtMi40MDggMy43MTksLTUuMzQyIDQuNzk3LC04LjcwMiAxLjA3MiwtMy4zMzQgMS42MTUsLTYuOTQ3IDEuNjE1LC0xMC43MjMgbCAwLC02Ny45NTM5OTkgMCwwIHogTSAzMDkuOTYxLDEzMy44NTQgYyAwLDQuMDQyIC0xLjcwNCw2Ljc2NCAtMy42MTMsOC41NiAtMi4zNTcsMi4yMTEgLTcuNjA1LDQuMDI1IC0xMy40NzcsNC4wMjUgLTUuODcxLDAgLTExLjQwNiwtMS42ODggLTE1LjA0OSwtNi4yNDUgLTMuNjc2LC00LjU5NCAtNC4xMTQsLTExLjA1NyAtNC4xMTQsLTE5LjI0OCAwLC04LjE5MiAwLjQzOCwtMTYuNjYxIDQuMTE0LC0yMS4yNTQ5OTkgMy42NDMsLTQuNTU2IDkuMywtNi4xODcgMTUuMDQ5LC02LjE4NyA0LjQ1OSwwIDEwLjUzLDAuOTY3IDE1LjU5MywyLjc1MiAwLjg3MywwLjMwNCAxLjQ5OCwxLjEzNCAxLjQ5OCwyLjExIGwgMCwzNS40ODc5OTkgLTEwZS00LDAgeiBtIC03Ny45ODQsNC4wMTEgYyAtMC4zMTUsMC42NjYgLTAuOTg0LDEuMDkxIC0xLjcwNywxLjA4NiAtMC44NzgsLTAuMDA3IC0xLjUxNCwtMC45MjUgLTEuNzUxLC0xLjI2NSAtMS43ODUsLTIuNTU1IC0xNS43MjcsLTQxLjIwMTk5OSAtMTguNzUsLTQ5LjU5ODk5OSAtMS4wNTUsLTIuODQ1IC00LjI2MSwtNC4zMTcgLTcuMTAxLC0zLjI2OCAtMi44MzMsMS4wNDcgLTQuMzEyLDQuMjM3IC0zLjI3OCw3LjA4MSBMIDIxNy41MTMsMTM5Ljk2NCBjIDIuMTI2LDUuNjg0IDUuMTg5LDguOTA2IDkuNjgzLDEwLjUyIGwgLTExLjAxNiwyOS4xNzggYyAtMS4wOTEsMi44NzUgMC4zNTUsNi4wOSAzLjIzMiw3LjE4MiAyLjg3NiwxLjA5MiA2LjA5MiwtMC4zNTQgNy4xODMsLTMuMjI5IGwgMzQuNzA4LC05MS42NzQ5OTkgYyAxLjA1MywtMi44MzUgLTAuMzkzLC02LjAyOCAtMy4xOTksLTcuMTAzIC0yLjgzLC0xLjA4NCAtNi4wNjYsMC4zNiAtNy4xNTEsMy4yMTEgbCAtMTguOTc2LDQ5LjgxNjk5OSAwLDAgeiBNIDE5Mi4xNzMsOTAuMDgyMDAxIGMgMCwtMy4xIC0yLjUxMiwtNS42MTEgLTUuNjEsLTUuNjExIC0zLjA5OSwwIC01LjYxMSwyLjUxMSAtNS42MTEsNS42MTEgTCAxODAuOTQzLDE0Mi44MDcgYyAwLDAuOTU1IC0wLjY5OSwxLjgzIC0xLjQyMiwyLjEyNiAtMC43MjMsMC4yOTYgLTMuODMyLDEuNTExIC0xNC40MjUsMS41MTEgLTUuMzEzLDAgLTEwLjk0NCwtMi4xMjIgLTE0LjM5LC02LjY3NyAtMy40NzUsLTQuNTk1IC0zLjg5NCwtMTIuNTk5IC0zLjg5NCwtMjAuNzkgbCAtMC4wMDEsLTI4Ljg5NDk5OSBjIDAsLTMuMSAtMi41MTIsLTUuNjExIC01LjYxLC01LjYxMSAtMy4wOTksMCAtNS42MTEsMi41MTEgLTUuNjExLDUuNjExIEwgMTM1LjU4NiwxMTguOTU1IGMgMCwxMC4wOSAwLjYzNywyMC45MjggNy4xOTMsMjguODYyIDUuNzI2LDYuOTMgMTUuMzE0LDkuMzU5IDIyLjMxOCw5LjM1OSA0LjQ0NCwwIDE0LjE2NywwLjMwOCAyMi45MjksLTIuOTUxIDIuNDExLC0wLjgwOCA0LjEzMiwtMy45MzkgNC4xMzIsLTYuNjIxIGwgMC4wMTUsLTU3LjUyMTk5OSAwLDAgeiBtIC03MC45MzIsMi4yMDIgYyAtNi40NDcsLTcuNTE3IC0xNS43NTMsLTkuNDgxIC0yMy4zNjksLTkuNDg5IC03LjYxNiwtMC4wMDggLTE2LjkyMywxLjk3MiAtMjMuMzY4LDkuNDg5IC02LjQzNCw3LjQ5MyAtNy4zNTksMTcuMzc0OTk5IC03LjM1OSwyNy4wMTQ5OTkgMCw5LjY0MiAwLjkyNSwyMC44NjEgNy4zNTksMjguMzU2IDYuNDQ1LDcuNTE1IDE1Ljc1Myw5LjQ5NyAyMy4zNjgsOS40ODcgNy42MTUsLTAuMDA4IDE2LjkyMiwtMS45NzIgMjMuMzY5LC05LjQ4NyA2LjQzNCwtNy40OTUgNy4zNTksLTE4LjEyOCA3LjM1OSwtMjguMzU2IDAsLTEwLjIyOCAtMC45MjUsLTE5LjUyMjk5OSAtNy4zNTksLTI3LjAxNDk5OSBsIDAsMCB6IE0gMTEyLjkyMiwxNDAuMDE0IGMgLTMuNjQzLDQuNjE3IC05LjE3OSw2LjQxOSAtMTUuMDUsNi40MTkgLTUuODcxLDAgLTExLjQwNywtMS44MDIgLTE1LjA1LC02LjQxOSAtMy42NzUsLTQuNjU3IC00LjExMywtMTIuNDA0IC00LjExMywtMjAuNzE2IDAsLTguMzEyIDAuNDM4LC0xNC43MjEgNC4xMTMsLTE5LjM3Njk5OSAzLjY0MywtNC42MTggOS4xNzksLTYuNDA2IDE1LjA1LC02LjQwNiA1Ljg3MSwwIDExLjQwNywxLjc4OSAxNS4wNSw2LjQwNiAzLjY3NSw0LjY1Njk5OSA0LjExNCwxMS4wNzQ5OTkgNC4xMTQsMTkuMzc2OTk5IDAsOC4zMDQgLTAuNDM5LDE2LjA1OSAtNC4xMTQsMjAuNzE2IGwgMCwwIHogTSA1MS45OTksOTIuMTU2MDAxIGMgLTYuNDQ1LC03LjQxNiAtMTUuNzI5LC05LjM2MSAtMjMuMzY3LC05LjM2MSAtNy4wMjgsMCAtMTQuNzgzLDMuMDg5IC0xNy4yMzgsNS43NTggbCAwLC0zMy42MzggYyAwLC0zLjE0NCAtMi41NDcsLTUuNjkxIC01LjY4OSwtNS42OTEgLTMuMTQ0LDAgLTUuNjksMi41NDcgLTUuNjksNS42OTEgTCAwLDE0Ni43NTYgYyAwLDIuNzA5IDEuNjksNS4wMjMgNC4wNzYsNS45NDcgOS4zNDMsMy44NyAxOS43ODUsNC40MzMgMjQuNTU2LDQuNDMzIDcuNDA2LDAgMTYuOTIyLC0xLjkgMjMuMzY3LC05LjMxNCA2LjQzNiwtNy4zOTUgNy4zNjEsLTE3Ljc1IDcuMzYxLC0yNy44NCAwLC0xMC4wOSAtMC45MjUsLTIwLjQzMzk5OSAtNy4zNjEsLTI3LjgyNTk5OSBsIDAsMCB6IE0gNDMuNjgyLDE0MC4yODYgYyAtMy42NDQsNC41NTUgLTkuMzAxLDYuMTY1IC0xNS4wNTEsNi4xNjUgLTQuNDg5LDAgLTEwLjYxMiwtMC45NTEgLTE1LjY5NywtMi43NTkgbCAwLjAwNCwwIGMgLTAuODExLC0wLjI2NCAtMS4zOTYsLTEuMDI0IC0xLjM5NiwtMS45MjIgbCAwLC0zNS43MzggYyAwLC00LjA0MSAxLjcwMywtNi43NjQ5OTkgMy42MTEsLTguNTU3OTk5IDIuMzU4LC0yLjIxMyA3LjYwNiwtMy45NDYgMTMuNDc4LC0zLjk0NiA1Ljg3MiwwIDExLjQwNywxLjYwOCAxNS4wNTEsNi4xNjQgMy42NzUsNC41OTM5OTkgNC4xMTIwMDEsMTIuMDk5OTk5IDQuMTEyMDAxLDIwLjI5MTk5OSAwLDguMTkyIC0wLjQzNzAwMSwxNS43MDcgLTQuMTEyMDAxLDIwLjMwMiBsIDAsMCB6IgogICAgIGlkPSJwYXRoMzIzNCIKICAgICBzdHlsZT0iZmlsbDojMDA5ZGNjO3N0cm9rZTpub25lIiAvPgogIDxwYXRoCiAgICAgZD0ibSA3MjguNzY3LDI2MS40NTcgYyAyMi43NzIsMTUuNzI3IDY3LjgzMywtOS45NjkgMTAwLjYzNiwtNTcuNDgxIDMyLjgwNywtNDcuNTEgNDAuOTM4LC05OC43MTggMTguMTY2LC0xMTQuNDQzOTk5IC0yMi43NzgsLTE1LjcyNyAtNjYuNzAyLDguNjU3IC05OS41MDksNTYuMTY5OTk5IC0zMi44MDMsNDcuNTA5IC00Mi4wNjMsMTAwLjAyOCAtMTkuMjkzLDExNS43NTUgbCAwLDAgeiIKICAgICBpZD0icGF0aDMyMzgiCiAgICAgc3R5bGU9ImZpbGw6I2VhNWIwZjtzdHJva2U6bm9uZSIgLz4KICA8cGF0aAogICAgIGQ9Im0gNjcxLjk1OSwyNjEuNDU3IGMgLTIyLjc3MiwxNS43MjcgLTY3LjgzMywtOS45NjkgLTEwMC42MzYsLTU3LjQ4MSAtMzIuODA3LC00Ny41MSAtNDAuOTM4LC05OC43MTggLTE4LjE2NiwtMTE0LjQ0Mzk5OSAyMi43NzgsLTE1LjcyNyA2Ni43MDIsOC42NTcgOTkuNTA5LDU2LjE2OTk5OSAzMi44MDMsNDcuNTA5IDQyLjA2MywxMDAuMDI4IDE5LjI5MywxMTUuNzU1IGwgMCwwIHoiCiAgICAgaWQ9InBhdGgzMjQwIgogICAgIHN0eWxlPSJmaWxsOiMwMDU1YTQ7c3Ryb2tlOm5vbmUiIC8+CiAgPGVsbGlwc2UKICAgICBjeD0iMTYwLjk0MDk5IgogICAgIGN5PSI1MC4xMDU5OTkiCiAgICAgcng9IjEwNC42NDQiCiAgICAgcnk9IjUwLjA0MiIKICAgICB0cmFuc2Zvcm09InRyYW5zbGF0ZSg1MzkuNDAzLC0wLjA2Mzk5OTE4KSIKICAgICBpZD0iT3ZhbCIKICAgICBzdHlsZT0iZmlsbDojMDA5ZGNjO3N0cm9rZTpub25lIiAvPgogIDxwYXRoCiAgICAgZD0ibSA1MDcuNTk1LDE4Ny4yMDIgLTEuMzM2LDAgYyAtMC40OSwwIC0wLjg5MywtMC4zNSAtMC44OTMsLTAuNzkxIGwgMCwtOC40MTggLTMuNjM1LDguNzEzIGMgLTAuMTQzLDAuMjgxIC0wLjQ2OSwwLjQ2NSAtMC44MTgsMC40NjUgbCAtMS4zMjgsMCBjIC0wLjM1MiwwIC0wLjY2NCwtMC4xOCAtMC44MTEsLTAuNDY1IGwgLTMuNzQyLC04Ljc3NiAwLDguNDgxIGMgMCwwLjQ0MSAtMC40LDAuNzkxIC0wLjg4MSwwLjc5MSBsIC0xLjM0LDAgYyAtMC40ODYsMCAtMC44ODMsLTAuMzUgLTAuODgzLC0wLjc5MSBsIDAsLTE1LjU3MSBjIDAsLTAuNDM0IDAuMzk2LC0wLjc4MyAwLjg4MywtMC43ODMgbCAxLjM0LDAgYyAwLjMzOCwwIDAuNjU2LDAuMTc3IDAuNzk5LDAuNDU5IGwgNS4zMTQsMTIuNTcgNS4xODQsLTEyLjU2NCBjIDAuMTM1LC0wLjI4MiAwLjQ1OSwtMC40NjUgMC44MTEsLTAuNDY1IGwgMS4zMzYsMCBjIDAuNDg4LDAgMC44ODMsMC4zNSAwLjg4MywwLjc4MyBsIDAsMTUuNTcxIGMgMCwwLjQ0MiAtMC4zOTUsMC43OTEgLTAuODgzLDAuNzkxIGwgMCwwIHogTSA0NzYuOTU2LDE3MS41OSBjIC0xLjM1NSwtMS4yMDMgLTMuMjQsLTEuODA0IC01LjEyMywtMS44MDYgLTEuODgxLDAuMDAyIC0zLjc2NiwwLjYwMyAtNS4xMjUsMS44MDYgLTEuOTMyLDEuNzA5IC0yLjIyMSwzLjQ4MSAtMi4yMjEsNy4wMTQgMCwzLjUzNyAwLjI4OSw1LjMwNSAyLjIyMSw3LjAxMiAxLjM2NywxLjIwNiAzLjE4LDEuODY0IDUuMTI1LDEuODY0IDEuOTQ3LDAgMy43NTgsLTAuNjU4IDUuMTIzLC0xLjg2NCAxLjkzNCwtMS43MDcgMi4yMjEsLTMuNDc1IDIuMjIxLC03LjAxMiAwLC0zLjUzMiAtMC4yODcsLTUuMzA1IC0yLjIyMSwtNy4wMTQgbCAwLDAgeiBtIC0yLjM2NywxMi4yMjggYyAtMC43MTMsMC42NDEgLTEuNzM0LDAuOTYgLTIuNzU2LDAuOTYgLTEuMDIyLDAgLTIuMDQxLC0wLjMxOSAtMi43NjIsLTAuOTYgLTEuMDEsLTAuODk3IC0xLjQxNiwtMS44NDQgLTEuNDE2LC01LjIxNCAwLC0zLjM2OSAwLjQwNiwtNC4zMjMgMS40MTYsLTUuMjExIDAuNzI1LC0wLjYzOSAxLjcwMywtMC45OTggMi43NjIsLTAuOTk4IDEuMDU3LDAgMi4wNDEsMC4zNTkgMi43NTYsMC45OTggMS4wMTgsMC44ODggMS40MjIsMS44NDIgMS40MjIsNS4yMTEgMCwzLjM3IC0wLjQwNCw0LjMxNiAtMS40MjIsNS4yMTQgbCAwLDAgeiBtIC0yMy45NDMsLTEuODA4IC0xLjM4MSwtMC4yMTkgYyAtMC40MTIsLTAuMDY0IC0wLjgyLDAuMTQxIC0wLjk3MywwLjQ5IC0wLjIyNywwLjcxMyAtMC41NzQsMS4xNTggLTEuMDU5LDEuNTc4IC0wLjcxNywwLjYzOSAtMS43MDEsMC45OTggLTIuNzU4LDAuOTk4IC0xLjA1OSwwIC0yLjA0MSwtMC4zNTkgLTIuNzYsLTAuOTk4IC0xLjAxNCwtMC44ODggLTEuNDE4LC0xLjg0MiAtMS40MTgsLTUuMjExIDAsLTMuMzY4IDAuNDA0LC00LjM1NCAxLjQxOCwtNS4yNDIgMC43MTksLTAuNjM5IDEuNzAxLC0wLjk5OCAyLjc2LC0wLjk5OCAxLjA1NywwIDIuMDQxLDAuMzU5IDIuNzU4LDAuOTk4IDAuNDg0LDAuNDIgMC44MzIsMC44NjQgMS4wNTksMS41NzcgMC4xNTIsMC4zNTQgMC41NjEsMC41NTIgMC45NzMsMC40OTEgbCAxLjM4MSwtMC4yMTcgYyAwLjI2NiwtMC4wNDQgMC40ODgsLTAuMTg4IDAuNjI5LC0wLjM5NSAwLjE0NiwtMC4yMDEgMC4xNjYsLTAuNDYzIDAuMDgsLTAuNjg4IC0wLjMyMiwtMC45ODIgLTAuODYxLC0xLjc4NSAtMS43NTgsLTIuNTcgLTEuMzU1LC0xLjIwNSAtMy4yMzYsLTEuODA2IC01LjEyMSwtMS44MDYgLTEuODgzLDAgLTMuNzY4LDAuNjAxIC01LjEyNSwxLjgwNiAtMS45MzIsMS43MDcgLTIuMjIxLDMuNDggLTIuMjIxLDcuMDEzIDAsMy41MzMgMC4yODksNS4zMzggMi4yMjEsNy4wMzcgMS4zNTcsMS4yMDcgMy4yNDIsMS44MDggNS4xMjUsMS44MDggMS44ODUsMCAzLjc2NiwtMC42MDIgNS4xMjEsLTEuODA4IDAuODk2LC0wLjc4MiAxLjQzNiwtMS41ODMgMS43NTgsLTIuNTY1IDAuMDg2LC0wLjIyNyAwLjA2NiwtMC40ODUgLTAuMDgsLTAuNjkgLTAuMTQxLC0wLjIwMSAtMC4zNjQsLTAuMzQ0IC0wLjYyOSwtMC4zODkgbCAwLDAgeiBtIC0yOC4xOSw1LjE5MiAtMTAuNjc1LDAgYyAtMC40ODgsMCAtMC44ODUsLTAuMzUgLTAuODg1LC0wLjc5MSBsIDAsLTE1LjU3MSBjIDAsLTAuNDM0IDAuMzk2LC0wLjc4MyAwLjg4NSwtMC43ODMgbCAxMC42NzUsMCBjIDAuNDkyLDAgMC44OTEsMC4zNSAwLjg5MSwwLjc4MyBsIDAsMS4yNjIgYyAwLDAuNDM2IC0wLjM5OCwwLjc5IC0wLjg5MSwwLjc5IGwgLTguNDUzLDAgMCw0LjI3OCA3LjA2NiwwIGMgMC40OTYsMCAwLjg4NywwLjM1MiAwLjg4NywwLjc3NyBsIDAsMS4yMDMgYyAwLDAuNDMgLTAuMzkxLDAuNzc5IC0wLjg4NywwLjc3OSBsIC03LjA2NiwwIDAsNC40MzggOC40NTMsMCBjIDAuNDkyLDAgMC44OTEsMC4zNSAwLjg5MSwwLjc4NiBsIDAsMS4yNTcgYyAwLDAuNDQzIC0wLjM5OSwwLjc5MiAtMC44OTEsMC43OTIgbCAwLDAgeiBtIC0yNS40MjUsMCAtMTAuNjc3LDAgYyAtMC40OTMsMCAtMC44ODMsLTAuMzUgLTAuODgzLC0wLjc5MSBsIDAsLTE1LjU3MSBjIDAsLTAuNDM0IDAuMzksLTAuNzgzIDAuODgzLC0wLjc4MyBsIDEuMzMzLDAgYyAwLjQ5NSwwIDAuODkxLDAuMzUgMC44OTEsMC43ODMgbCAwLDEzLjUyNyA4LjQ1NCwwIGMgMC40ODgsMCAwLjg5LDAuMzUgMC44OSwwLjc4NiBsIDAsMS4yNTcgYyAtMC4wMDEsMC40NDMgLTAuNDAyLDAuNzkyIC0wLjg5MSwwLjc5MiBsIDAsMCB6IG0gLTI3Ljc0OCwwIC0xMC42NzcsMCBjIC0wLjQ4OCwwIC0wLjg4MSwtMC4zNSAtMC44ODEsLTAuNzkxIGwgMCwtMTUuNTcxIGMgMCwtMC40MzQgMC4zOTQsLTAuNzgzIDAuODgxLC0wLjc4MyBsIDEwLjY3NywwIGMgMC40OTMsMCAwLjg5LDAuMzUgMC44OSwwLjc4MyBsIDAsMS4yNjIgYyAwLDAuNDM2IC0wLjM5NywwLjc5IC0wLjg5LDAuNzkgbCAtOC40NTUsMCAwLDQuMjc4IDcuMDY4LDAgYyAwLjQ5NSwwIDAuODg1LDAuMzUyIDAuODg1LDAuNzc3IGwgMCwxLjIwMyBjIDAsMC40MyAtMC4zOTEsMC43NzkgLTAuODg1LDAuNzc5IGwgLTcuMDY4LDAgMCw0LjQzOCA4LjQ1NSwwIGMgMC40OTMsMCAwLjg5LDAuMzUgMC44OSwwLjc4NiBsIDAsMS4yNTcgYyAxMGUtNCwwLjQ0MyAtMC4zOTcsMC43OTIgLTAuODksMC43OTIgbCAwLDAgeiBtIC0zMS42MDgsMCAtMS4zMzksMCBjIC0wLjQ4OSwwIC0wLjg4MiwtMC4zNSAtMC44ODIsLTAuNzkxIGwgMCwtMTMuNTE5IC00LjM2LDAgYyAtMC40ODgsMCAtMC44ODQsLTAuMzU0IC0wLjg4NCwtMC43OSBsIDAsLTEuMjYyIGMgMCwtMC40MzQgMC4zOTYsLTAuNzgzIDAuODg0LC0wLjc4MyBsIDExLjg0NSwwIGMgMC40ODgsMCAwLjg4NiwwLjM1IDAuODg2LDAuNzgzIGwgMCwxLjI2MiBjIDAsMC40MzYgLTAuMzk4LDAuNzkgLTAuODg2LDAuNzkgbCAtNC4zODEsMCAwLDEzLjUxOSBjIDAsMC40NDIgLTAuMzk3LDAuNzkxIC0wLjg4MywwLjc5MSBsIDAsMCB6IgogICAgIGlkPSJwYXRoMzI1NyIKICAgICBzdHlsZT0iZmlsbDojMDA5ZGNjO3N0cm9rZTpub25lIiAvPgo8L3N2Zz4KPCEtLSB2ZXJzaW9uOiAyMDExMDMxMSwgb3JpZ2luYWwgc2l6ZTogODYwLjQ4NDUgMjY2LjA3OTM4LCBib3JkZXI6IDMlIC0tPgo=";
+
 const FREE_URL = "https://www.free.fr";
+
 const ADMIN_URL = "https://mafreebox.freebox.fr";
 
 const ICONS = {
@@ -3275,7 +3164,6 @@ const ICONS = {
   services: "M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z",
 };
 
-
 const RATE_UNITS = {
   en: { bytes: ["B/s", "kB/s", "MB/s", "GB/s"], bits: ["b/s", "kb/s", "Mb/s", "Gb/s"] },
   fr: { bytes: ["o/s", "ko/s", "Mo/s", "Go/s"], bits: ["b/s", "kb/s", "Mb/s", "Gb/s"] },
@@ -3301,8 +3189,6 @@ const RATE_UNITS = {
   el: { bytes: ["B/s", "kB/s", "MB/s", "GB/s"], bits: ["b/s", "kb/s", "Mb/s", "Gb/s"] },
 };
 
-// Freebox models supported by the Freebox integration (Freebox OS), with their commercial name, detected
-// from the model id (fbxgw9-r1) or the pretty name (Freebox v9 (r1)). The `model` option forces one by id.
 const MODELS = [
   { id: "ultra", name: "Freebox Ultra", re: /fbxgw9|v9\b/i },
   { id: "pop", name: "Freebox Pop", re: /fbxgw8|v8\b/i },
@@ -3311,11 +3197,6 @@ const MODELS = [
   { id: "mini_4k", name: "Freebox mini 4K", re: /fbxgw2|mini/i },
 ];
 
-// Internet boxes supported, keyed by the Home Assistant integration platform that exposes them. Each operator maps
-// the card's data slots to that integration's entity translation keys (`keys`), or to entity-id patterns for a
-// legacy integration without translation keys (`legacy`), and carries the branding (name, accent colour, URLs,
-// logo and model pictures). Freebox is the reference; the others are discovered the same way from their own keys.
-// The box picture comes from the matched model; a box whose model is unknown (and no `model` option) shows none.
 const OPERATORS = {
   freebox: {
     platform: "freebox", name: "Freebox", color: "#cd1e25", logo: IMG_LOGO,
@@ -3542,10 +3423,6 @@ const OPERATORS = {
   },
 };
 
-// Link state of each state of the Cable Modem Monitor status sensor: [pill class, label key]. Locked and answering
-// (ICMP Blocked: answering over TCP only) is online; a partial lock or a modem that answers only to ping is degraded; no
-// lock, no signal or no answer at all is offline; a login or parsing failure says nothing about the line (unavailable).
-// Any other state (a DOCSIS step title-cased by the integration) is still syncing.
 const MODEM_LINK = {
   Operational: ["ok", "online"],
   "ICMP Blocked": ["ok", "online"],
@@ -3559,9 +3436,6 @@ const MODEM_LINK = {
   "Parser Error": ["off", "unavailable"],
 };
 
-// Internet providers that ship a box supported through another integration (its model's `brand`): their name,
-// accent colour and links replace the integration's on the card. A provider with no admin address leaves the box's
-// own configuration URL (the device's), as the Sagemcom F@st integration sets it.
 const BRANDS = {
   kpn: { name: "KPN", color: "#009900", website: "https://www.kpn.com", admin: "http://192.168.2.254", logo: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpzcGFjZT0icHJlc2VydmUiIGlkPSJMYWFnXzEiIHg9IjAiIHk9IjAiIHZlcnNpb249IjEuMSIgdmlld0JveD0iMCAwIDExMCA0MiI+PHN0eWxlPi5zdDB7ZmlsbDojMDBjMzAwfTwvc3R5bGU+PGcgaWQ9Imtwbl9sb2dvXzAwMDAwMTA2MTE4NDQ0MzM3NjgwNzcyNTAwMDAwMDA4ODMxMzYyMTk2NDI4MzE2MzMwXyI+PHBhdGggZD0iTTEwMC43IDEzLjNjLTMuNCAwLTYuMi42LTguOCAxLjZWMzJoNS43VjE4LjNjLjgtLjQgMS45LS42IDIuOS0uNiAzLjEgMCAzLjcgMS45IDMuNyA1LjRWMzJoNS43di05LjdjLjEtNS41LTEuNy05LTkuMi05TTQ2IDYuOWg1LjdWMzJINDZ6bTE4LjUgN0g1OGwtNi4zIDguMiA2LjYgOS44aDYuOGwtNy4xLTEwem0xMi42LS43Yy0zIDAtNi4yLjctOC42IDEuNlYzOWg1Ljd2LTYuOWM3LjIgMS4zIDEzLTEuNyAxMi45LTkuNCAwLTYuMS0zLjItOS41LTEwLTkuNW0tLjMgMTQuOWMtLjkgMC0yLS4yLTIuNi0uNHYtOS42YzMuNC0xLjQgNy0uNCA3IDQuNiAwIDMuNS0xLjMgNS40LTQuNCA1LjRtLTYyLjMgMi44YzMuNy0xIDcuNy0xIDExLjUuMWwuOS0yLjZhMjQuMiAyNC4yIDAgMCAwLTEzLjYgMGwuOSAyLjZ6bTMuNC0xNi44IDIuMSAyLjIgMi4xLTIuMi0yLjEtMi4yem0tMy41IDYuMWMtLjIgMS40LjYgMy41IDIuMSA1LjkgMS0uMiAxLjktLjIgMi45LS4ybC0uMy0uNWMtMS42LTMuMS0xLjktNC0xLjktNC43IDAtMSAuOC0xLjEgMS45LTF2LTIuNGMtMi41LS44LTQuNS42LTQuNyAyLjltLTEuNy0uMWMtMS43LS4xLTMgMS0zIDIuNS0uMSAxLjEuNiAyLjQgMi43IDQuMi45LS4zIDEuOC0uNSAyLjctLjctMS42LTEuNi0yLjktMi45LTIuNy0zLjQgMC0uMSAwLS40LjUtLjVsLjQtLjFjLS4yLS43LS4zLTEuNC0uMi0yLjFoLS40em03LjkgNS44Yy45IDAgMS45LjEgMi45LjIgMS41LTIuNCAyLjMtNC41IDIuMS01LjktLjMtMi4zLTIuMy0zLjctNC43LTIuOHYyLjRjMS4xLS4xIDEuOSAwIDEuOSAxIDAgLjctLjMgMS42LTEuOSA0Ljd6bTQuNy0uMi0uNS41Yy45LjIgMS45LjQgMi43LjcgMi4xLTEuOCAyLjgtMy4xIDIuNy00LjIgMC0xLjctMS41LTIuNy0zLjMtMi41IDAgLjcgMCAxLjQtLjIgMi4xbC40LjFjLjUuMS41LjQuNS41IDAgLjQtLjMuOS0yLjMgMi44IiBjbGFzcz0ic3QwIi8+PHBhdGggZD0iTTYuNCAyMC42Yy41LS4zIDEuNS0xIDIuNy0xLjYtMS0yLjQtMS42LTQuNi0xLjYtNi4zIDAtMy42LjktNi42IDIuNC04LjEgNC00IDExLjggMS4xIDE1LjQgNi42IDEuMS0uMiAyLjQtLjQgMy41LS40QzI1LjQgNC40IDE4LjEgMCAxMy41IDBjLTYuMiAwLTkgNi40LTkgMTIuNyAwIDMuMSAxIDUuNSAxLjkgNy45bTIyLjktNy45Yy0xLjggMC0yLjkuMy0yLjkuMy40LjkuNyAyIC44IDMuMS43LS4xIDEuNC0uMiAyLjEtLjIgNCAwIDYuNCAyLjMgNi41IDUuMSAwIDEuNS0uOCAzLjUtMS42IDUuNC0uNCAxLTEuMSAyLjktMS41IDQuNS0uNyAyLjctMi42IDEwLjItNi45IDcuMy0xIC40LTIuMyAxLjEtMy40IDEuMyAyIDEuOCAzLjQgMi40IDUuNCAyLjQgNS4zIDAgNy4yLTcuNSA3LjktMTAuMy43LTMuMSAzLjMtNy40IDMuMi0xMC43IDAtNC45LTQuNS04LjQtOS42LTguMiIgY2xhc3M9InN0MCIvPjxwYXRoIGQ9Ik0yNC4zIDM2LjljLS44LS44LTEuNi0xLjYtMi4zLTIuNC01LjUgMi4xLTEyLjUtLjQtMTYuNS00LjMtMS40LTEuNC0yLjMtMy4xLTIuMy00LjMgMC0xLjguNi0zIDEuOC00bC0xLjItM2MtMi41IDEuNi0zLjggNC0zLjggNyAwIDIuMSAxLjEgNC41IDMuMiA2LjYgNC4yIDQuMiAxMy45IDguMSAyMS4xIDQuNCIgY2xhc3M9InN0MCIvPjwvZz48L3N2Zz4K" },
   proximus: { name: "Proximus", color: "#5c2d91", website: "https://www.proximus.be", admin: "http://192.168.1.1", logo: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDI0IiBoZWlnaHQ9IjYzNCIgdmVyc2lvbj0iMS4wIiB2aWV3Qm94PSItMC45MjggLTAuOTI4IDUyLjk3OSAzMi43NzgiPjxwYXRoIGQ9Ik0zNDkuNDM4IDU0Ny44MjNoNTEuMTI0di0zMC45MjJoLTUxLjEyNHoiIHN0eWxlPSJmaWxsOiM0YzBlN2M7ZmlsbC1vcGFjaXR5OjE7ZmlsbC1ydWxlOm5vbnplcm87c3Ryb2tlOm5vbmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0zNDkuNDM4IC01MTYuOSkiLz48cGF0aCBkPSJNMzg3LjE1IDUyMC4xMTNjLS43My4wNjQtNi4yMTguMDY0LTE1LjUzIDEwLjM3NWwtLjQwNy0uOTY4aC0xLjQwNmwuODc1IDIuMDNjLS4wMzYuMDM2LS4wNTYuMDgyLS4wOTQuMTI2LTkuNTQxIDExLjA0NC0xNC41MTkgMTIuMjktMTYuMzEyIDEyLjYyNS0uMTM1LjAyNy0uMTUzLjEwOS4wMy4wOTQgMi4zMTgtLjE4NCA3LjY0Mi0xLjQ5MiAxNi43ODItMTEuOTA3bC41IDEuMTg4aDEuNDA2bC0uOTY4LTIuMjVjOS42Mi0xMC43NDkgMTQuNS0xMS4wOTkgMTUuMTU2LTExLjI1LjA3Mi0uMDE2LjAzNi0uMDY0LS4wMzEtLjA2M20tMzAuNDM3IDkuMzQ0Yy0uNTM3IDAtLjkwNy4yMzQtMS4yMTkuNjg4aC0uMDNsLjEyNC0uNjI1aC0xLjEyNWwtMS4wOTQgNS41M2gxLjIybC4zNDMtMS44NDNoLjAzMWMuMTAxLjM2OC40MzEuNTMxLjg0NC41MzEgMS4yMTkgMCAxLjgzLTEuMTA2IDIuMDMxLTIuMTI1LjA5OS0uNDk2LjE0NC0uOTk1LS4wMzEtMS40MzctLjE4OS0uNDcxLS41MzUtLjcxOS0xLjA5NC0uNzE5bTUuNTk0IDBjLS41MTktLjA0MS0uODg0LjQwNS0xLjA5NC44NDRsLjE1Ni0uNzgxaC0xLjEyNWwtLjgxMiA0LjE1NmgxLjE4N2wuMzEzLTEuNTk0Yy4xNDQtLjcyMS4zOTktMS40NTQgMS4zMTItMS40MDZsLjI1LTEuMjE5em0zLjc4MSAwYy0xLjI3OSAwLTIuMTY5LjkxOS0yLjQwNiAyLjEyNS0uMjM4IDEuMTkxLjI3NiAyLjE1NiAxLjU2MiAyLjE1NiAxLjIzNSAwIDIuMjA0LS45NDIgMi40MzgtMi4xMjUuMjQtMS4yMTMtLjI4Ni0yLjE1Ni0xLjU5NC0yLjE1Nm0xNS40MzggMGMtLjU0NyAwLTEuMDAyLjIzMS0xLjMxMy43MTloLS4wMzFsLjEyNS0uNjU2aC0xLjE1NmwtLjgxMyA0LjE1NmgxLjIxOWwuNDM3LTIuMTg4Yy4wOS0uNDUuMTc4LTEuMDkzLjgxMy0xLjA5My42MjYgMCAuNDI5LjY2LjM0NCAxLjA5M2wtLjQzOCAyLjE4OGgxLjIxOWwuNDM3LTIuMTg4Yy4wNDQtLjIyLjA4OC0uNTU2LjIyLS43NS4xMy0uMi4zOC0uMzEyLjU5My0uMzEyLjI1NiAwIC40MjEuMDQ3LjQzNy4zMTIuMDEuMTUzLS4wOTIuNTg3LS4xMjUuNzVsLS40MDYgMi4xODhoMS4xODhsLjUzLTIuNTk0Yy4wODMtLjQxNi4yMTgtLjg5NSAwLTEuMjE5LS4xOS0uMjkzLS41NjgtLjQwNi0uOTM3LS40MDYtLjUyIDAtMS4wMy4yMzEtMS4zNDMuNzE5LS4xNTMtLjQ4OC0uNDUtLjcxOS0xLS43MTltMTMuMTI1IDBjLS44OSAwLTEuODYuMzU1LTIuMDYzIDEuMzc1LS4xMDEuNTIzLjE2NC45MjMuNjI1IDEuMDk0LjI0Ni4wOTEuOTA1LjIxNyAxLjE4OC4yNS4yMTUuMDI1LjQ2LjA5Ny40MDYuMzc1LS4wNjEuMzEtLjU4MS4zNzUtLjgxMy4zNzUtLjM4OCAwLS44MTItLjE0LS44MTItLjU2M2wtMS4wOTQuMTU3Yy4wMzkuOTI3LjgxNiAxLjIxOCAxLjY4OCAxLjIxOC40NjUgMCAuOTQyLS4wODMgMS4zNzUtLjM0My40MDMtLjI1NC42NjUtLjYzLjc1LTEuMDYzLjM2Ny0xLjg1OS0yLjMxLS45NzQtMi4xNTctMS43NS4wNi0uMzA0LjQ0Mi0uMzc1LjY4OC0uMzc1LjM5NiAwIC42OS4xNjguNzE5LjU2M2wuOTM3LS4yNWMtLjEzNy0uNzc0LS42MTItMS4wNjMtMS40MzctMS4wNjNtLTE4LjkwNy4wNjMtLjgxMiA0LjE1NmgxLjIxOWwuODEyLTQuMTU2em0xMS41MzIgMC0uNSAyLjU5M2MtLjA4LjQtLjE5Mi44LS4wMzIgMS4xNTcuMTY3LjM3Ni41MTUuNDY4LjkzOC40NjguNTcgMCAxLjA0MS0uMjU4IDEuMzQ0LS43OGguMDNsLS4xNTUuNzE4aDEuMTI1bC44MTItNC4xNTZoLTEuMjE5bC0uNDM3IDIuMjE4Yy0uMDQ0LjIxMy0uMDY2LjQ3Mi0uMTg4LjY1N2EuOC44IDAgMCAxLS42ODcuMzc1Yy0uNDI4IDAtLjM3Ni0uMzIyLS4zMTMtLjY1N2wuNS0yLjU5M3ptLTIxLjM0NC43MThjLjI3OSAwIC40ODQuMTAzLjUzMS4zNzUuMDU0LjMxLS4wMy43MTctLjA5NCAxLjAzMi0uMDkzLjQ5Ny0uMjgzIDEuMzEyLS45NjggMS4zMTItLjY5MyAwLS40NjgtMS4wMzYtLjM3NS0xLjUuMDkyLS40NzEuMjUzLTEuMjE5LjkwNi0xLjIxOW0tOS43NS4wNjNjLjYxMiAwIC40OTEuODU5LjQwNiAxLjI4MS0uMDg0LjQxNS0uMzEyIDEuMzEzLS45MzcgMS4zMTNhLjUyLjUyIDAgMCAxLS40Ny0uMzEzYy0uMDkzLS4yMjkuMDEtLjU4Mi4wNjMtLjg0NGwuMDYzLS4zNzVjLjA0Ni0uMjQ1LjExNC0uNDk2LjI4MS0uNzE4LjE0OC0uMjA3LjM1NC0uMzQ0LjU5NC0uMzQ0bTIyLjI4MSA0LjkzN2MtLjM2NiAwLS41OTQuMjk0LS41OTQuNjI1IDAgLjM0NS4yMjguNjI1LjU5NC42MjUuMTQ5IDAgLjI1OS0uMDI3LjM3NS0uMTU2bC4wMzEuMTU2aC4xMjV2LS42NTZoLS41M3YuMTU2aC4zNDNjLS4wMDQuMjA0LS4xMjUuMzQ3LS4zNDQuMzQ0LS4yNjEgMC0uMzc1LS4yMzYtLjM3NS0uNDY5IDAtLjIxOC4xMTQtLjQzNy4zNzUtLjQzNy4xNTUgMCAuMjkxLjA5MS4zMTMuMjVoLjIxOGMtLjAzMy0uMjcxLS4yNjUtLjQzOC0uNTMtLjQzOG0zLjM0NCAwYy0uMzY1IDAtLjU5NC4yOTQtLjU5NC42MjUgMCAuMzQ1LjIyOS42MjUuNTk0LjYyNS4yOTIgMCAuNDgyLS4xOC41LS40NjhoLS4xODhjLS4wMTguMTc1LS4xMjIuMzEyLS4zMTIuMzEyLS4yNjMgMC0uMzc1LS4yMzYtLjM3NS0uNDY5IDAtLjIxOC4xMTItLjQzNy4zNzUtLjQzNy4xNzkgMCAuMjc2LjExMS4zMTIuMjVoLjE4OGMtLjAyNC0uMjYtLjIyOC0uNDM1LS41LS40MzhtMS42ODcgMGMtLjM2NSAwLS41OTMuMjk0LS41OTMuNjI1IDAgLjM0NS4yMjguNjI1LjU5My42MjVzLjU5NC0uMjguNTk0LS42MjVjMC0uMzMtLjIyOS0uNjI1LS41OTQtLjYyNW02LjQ3IDBjLS4zNjYgMC0uNTYzLjI5NC0uNTYzLjYyNSAwIC4zNDUuMTk3LjYyNS41NjIuNjI1cy41OTQtLjI4LjU5NC0uNjI1YzAtLjMzLS4yMjktLjYyNS0uNTk0LS42MjVtLTE2LjY1Ny4wMzJ2MS4yMThoLjU2MmMuMzE3IDAgLjQzOC0uMTUzLjQzOC0uMzQzIDAtLjE2NC0uMDcxLS4yOC0uMjE5LS4zMTMuMTEtLjA0NC4xNTYtLjEyOS4xNTYtLjI1IDAtLjIwMS0uMTI1LS4zMTItLjM0My0uMzEyem0xLjY1NiAwdjEuMjE4aC44NzV2LS4xODdoLS42NTZ2LS4zNzVoLjU5NHYtLjE1NmgtLjU5NHYtLjMxM2guNjU2di0uMTg3em0xLjUzMSAwdjEuMjE4aC44NDR2LS4xODdoLS42MjV2LTEuMDMxem0zLjUzMiAwLS40NyAxLjIxOGguMjJsLjA5My0uMzQzaC41bC4xMjUuMzQzaC4yMmwtLjQ3LTEuMjE4em00LjY4NyAwdjEuMjE4aC4yMTl2LS45MzdsLjM0NC45MzdoLjE1NmwuMzQ0LS45Mzd2LjkzN2guMjE4di0xLjIxOGgtLjMxMmwtLjMxMy45MzctLjM0My0uOTM3em0yLjc1IDB2MS4yMThoLjIxOXYtLjkzN2wuMzQ0LjkzN2guMTU2bC4zNDQtLjkzN3YuOTM3aC4yMTh2LTEuMjE4aC0uMzEybC0uMzEzLjkzNy0uMzQzLS45Mzd6bTMuNzUgMHYxLjIxOGguNTYzYy4zMTUgMCAuNDM3LS4xNTMuNDM3LS4zNDMgMC0uMTY0LS4wNjktLjI4LS4yMTktLjMxMy4xMTItLjA0NC4xNTctLjEyOS4xNTctLjI1IDAtLjIwMS0uMTI0LS4zMTItLjM0NC0uMzEyem0xLjY1NiAwdjEuMjE4aC4yMnYtMS4yMTh6bS45MzggMHYxLjIxOGguODEydi0uMTg3aC0uNTkzdi0xLjAzMXptMS40MzcgMHYxLjIxOGguODc1di0uMTg3aC0uNjU2di0uMzc1aC41OTR2LS4xNTZoLS41OTR2LS4zMTNoLjY1NnYtLjE4N3ptLTExLjc1LjE1NmMuMjYzIDAgLjM3NS4yMTkuMzc1LjQzNyAwIC4yMzMtLjExMi40Ny0uMzc1LjQ3LS4yNiAwLS4zNzUtLjIzNy0uMzc1LS40NyAwLS4yMTguMTE0LS40MzcuMzc1LS40MzdtNi40NyAwYy4yNiAwIC4zNzQuMjE5LjM3NC40MzcgMCAuMjMzLS4xMTQuNDctLjM3NS40Ny0uMjYyIDAtLjM3NS0uMjM3LS4zNzUtLjQ3IDAtLjIxOC4xMTMtLjQzNy4zNzUtLjQzN20tMTYuNDM4LjAzMWguMzQzYy4xMTcgMCAuMTg4LjAzNi4xODguMTU2IDAgLjEwOC0uMDg1LjE1Ny0uMTg4LjE1N2gtLjM0M3ptMTcuOTA2IDBoLjM0NGMuMTE3IDAgLjE4Ny4wMzYuMTg3LjE1NiAwIC4xMDgtLjA4NS4xNTctLjE4Ny4xNTdoLS4zNDR6bS0xMS4zMTMuMDMxLjE4OC41aC0uMzc1em0tNi41OTMuNDM4aC4zNzVjLjEyOCAwIC4xODcuMDcuMTg3LjE4NyAwIC4xMjItLjA1OS4xODgtLjE4Ny4xODhoLS4zNzV6bTE3LjkwNiAwaC4zNzVjLjEzIDAgLjE4Ny4wNy4xODcuMTg3IDAgLjEyMi0uMDU3LjE4OC0uMTg3LjE4OGgtLjM3NXoiIHN0eWxlPSJmaWxsOiNmZmY7ZmlsbC1vcGFjaXR5OjE7ZmlsbC1ydWxlOm5vbnplcm87c3Ryb2tlOm5vbmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0zNDkuNDM4IC01MTYuOSkiLz48L3N2Zz4K" },
@@ -3577,10 +3451,6 @@ const BRANDS = {
   optus: { name: "Optus", color: "#008a8a", website: "https://www.optus.com.au", admin: null, logo: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMzIuMzU1IiBoZWlnaHQ9IjI3LjE3NiIgdmlld0JveD0iMCAwIDM1LjAxOSA3LjE5Ij48ZGVmcz48Y2xpcFBhdGggaWQ9ImIiIGNsaXBQYXRoVW5pdHM9InVzZXJTcGFjZU9uVXNlIj48cGF0aCBkPSJNNDIuNTIgMjcuNTA4aDk4LjUxN3YxOS42MzNINDIuNTJaIi8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImEiIGNsaXBQYXRoVW5pdHM9InVzZXJTcGFjZU9uVXNlIj48cGF0aCBkPSJNNDIuNTIgMjcuNTA4aDk4LjUxN3YxOS42MzNINDIuNTJaIi8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI2EpIiB0cmFuc2Zvcm09Im1hdHJpeCguMzUyNzggMCAwIC0uMzUyNzggLTE0Ljg2OCAxNi43NjMpIj48cGF0aCBkPSJNMCAwYzAtMi41OTItMS42MTEtMy44MjYtMy45MjctMy44MjZTLTcuNzUyLTIuNTkyLTcuNzUyIDB2MTAuMzQ1YzAgLjQ1My0uMDc2LjY4LS41NTQuODMxLS4zNzguMTI2LTEuMDA3LjIyNi0xLjgzOC4yMjYtLjgzIDAtMS40Ni0uMS0xLjgzNy0uMjI2LS40NzgtLjE1MS0uNTU0LS4zNzgtLjU1NC0uODMxVi0uMTUxYzAtNS4xODUgMy4yNDctOC4wMDQgOC42MDgtOC4wMDQgNS4zODcgMCA4LjY1OSAyLjgxOSA4LjY1OSA4LjAwNHYxMC40OTZjMCAuNDUzLS4wNzYuNjgtLjU1NC44MzEtLjM3Ny4xMjYtLjk4MS4yMjYtMS44MTIuMjI2cy0xLjQzNS0uMS0xLjgxMi0uMjI2Qy4wNzYgMTEuMDI1IDAgMTAuNzk4IDAgMTAuMzQ1WiIgc3R5bGU9ImZpbGw6IzNjYTZhZDtmaWxsLW9wYWNpdHk6MTtmaWxsLXJ1bGU6bm9uemVybztzdHJva2U6bm9uZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTE2LjM0NCAzNS42NjQpIi8+PHBhdGggZD0iTTAgMGMuODMxIDAgMS40Ni4xMDEgMS44MzcuMjI3LjQ3OS4xNTEuNTU0LjM3Ny41NTQuODN2MTMuODY5aDQuOTg0Yy40NzggMCAuNjU0LjE3Ni43OC41NTQuMTAxLjMwMi4yMDIuODU2LjIwMiAxLjU2cy0uMTAxIDEuMjU5LS4yMDIgMS41NjFjLS4xMjYuMzc3LS4zMDIuNTU0LS43OC41NTRoLTE0Ljc1Yy0uNDc4IDAtLjY1NC0uMTc3LS43OC0uNTU0LS4xMDEtLjMwMi0uMjAyLS44NTYtLjIwMi0xLjU2MSAwLS43MDQuMTAxLTEuMjU4LjIwMi0xLjU2LjEyNi0uMzc4LjMwMi0uNTU0Ljc4LS41NTRoNC45ODRWMS4wNTdjMC0uNDUzLjA3NS0uNjc5LjU1NC0uODNDLTEuNDYuMTAxLS44MzEgMCAwIDAiIHN0eWxlPSJmaWxsOiMzY2E2YWQ7ZmlsbC1vcGFjaXR5OjE7ZmlsbC1ydWxlOm5vbnplcm87c3Ryb2tlOm5vbmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkyLjcxIDI3LjYxKSIvPjxwYXRoIGQ9Ik0wIDBjLTMuMTcxIDAtNS40MzcgMi4yNC01LjQzNyA1LjQ4N1MtMy4xNzEgMTAuOTc0IDAgMTAuOTc0czUuNDM3LTIuMjQgNS40MzctNS40ODdTMy4xNzIgMCAwIDBtMCAxNS4zMDRjLTYuMTE2IDAtMTAuNDIxLTQuMTU0LTEwLjQyMS05LjgxN1MtNi4xMTYtNC4zMjkgMC00LjMyOSAxMC40MjEtLjE3NiAxMC40MjEgNS40ODcgNi4xMTYgMTUuMzA0IDAgMTUuMzA0IiBzdHlsZT0iZmlsbDojM2NhNmFkO2ZpbGwtb3BhY2l0eToxO2ZpbGwtcnVsZTpub256ZXJvO3N0cm9rZTpub25lIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg1Mi45NCAzMS44MzgpIi8+PHBhdGggZD0iTTAgMGgtMy42NXY1LjE4NUgwYzEuNzExIDAgMi43OTQtLjg4MSAyLjc5NC0yLjU5M0MyLjc5NC45MzEgMS43MTEgMCAwIDBtLjA3NiA5LjI2M2gtNy44NzljLS4zNzcgMC0uNjI5LS4yMjctLjYyOS0uNjNWLTguODM1YzAtLjQ1My4wNzUtLjY3OS41NTQtLjgzLjM3Ny0uMTI2IDEuMDA3LS4yMjcgMS44MzctLjIyN3MxLjQ2LjEwMSAxLjgzNy4yMjdjLjQ3OS4xNTEuNTU0LjM3Ny41NTQuODN2NC44MzNILjEyNmM0LjkwOCAwIDcuNTI2IDIuNjY4IDcuNTI2IDYuNTk0IDAgNC4wMjgtMi42MTggNi42NzEtNy41NzYgNi42NzEiIHN0eWxlPSJmaWxsOiMzY2E2YWQ7ZmlsbC1vcGFjaXR5OjE7ZmlsbC1ydWxlOm5vbnplcm87c3Ryb2tlOm5vbmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDc1LjA2NSAzNy41MDEpIi8+PHBhdGggZD0iTTAgMGMyLjQ0Mi0xLjUxIDUuNjEzLTIuMjQgOC40MzItMi4yNCA0LjkzNCAwIDguNDMyIDIuNDQxIDguNDMyIDYuNDk0IDAgMy4wOTYtMi4yNCA0LjcwNy02LjQxOCA1LjQzNmwtLjg1Ni4xNTJjLTMuMTk3LjU1My00LjA1My45NTYtNC4wNTMgMS44MzcgMCAxLjAzMiAxLjE4MyAxLjYxMSAzLjIyMiAxLjYxMSAxLjYzNiAwIDMuMjIyLS4zNTMgNC44ODMtMS4xMDguNDAzLS4xNzYuNjU1LS4yMDEuOTU3LjEwMS41MDMuNTAzIDEuMjMzIDEuNzg3IDEuNDg1IDIuNjkzLjEyNi40NTMtLjAyNS43My0uMzc4LjkwNi0yLjAxMyAxLjAwNy00LjUwNSAxLjUxMS03LjAyMiAxLjUxMS01LjA4NSAwLTguMjA2LTIuMjY2LTguMjgxLTYuMDE2LS4wNzYtMy4zNDggMi4yMTUtNS4wMzQgNi4yOTItNS42NjNsLjk4Mi0uMTUxYzMuMDk2LS40NzkgMy45NzctLjg1NiAzLjk3Ny0xLjgzOCAwLTEuMTMzLTEuMjA4LTEuODM3LTMuMzQ4LTEuODM3LTEuOTYzIDAtMy45NTEuNjU0LTYuMjQyIDEuODYyLS40MjguMjI3LS42MjkuMjAyLS45NTYtLjEyNkMuNjA0IDMuMTIxLS4xMDEgMS44MTItLjM1My45MDYtLjQ3OC40NTMtLjMyNy4yMDEgMCAwIiBzdHlsZT0iZmlsbDojM2NhNmFkO2ZpbGwtb3BhY2l0eToxO2ZpbGwtcnVsZTpub256ZXJvO3N0cm9rZTpub25lIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMjQuMTcyIDI5Ljc0OSkiLz48L2c+PGcgY2xpcC1wYXRoPSJ1cmwoI2IpIiB0cmFuc2Zvcm09Im1hdHJpeCguMzUyNzggMCAwIC0uMzUyNzggLTE0Ljg2OCAxNi43NjMpIj48cGF0aCBkPSJNMCAwYzAtMi41OTItMS42MTEtMy44MjYtMy45MjctMy44MjZTLTcuNzUyLTIuNTkyLTcuNzUyIDB2MTAuMzQ1YzAgLjQ1My0uMDc2LjY4LS41NTQuODMxLS4zNzguMTI2LTEuMDA3LjIyNi0xLjgzOC4yMjYtLjgzIDAtMS40Ni0uMS0xLjgzNy0uMjI2LS40NzgtLjE1MS0uNTU0LS4zNzgtLjU1NC0uODMxVi0uMTUxYzAtNS4xODUgMy4yNDctOC4wMDQgOC42MDgtOC4wMDQgNS4zODcgMCA4LjY1OSAyLjgxOSA4LjY1OSA4LjAwNHYxMC40OTZjMCAuNDUzLS4wNzYuNjgtLjU1NC44MzEtLjM3Ny4xMjYtLjk4MS4yMjYtMS44MTIuMjI2cy0xLjQzNS0uMS0xLjgxMi0uMjI2Qy4wNzYgMTEuMDI1IDAgMTAuNzk4IDAgMTAuMzQ1WiIgc3R5bGU9ImZpbGw6IzNjYTZhZDtmaWxsLW9wYWNpdHk6MTtmaWxsLXJ1bGU6bm9uemVybztzdHJva2U6bm9uZSIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTE2LjM0NCAzNS42NjQpIi8+PHBhdGggZD0iTTAgMGMuODMxIDAgMS40Ni4xMDEgMS44MzcuMjI3LjQ3OS4xNTEuNTU0LjM3Ny41NTQuODN2MTMuODY5aDQuOTg0Yy40NzggMCAuNjU0LjE3Ni43OC41NTQuMTAxLjMwMi4yMDIuODU2LjIwMiAxLjU2cy0uMTAxIDEuMjU5LS4yMDIgMS41NjFjLS4xMjYuMzc3LS4zMDIuNTU0LS43OC41NTRoLTE0Ljc1Yy0uNDc4IDAtLjY1NC0uMTc3LS43OC0uNTU0LS4xMDEtLjMwMi0uMjAyLS44NTYtLjIwMi0xLjU2MSAwLS43MDQuMTAxLTEuMjU4LjIwMi0xLjU2LjEyNi0uMzc4LjMwMi0uNTU0Ljc4LS41NTRoNC45ODRWMS4wNTdjMC0uNDUzLjA3NS0uNjc5LjU1NC0uODNDLTEuNDYuMTAxLS44MzEgMCAwIDAiIHN0eWxlPSJmaWxsOiMzY2E2YWQ7ZmlsbC1vcGFjaXR5OjE7ZmlsbC1ydWxlOm5vbnplcm87c3Ryb2tlOm5vbmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDkyLjcxIDI3LjYxKSIvPjxwYXRoIGQ9Ik0wIDBjLTMuMTcxIDAtNS40MzcgMi4yNC01LjQzNyA1LjQ4N1MtMy4xNzEgMTAuOTc0IDAgMTAuOTc0czUuNDM3LTIuMjQgNS40MzctNS40ODdTMy4xNzIgMCAwIDBtMCAxNS4zMDRjLTYuMTE2IDAtMTAuNDIxLTQuMTU0LTEwLjQyMS05LjgxN1MtNi4xMTYtNC4zMjkgMC00LjMyOSAxMC40MjEtLjE3NiAxMC40MjEgNS40ODcgNi4xMTYgMTUuMzA0IDAgMTUuMzA0IiBzdHlsZT0iZmlsbDojM2NhNmFkO2ZpbGwtb3BhY2l0eToxO2ZpbGwtcnVsZTpub256ZXJvO3N0cm9rZTpub25lIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSg1Mi45NCAzMS44MzgpIi8+PHBhdGggZD0iTTAgMGgtMy42NXY1LjE4NUgwYzEuNzExIDAgMi43OTQtLjg4MSAyLjc5NC0yLjU5M0MyLjc5NC45MzEgMS43MTEgMCAwIDBtLjA3NiA5LjI2M2gtNy44NzljLS4zNzcgMC0uNjI5LS4yMjctLjYyOS0uNjNWLTguODM1YzAtLjQ1My4wNzUtLjY3OS41NTQtLjgzLjM3Ny0uMTI2IDEuMDA3LS4yMjcgMS44MzctLjIyN3MxLjQ2LjEwMSAxLjgzNy4yMjdjLjQ3OS4xNTEuNTU0LjM3Ny41NTQuODN2NC44MzNILjEyNmM0LjkwOCAwIDcuNTI2IDIuNjY4IDcuNTI2IDYuNTk0IDAgNC4wMjgtMi42MTggNi42NzEtNy41NzYgNi42NzEiIHN0eWxlPSJmaWxsOiMzY2E2YWQ7ZmlsbC1vcGFjaXR5OjE7ZmlsbC1ydWxlOm5vbnplcm87c3Ryb2tlOm5vbmUiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDc1LjA2NSAzNy41MDEpIi8+PHBhdGggZD0iTTAgMGMyLjQ0Mi0xLjUxIDUuNjEzLTIuMjQgOC40MzItMi4yNCA0LjkzNCAwIDguNDMyIDIuNDQxIDguNDMyIDYuNDk0IDAgMy4wOTYtMi4yNCA0LjcwNy02LjQxOCA1LjQzNmwtLjg1Ni4xNTJjLTMuMTk3LjU1My00LjA1My45NTYtNC4wNTMgMS44MzcgMCAxLjAzMiAxLjE4MyAxLjYxMSAzLjIyMiAxLjYxMSAxLjYzNiAwIDMuMjIyLS4zNTMgNC44ODMtMS4xMDguNDAzLS4xNzYuNjU1LS4yMDEuOTU3LjEwMS41MDMuNTAzIDEuMjMzIDEuNzg3IDEuNDg1IDIuNjkzLjEyNi40NTMtLjAyNS43My0uMzc4LjkwNi0yLjAxMyAxLjAwNy00LjUwNSAxLjUxMS03LjAyMiAxLjUxMS01LjA4NSAwLTguMjA2LTIuMjY2LTguMjgxLTYuMDE2LS4wNzYtMy4zNDggMi4yMTUtNS4wMzQgNi4yOTItNS42NjNsLjk4Mi0uMTUxYzMuMDk2LS40NzkgMy45NzctLjg1NiAzLjk3Ny0xLjgzOCAwLTEuMTMzLTEuMjA4LTEuODM3LTMuMzQ4LTEuODM3LTEuOTYzIDAtMy45NTEuNjU0LTYuMjQyIDEuODYyLS40MjguMjI3LS42MjkuMjAyLS45NTYtLjEyNkMuNjA0IDMuMTIxLS4xMDEgMS44MTItLjM1My45MDYtLjQ3OC40NTMtLjMyNy4yMDEgMCAwIiBzdHlsZT0iZmlsbDojM2NhNmFkO2ZpbGwtb3BhY2l0eToxO2ZpbGwtcnVsZTpub256ZXJvO3N0cm9rZTpub25lIiB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxMjQuMTcyIDI5Ljc0OSkiLz48L2c+PC9zdmc+Cg==" },
 };
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -3591,8 +3461,6 @@ const lang = (hass, config) => {
 
 const t = (hass, config, key) => STRINGS[lang(hass, config)][key] ?? STRINGS.en[key] ?? key;
 
-/** Text agreeing with the count n: the `key_one/_few/_many` variant picked by Intl.PluralRules when the
- *  language defines it, else the plain key (which serves as the `_other` form). */
 const tn = (hass, config, key, n) => {
   const l = lang(hass, config);
   let form = "other";
@@ -3609,14 +3477,8 @@ const num = (s) => {
   return Number.isFinite(v) ? v : null;
 };
 
-/** True when Home Assistant has no value for the entity (unavailable, e.g. while the box restarts, or unknown):
- *  the card then shows it as unavailable, never as a real state (Wi-Fi off, 0 missed calls, offline, RAID OK). */
 const noValue = (s) => !s || s.state === "unavailable" || s.state === "unknown";
 
-/** Number of missed calls from the missed-calls entity, or null while it has no value. A counting sensor (Freebox)
- *  gives it as its state; a binary sensor listing the missed calls (Livebox `callmissed`) as the length of its
- *  `missed_calls` attribute (0 when off); the Livebox `callers` total only through its `callers` list, keeping the
- *  calls whose status is "missed". */
 const missedCount = (s) => {
   if (noValue(s)) return null;
   const a = s.attributes || {};
@@ -3631,7 +3493,6 @@ const RATE_FACTORS = {
   "kb/s": 1e3, "mb/s": 1e6, "gb/s": 1e9, "kib/s": 1024, "mib/s": 1024 ** 2, "gib/s": 1024 ** 3,
 };
 
-/** Data rate of a sensor in bytes per second, whatever the unit chosen in Home Assistant. */
 const toBps = (s) => {
   const v = num(s);
   if (v === null) return null;
@@ -3639,8 +3500,6 @@ const toBps = (s) => {
   return v * (RATE_FACTORS[unit] ?? 1e3);
 };
 
-/** Locale for numbers: the card's language, refined by Home Assistant's own locale when they agree ("fr-CA"). The
- *  Portuguese texts are European Portuguese (pt alone means pt-BR to Intl). */
 const numLang = (hass, config) => {
   const l = lang(hass, config);
   const ha = hass && (hass.locale?.language || hass.language);
@@ -3648,7 +3507,6 @@ const numLang = (hass, config) => {
   return loc === "pt" ? "pt-PT" : loc;
 };
 
-/** Rate with the language's units and decimal separator ("1,5 Mo/s" in French). */
 const fmtRate = (bps, hass, config) => {
   if (bps === null || bps === undefined) return "—";
   const bits = config.rate_unit === "bits";
@@ -3674,9 +3532,8 @@ const fmtUptime = (sec, hass, config) => {
   return `${m} ${t(hass, config, "minutes")}`;
 };
 
-/** Offset of a time zone from UTC at a given instant, in minutes ("Europe/Paris" in summer -> 120).
- *  Cached per (time zone, minute): building an Intl.DateTimeFormat on every render is needless work. */
 const _tzCache = new Map();
+
 const tzOffset = (timeZone, ms) => {
   const key = `${timeZone}|${Math.floor(ms / 60000)}`;
   let off = _tzCache.get(key);
@@ -3691,13 +3548,6 @@ const tzOffset = (timeZone, ms) => {
   return off;
 };
 
-/**
- * Parse a date. The Freebox integration exposes a naive datetime (no UTC offset), built with
- * datetime.fromtimestamp(), so in the system time zone of the Home Assistant process (its TZ variable),
- * which Home Assistant does not set itself. It is read in timeZone (hass.config.time_zone), not in the
- * browser's: both match on Home Assistant OS and Supervised, where the Supervisor passes TZ, but not in
- * a container started without TZ (see the README).
- */
 const parseDate = (raw, timeZone) => {
   const str = String(raw).trim().replace(" ", "T");
   const naive = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(str);
@@ -3713,8 +3563,6 @@ const parseDate = (raw, timeZone) => {
   }
 };
 
-/** Seconds since the box started, from an uptime sensor: a boot date (device_class uptime / timestamp), or a duration
- *  (Huawei LTE: seconds, or the sensor's own time unit); null while it has no value. */
 const bootSec = (s) => {
   if (noValue(s)) return null;
   const unit = String(s.attributes?.unit_of_measurement || "").toLowerCase();
@@ -3724,7 +3572,6 @@ const bootSec = (s) => {
   return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 1000) : null;
 };
 
-/** Seconds since the boot date exposed by the router device tracker ("uptime" attribute). */
 const uptimeSec = (tracker, timeZone) => {
   const raw = tracker?.attributes?.uptime;
   if (!raw) return null;
@@ -3732,10 +3579,6 @@ const uptimeSec = (tracker, timeZone) => {
   return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 1000) : null;
 };
 
-/**
- * Temperature sensor value: `raw` in the sensor's own unit (Home Assistant converts temperature sensors to the
- * user's unit system), `c` the same value in °C for the thresholds and the gauge, `unit` the unit to display.
- */
 const temperature = (s) => {
   const raw = num(s);
   const unit = s?.attributes?.unit_of_measurement || "°C";
@@ -3747,12 +3590,10 @@ const temperature = (s) => {
 
 const level = (v, warn, crit) => (v === null ? "" : v >= crit ? "crit" : v >= warn ? "warn" : "ok");
 
-// Default warning / critical thresholds: temperatures in °C, disk in % used. Each can be set in the card options
-// (`temp_warning`, `temp_critical`, `disk_warning`, `disk_critical`), named as on the system-monitor card.
 const THRESHOLDS = { temp_warning: 75, temp_critical: 90, disk_warning: 80, disk_critical: 90 };
 
-// Options renamed in 2.8.0 (`storage_*` -> `disk_*`), still read under their old name; the new name wins when both are set.
 const LEGACY_OPTIONS = { storage_warning: "disk_warning", storage_critical: "disk_critical" };
+
 const normalizeConfig = (config) => {
   const out = { ...config };
   for (const [old, name] of Object.entries(LEGACY_OPTIONS)) {
@@ -3764,15 +3605,14 @@ const normalizeConfig = (config) => {
   return out;
 };
 
-/** A threshold option as a number, or its default when unset or not a number. */
 const threshold = (config, key) => {
   const v = config?.[key];
   const n = v === "" || v === null || v === undefined ? Number.NaN : Number(v);
   return Number.isFinite(n) ? n : THRESHOLDS[key];
 };
 
-// Header icon of the kind of connection (fibre, xDSL, 4G / 5G, satellite, DOCSIS cable, else a generic box): a box body with what feeds it.
 const BOX_BODY = '<rect x="3" y="12" width="18" height="8" rx="2"/><circle class="led" cx="7" cy="16" r="1.1"/><circle class="led" cx="10.5" cy="16" r="1.1"/>';
+
 const LINE_ICONS = {
   box: '<path class="ln" d="M7 12V5M17 12V5"/>',
   fibre: '<circle cx="12" cy="6" r="2"/><path class="ln" d="M12 12V8.5M8 6H6M18 6h-2M9.2 3.2 8 2M14.8 3.2 16 2"/>',
@@ -3781,6 +3621,7 @@ const LINE_ICONS = {
   satellite: '<path class="ln" d="M12 12V8M7.5 3.5l9 4.5M9 2.6a5 5 0 0 0 6.4 7.6"/><circle cx="17.5" cy="3.5" r="1.3"/>',
   cable: '<path class="ln" d="M12 12V7.5a3.5 3.5 0 0 1 3.5-3.5H19"/><circle cx="20" cy="4" r="1.5"/>',
 };
+
 const lineOf = (type, model) => {
   const t = `${type || ""} ${model || ""}`.toLowerCase();
   return /ftth|fib|pon\b|ont\b|sfp\b/.test(t)
@@ -3795,26 +3636,22 @@ const lineOf = (type, model) => {
             ? "cable"
             : "box";
 };
+
 const lineIcon = (kind) => `<svg class="icon type" viewBox="0 0 24 24" aria-hidden="true">${BOX_BODY}${LINE_ICONS[kind]}</svg>`;
+
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 
-// Same values, compared by identity: used to skip a render when nothing the card shows has changed.
 const sameSig = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
 
-// Patch the shadow DOM in place from the new HTML: nodes whose tag is unchanged are kept, so keyboard
-// focus, hover, embedded pictures and CSS transitions survive an update, and only the changed text and
-// attributes are written. Rows of a list carry a data-key (their entity or row id) and are matched by it,
-// wherever they moved, so a focused row keeps its own data when the list is reordered (a node matched by
-// position would be rewritten with the row taking its place, and Enter would act on that row). Nodes
-// without a data-key are matched by position.
 const patchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
+
 const sameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
-// Moves a kept node. moveBefore (where supported) keeps its focus; insertBefore drops it, which is safe:
-// Enter then does nothing rather than act on another row.
+
 const place = (parent, node, ref) => {
   if (node === ref) return;
   try {
@@ -3824,6 +3661,7 @@ const place = (parent, node, ref) => {
   }
   parent.insertBefore(node, ref);
 };
+
 const patchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -3851,35 +3689,26 @@ const patchChildren = (cur, next) => {
   });
   while (cur.childNodes.length > fresh.length) cur.removeChild(cur.lastChild);
 };
+
 const morph = (root, html) => {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
   patchChildren(root, tpl.content);
 };
 
-// After the confirmation popup closes, clicks on the card are ignored for this long: the second click of a double
-// click on its button would otherwise land on what lies under it.
 const CONFIRM_GUARD_MS = 400;
-
-// A click inside a dialog (more-info opened from the card, say) is not a click outside the card.
-const inDialog = (path) => path.some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
 
 const fireMoreInfo = (node, entityId) => {
   if (!entityId) return;
   node.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
 };
 
-// ---------------------------------------------------------------------------
-// Entity discovery
-// ---------------------------------------------------------------------------
-
 const _cache = new WeakMap();
+
 const _entries = new WeakMap();
 
 const deviceName = (dev) => dev && (dev.name_by_user || dev.name);
 
-/** Friendly name of an entity without its device name ("Freebox v9 (r1) Température CPU 0" -> "Température CPU 0").
- *  The literal "Freebox" prefix covers the legacy Freebox integration, whose entities carry it without a device name. */
 const shortName = (hass, id, dev) => {
   const name = hass.states[id]?.attributes?.friendly_name || id.split(".")[1];
   for (const prefix of [dev?.name_by_user, dev?.name, "Freebox"]) {
@@ -3888,14 +3717,13 @@ const shortName = (hass, id, dev) => {
   return name;
 };
 
-/** Without the device registry: keep the end of the name from its first temperature / fan word. */
 const tail = (hass, id) => {
   const name = shortName(hass, id);
   return name.match(/(temp[ée]rature|temp\.|ventilateur|fan)\b.*$/i)?.[0] || name;
 };
 
-/** Registry entries of every supported operator, or [] when the registry is not exposed. */
-let _withState; // last registry() result, keyed by the identity of hass.entities and hass.states
+let _withState;
+
 const registry = (hass) => {
   if (!hass.entities) return [];
   // The scan of the whole registry is cached on hass.entities, replaced only when the registry changes.
@@ -3912,29 +3740,25 @@ const registry = (hass) => {
   return list;
 };
 
-/** True when the entity's translation key matches the operator's alternate pattern for a slot: a rate slot (Livebox
- *  fibre, a sensor) or the Wi-Fi (the FRITZ!Box main Wi-Fi switches, one per band). */
 const isAlt = (op, e, slot) =>
   !!(op.alt?.[slot] && (!/^rate_/.test(slot) || e.entity_id.startsWith("sensor.")) && op.alt[slot].test(e.translation_key || ""));
-/** True when the entity is the WAN interface's rate for a slot under a translation key shared by every interface
- *  (Livebox 3.0.0 `interface_rate_rx`): the interface is read from the entity id (see `altIface`). */
+
 const isIfaceRate = (op, e, slot) =>
   !!(op.altIface?.keys[slot] && e.translation_key === op.altIface.keys[slot] && e.entity_id.startsWith("sensor.") &&
     op.altIface.re.test(e.entity_id.slice(e.entity_id.indexOf(".") + 1)));
+
 const isAltRate = (op, e, slot) => isAlt(op, e, slot) || isIfaceRate(op, e, slot);
 
-// Integrations whose keys the card does not know (`guess`): rate sensors told apart by their translation key or id.
 const GUESS_DOWN = /down|rx\b|_rx|receiv/i;
+
 const GUESS_UP = /(^|[^a-z])up(load|link|_|$)|tx\b|_tx|sent|send/i;
-/** "down" / "up" for a data-rate sensor of a `guess` operator, by its translation key or entity id, else null. */
+
 const guessRate = (hass, e) => {
   if (!e.entity_id.startsWith("sensor.") || hass.states[e.entity_id]?.attributes?.device_class !== "data_rate") return null;
   const name = `${e.translation_key || ""} ${e.entity_id}`;
   return GUESS_DOWN.test(name) ? "down" : GUESS_UP.test(name) ? "up" : null;
 };
 
-/** True when an entity is the operator's "download rate" sensor (by translation key, an alternate key pattern, or
- *  entity id for a legacy one), or its downstream line sync rate for an operator without throughput sensors (SFR Box). */
 const isRateDown = (op, e) =>
   (op.keys.rate_down && e.translation_key === op.keys.rate_down) ||
   (!e.translation_key && !!op.ids?.rate_down?.test(e.entity_id)) ||
@@ -3942,10 +3766,8 @@ const isRateDown = (op, e) =>
   isAltRate(op, e, "rate_down") ||
   (op.legacy?.rate_down?.test(e.entity_id));
 
-/** Slot of a box entity without translation key matched by the operator's entity-id suffixes (hass-bbox2), or undefined. */
 const idSlot = (op, id) => op.ids && Object.keys(op.ids).find((slot) => op.ids[slot].test(id));
 
-// Entity-id slug of a name, as Home Assistant builds it: accents stripped, lower case, any other run of characters "_".
 const idSlug = (name) =>
   String(name || "")
     .normalize("NFKD")
@@ -3954,10 +3776,6 @@ const idSlug = (name) =>
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
 
-/** True when an entity is the modem status sensor of an operator whose entities have no translation key (Cable Modem
- *  Monitor): `sensor.<device name>_status`, the id Home Assistant gives its "Status" entity, which holds whatever the
- *  state (unavailable included); else, for a renamed entity, its `statusAttr` attribute (`docsis_status`), which only an
- *  available sensor carries. */
 const isStatus = (hass, op, e) => {
   if (!op.statusAttr || e.translation_key || !e.entity_id.startsWith("sensor.")) return false;
   const dev = idSlug(hass.devices?.[e.device_id]?.name);
@@ -3965,10 +3783,6 @@ const isStatus = (hass, op, e) => {
   return hass.states[e.entity_id]?.attributes?.[op.statusAttr] !== undefined;
 };
 
-/** True when an entity marks the box device: its download rate (see isRateDown), else one of the operator's own box
- *  entities (`anchorKeys`: the Livebox WAN status and restart button; the status sensor, see isStatus; with `anchorIds`,
- *  an entity its `ids` name, Cable Modem Monitor's last boot time and restart button), else, for an integration whose
- *  box has no rate sensor, its restart button (Sagemcom F@st), or a guessed download rate (ZTE Hyperbox). */
 const isAnchor = (hass, op, e) =>
   isRateDown(op, e) ||
   isStatus(hass, op, e) ||
@@ -3977,8 +3791,6 @@ const isAnchor = (hass, op, e) =>
   (op.anchorRestart && e.entity_id.startsWith("button.") && !e.translation_key && hass.states[e.entity_id]?.attributes?.device_class === "restart") ||
   (op.guess && guessRate(hass, e) === "down");
 
-/** Boxes of the integrations that expose no entity for the box itself, only trackers (Swisscom): the integration is
- *  the box, keyed "platform:<integration>". */
 const trackerBoxes = (hass) => {
   const out = [];
   for (const op of Object.values(OPERATORS)) {
@@ -3988,17 +3800,13 @@ const trackerBoxes = (hass) => {
   return out;
 };
 
-/** The operator of a device, from the platform of its registry entities, or undefined. */
 const opOfDevice = (hass, deviceId) => {
   for (const e of registry(hass)) if (e.device_id === deviceId) return OPERATORS[e.platform];
   return undefined;
 };
 
-/** Entity ids in hass.states that match a legacy operator's download / upload patterns (Bbox has no registry).
- *  The result depends only on the set of entity ids, not on the states, but hass.states is replaced on every
- *  state change: the regex scan of all ids is cached and reused while the set of ids looks unchanged (same
- *  count and every cached match still present — entity additions and removals change the count). */
-let _legacyIds; // { count, ids (sorted) }
+let _legacyIds;
+
 const legacyStateIds = (hass) => {
   const states = hass.states || {};
   const keys = Object.keys(states);
@@ -4014,8 +3822,6 @@ const legacyStateIds = (hass) => {
   return out;
 };
 
-/** Legacy operators have no entity registry (no unique_id): their box is found in hass.states by the entity-id
- *  pattern, keyed by the entity-id prefix left once the "download rate" suffix is removed. */
 const legacyBoxes = (hass) => {
   const seen = new Map();
   for (const op of Object.values(OPERATORS)) {
@@ -4036,11 +3842,8 @@ const legacyBoxes = (hass) => {
   }));
 };
 
-/** True when a legacy pattern matches the entity id right after the box prefix: "sensor.bbox" must not claim
- *  "sensor.bbox_salon_currently_used_download_bandwidth", whose suffix starts further on. */
 const legacyOwn = (re, id, prefix) => !!re && id.startsWith(prefix) && re.exec(id)?.index === prefix.length;
 
-/** List the boxes of every operator: the devices of their "download rate" sensors, plus legacy boxes from states. */
 const listBoxes = (hass) => {
   const seen = new Map();
   for (const e of registry(hass)) {
@@ -4053,7 +3856,6 @@ const listBoxes = (hass) => {
   return list;
 };
 
-/** Fill a box from hass.states for a legacy operator (no registry, no device): only the download / upload rates. */
 const fillLegacy = (hass, box, prefix) => {
   const op = Object.values(OPERATORS).find(
     (o) => o.legacy?.rate_down && Object.keys(hass.states).some((id) => legacyOwn(o.legacy.rate_down, id, prefix))
@@ -4069,7 +3871,6 @@ const fillLegacy = (hass, box, prefix) => {
   }
 };
 
-/** Fill a box of an integration that only has trackers (Swisscom): every tracker of the integration is counted. */
 const fillTrackers = (hass, box, value) => {
   const op = OPERATORS[value.slice("platform:".length)];
   if (!op) return;
@@ -4084,18 +3885,12 @@ const fillTrackers = (hass, box, value) => {
 
 const emptyBox = () => ({ id: null, device: null, operator: null, lineType: null, scalars: {}, temps: [], fans: [], partitions: [], raids: [], trackers: [] });
 
-/**
- * Map the entities of one box to a structured object of entity ids. The result is cached on the
- * registries (hass.entities, hass.devices) and the list of the operators' entities that have a state, not on
- * hass.states, which Home Assistant replaces on every state change.
- */
-// The last speed test: download, upload (Mbit/s) and ping (ms) sensors, by translation key, of the Speedtest.net
-// integration (else of Fast.com, download only). Not part of the box: the same for every box card. The `entities`
-// option's `speedtest` sets the sensors of another speed test (LibreSpeed, Speedtest Tracker…), and `run` the entity
-// that starts one (a button, a script…).
 const SPEEDTEST_KEYS = ["download", "upload", "ping"];
+
 const SPEEDTEST_PLATFORMS = ["speedtestdotnet", "fastdotcom"];
+
 const isEntityId = (v) => typeof v === "string" && /^[a-z_]+\.[a-z0-9_]+$/.test(v);
+
 const discoverSpeedtest = (hass, config) => {
   const byPlatform = {};
   for (const e of Object.values(hass.entities || {})) {
@@ -4118,9 +3913,10 @@ const discoverSpeedtest = (hass, config) => {
   return found;
 };
 
-// The `entities` option's box values: sensors of the user's choice, replacing those found on the box.
 const BOX_KEYS = ["rate_down", "rate_up", "sync_down", "sync_up", "ip", "boot", "wifi", "missed"];
+
 const withEntitiesCache = new WeakMap();
+
 const withEntities = (box, entities) => {
   if (!box || !entities || typeof entities !== "object") return box;
   const own = BOX_KEYS.filter((k) => isEntityId(entities[k]));
@@ -4132,12 +3928,9 @@ const withEntities = (box, entities) => {
   withEntitiesCache.set(box, { key, result });
   return result;
 };
-// The editor's pickers of `entities`, and the option without the ones left empty (none: no option).
-const EDITOR_ENTITIES = new Set(["rate_down", "rate_up", ...SPEEDTEST_KEYS, "run"]);
-// A speed test started from the card is shown running until its sensors are written again, at most this long.
+
 const SPEEDTEST_RUN_MS = 180e3;
-// The service that starts a speed test with the `run` entity: a button is pressed, a script or an automation run,
-// any other entity refreshed (homeassistant.update_entity).
+
 const runService = (id) => {
   const domain = id.split(".")[0];
   if (domain === "button" || domain === "input_button") return [domain, "press"];
@@ -4145,16 +3938,7 @@ const runService = (id) => {
   if (domain === "automation") return ["automation", "trigger"];
   return ["homeassistant", "update_entity"];
 };
-const cleanEntities = (entities) => {
-  if (!entities || typeof entities !== "object") return undefined;
-  const out = {};
-  for (const [k, v] of Object.entries(entities)) {
-    const value = v && typeof v === "object" ? cleanEntities(v) : v;
-    if (value !== "" && value !== undefined && value !== null) out[k] = value;
-  }
-  return Object.keys(out).length ? out : undefined;
-};
-// The box a card shows: the one found, with the sensors of the `entities` option.
+
 const boxFor = (hass, config) => withEntities(discover(hass, config?.box), config?.entities);
 
 const discover = (hass, boxId) => {
@@ -4294,7 +4078,6 @@ const discover = (hass, boxId) => {
   return box;
 };
 
-/** Model of the box detected from its device, among its operator's models (Freebox when none is known), or undefined. */
 const detectModel = (box) => {
   const models = box?.operator?.models ?? MODELS;
   const dev = box?.device;
@@ -4302,9 +4085,6 @@ const detectModel = (box) => {
   return ids ? models.find((m) => m.re.test(ids)) : undefined;
 };
 
-/** Model of the box: the one set with the `model` option, else the detected one, else the operator's default model
- *  (an integration without device, whose box has a single kind of picture: Swisscom). A model whose `fromDevice` is
- *  set takes the device's own model as its name (a "FRITZ!Box 7590" rather than "FRITZ!Box"). */
 const boxModel = (box, config) => {
   const models = box?.operator?.models ?? MODELS;
   const m =
@@ -4316,18 +4096,12 @@ const boxModel = (box, config) => {
   return own ? { ...m, name: /^\s*[a-z]?\d/i.test(own) && m.prefix ? `${m.prefix} ${own}` : own } : m;
 };
 
-/** Branding of the box: its operator's, overridden by the brand of its model when the model belongs to another
- *  internet provider than the integration's (a KPN Box 12 on the Livebox integration, a Bell Home Hub on Sagemcom). */
 const brandOf = (box, config) => {
   const op = box?.operator || OPERATORS.freebox;
   const brand = BRANDS[boxModel(box, config)?.brand];
   return brand ? { ...op, ...brand } : op;
 };
 
-/** Label of a partition: its friendly name without the device name and the "free space" words, as the core
- *  Freebox integration names them (partition_free_space). Italian, Dutch, Polish, Romanian, Danish, Bulgarian,
- *  Russian, Ukrainian, Slovenian, Latvian and Greek have no translation of that name in core and fall back to
- *  the English one. */
 const partitionLabel = (hass, p, fallback = "Disk") =>
   shortName(hass, p.id, p.device)
     .replace(
@@ -4336,34 +4110,27 @@ const partitionLabel = (hass, p, fallback = "Disk") =>
     )
     .trim() || deviceName(p.device) || fallback;
 
-// ---------------------------------------------------------------------------
-// Outages history: the internet link's state history from the recorder, cut into outages, laid on the days of the
-// month and the last twelve months, in Home Assistant's time zone.
-// ---------------------------------------------------------------------------
-
-// Fetched again every 5 minutes; an outage under 30 minutes is a short one (amber), longer a long one (red). A boot
-// of the box within 2 minutes of an outage makes it a restart, not a line cut.
 const OUT_REFRESH = 5 * 60000;
+
 const OUT_TINY = 5 * 60000;
+
 const OUT_SHORT = 30 * 60000;
+
 const OUT_BOOT_SLACK = 2 * 60000;
+
 const OUT_MONTHS = 12;
 
-/** Year, month (0-11) and day of an instant in `tz` (Home Assistant's time zone; the browser's without one). */
 const outParts = (ms, tz) => {
   const off = tz ? tzOffset(tz, ms) : -new Date(ms).getTimezoneOffset();
   const d = new Date(ms + off * 60e3);
   return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate() };
 };
 
-/** Midnight of a calendar day in `tz` (months and days out of range roll over, as with Date.UTC). */
 const outWall = (y, mo, d, tz) => {
   const day = new Date(Date.UTC(y, mo, d)).toISOString().slice(0, 19);
   return tz ? parseDate(day, tz) : new Date(y, mo, d).getTime();
 };
 
-/** Whether a state of the link entity means the internet is down: true, false, or null for no value. A WAN or line
- *  binary sensor is down when off, a router tracker when away, a cable modem on its offline states. */
 const outDown = (id, state) => {
   if (state === undefined || state === null || state === "unavailable" || state === "unknown" || state === "") return null;
   const domain = String(id).split(".")[0];
@@ -4373,15 +4140,11 @@ const outDown = (id, state) => {
   return state === "off" || state === "offline" || state === "disconnected";
 };
 
-/** Time (ms) and state of a history row: the compressed rows of `minimal_response` ({ s, lu | lc } in seconds) or full
- *  states ({ state, last_changed }). */
 const outRow = (r) => {
   const at = r.lu ?? r.lc;
   return { at: at !== undefined ? at * 1000 : Date.parse(r.last_changed ?? r.last_updated), state: r.s ?? r.state };
 };
 
-/** The outages of a state history: { start, end, open } in time order (an outage still running ends now, open), and
- *  `from`, the first instant the history knows (null without any row). */
 const outSpans = (rows, id, now) => {
   const list = (rows || []).map(outRow).filter((r) => Number.isFinite(r.at)).sort((a, b) => a.at - b.at);
   const spans = [];
@@ -4400,15 +4163,11 @@ const outSpans = (rows, id, now) => {
 
 const OUT_UPDATE_SLACK = 15 * 60000;
 
-/** "update" when the box booted around the outage (`boots`: boot instants in ms) and its firmware changed around it
- *  too (`updates`: instants the installed version changed), "restart" when it only booted, else "line". */
 const outCause = (span, boots, updates = []) => {
   if (!boots.some((b) => b >= span.start - OUT_BOOT_SLACK && b <= span.end + OUT_BOOT_SLACK)) return "line";
   return updates.some((u) => u >= span.start - OUT_UPDATE_SLACK && u <= span.end + OUT_UPDATE_SLACK) ? "update" : "restart";
 };
 
-/** The instants a firmware version changed in a full history (rows with attributes): the `installed_version` of an
- *  update entity, the `firmware_version` of a router tracker, else the state of a firmware sensor. */
 const outUpdates = (rows) => {
   const out = [];
   let prev;
@@ -4422,11 +4181,8 @@ const outUpdates = (rows) => {
   return out.filter(Number.isFinite);
 };
 
-// Time down within [a, b).
 const outWithin = (spans, a, b) => spans.reduce((n, s) => n + Math.max(0, Math.min(s.end, b) - Math.max(s.start, a)), 0);
 
-/** The month of `now` day by day: each day's time down and its level (none, tiny, short, long, future, nodata), the
- *  month's availability (over the time the history covers), its outages, the longest one, and today's index. */
 const outMonth = (spans, from, now, tz) => {
   const p = outParts(now, tz);
   const days = [];
@@ -4454,8 +4210,6 @@ const outMonth = (spans, from, now, tz) => {
   return { days, today: p.d - 1, availability: seen ? Math.max(0, 1 - down / seen) : null, count: inMonth.length, longest, start };
 };
 
-/** The last twelve months, this one last: the time down in each and whether the history covers it, and the
- *  availability over the whole time it covers. */
 const outYear = (spans, from, now, tz) => {
   const p = outParts(now, tz);
   const months = [];
@@ -4475,19 +4229,14 @@ const outYear = (spans, from, now, tz) => {
   return { months, availability: seen ? Math.max(0, 1 - down / seen) : null };
 };
 
-/** Start of the history asked for: the first day of the month eleven months ago. */
 const outFrom = (now, tz) => {
   const p = outParts(now, tz);
   return outWall(p.y, p.mo - (OUT_MONTHS - 1), 1, tz);
 };
 
-// ---------------------------------------------------------------------------
-// Shared styles
-// ---------------------------------------------------------------------------
-
 const BASE_STYLE = `
   :host { display: block; }
-  /* ha-card is the size container of the width queries: its content gives it no width, so in a parent that sizes to
+  /* article is the size container of the width queries: its content gives it no width, so in a parent that sizes to
      its content (inline-block, grid auto column: button-card, layout-card) the card would fall to a few pixels. This
      empty, zero-height grid gives the card a natural (max-content) width of 400 px (240 px for the compact mini card)
      without any minimum (its min-content width is 0): in a "1fr 1fr" grid (grid card, horizontal-stack,
@@ -4498,8 +4247,8 @@ const BASE_STYLE = `
   /* Readable colours: the operator accent and the state colours stay as they are on fills, dots and tints; icons
      and graphics mix 40 % of the theme text colour (3:1), text 50 % (4.5:1). Mixing with --primary-text-color darkens
      them in a light theme and lightens them in a dark one (e.g. the dark blue Bbox accent on a dark card). Declared on
-     ha-card, which carries the operator's --ibc-red. */
-  ha-card { overflow: hidden; position: relative; container-type: inline-size; container-name: ibc-card;
+     article, which carries the operator's --ibc-red. */
+  article { overflow: hidden; position: relative; container-type: inline-size; container-name: ibc-card;
             --ibc-accent: color-mix(in srgb, var(--ibc-red) 60%, var(--primary-text-color)); }
   .icon { width: 18px; height: 18px; fill: currentColor; flex: none; }
   .muted { color: var(--secondary-text-color); }
@@ -4604,11 +4353,8 @@ const BASE_STYLE = `
   .action:disabled:hover { background: none; color: var(--secondary-text-color); }
 `;
 
-// Illustrated header (the default; `illustration: false` keeps the classic one): a 90 px banner, the icon, title,
-// status and subtitle on the sky at its left, the internet scene at its right (at most 200 px wide, 62 % of the
-// card), and a 10 px network strip under the whole banner, edge to edge. Day and night colours.
-// The width of an element's whole text in its own font, in fractional pixels (scrollWidth is rounded).
 let textCtx;
+
 const textWidth = (el) => {
   const cs = getComputedStyle(el);
   textCtx ??= document.createElement("canvas").getContext?.("2d");
@@ -4617,8 +4363,7 @@ const textWidth = (el) => {
   const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
   return Math.max(el.scrollWidth, textCtx.measureText(el.textContent.trim()).width + pad);
 };
-// A text's whole width (px, fractional), cut or not: its text measured by a range, which neither the ellipsis nor the
-// box clips — scrollWidth and clientWidth are whole pixels, so a text cut by less than one went unseen.
+
 const ibTextWidth = (el) => {
   let w = 0;
   try {
@@ -4738,8 +4483,6 @@ const BANNER_STYLE = `
   @container (max-width: 200px) { .banner .scene { display: none; } .banner { --text-r: var(--btns-w); } }
 `;
 
-// Night picture: forced by `illustration_theme`, else Home Assistant's dark theme alone (a light theme keeps the day
-// picture after sunset).
 const isNight = (hass, config) => {
   const theme = config?.illustration_theme;
   if (theme === "night") return true;
@@ -4747,7 +4490,6 @@ const isNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// In-card confirmation popup, at the top of the card so it stays in view when the card is long.
 const DIALOG_STYLE = `
   .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
               padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
@@ -4767,13 +4509,12 @@ const DIALOG_STYLE = `
   .modal button.danger:hover { background: color-mix(in srgb, var(--ibc-red) 8%, transparent); }
 `;
 
-// Sparkline of a series of [time (ms), value] points (24 h of 5-minute rate means), on a real time axis: x is the
-// point's time over the 24 h window ending at `end`, y its value scaled from 0 to the series' peak. Points more than
-// two periods apart are not joined: the curve breaks where the recorder has no data. Runs of a single point are not
-// drawn; nothing at all without a run of two points.
 const HIST_REFRESH = 5 * 60000;
+
 const HIST_WINDOW = 864e5;
+
 const HIST_PERIOD = 5 * 60000;
+
 function spark(points, end) {
   if (!points || points.length < 2) return "";
   const start = end - HIST_WINDOW;
@@ -4800,14 +4541,8 @@ function spark(points, end) {
   )}"/></svg>`;
 }
 
-/** Time of a recorder statistics row in ms: a number (Home Assistant 2023.3 and later) or an ISO date string. */
 const statTime = (p) => (typeof p.start === "number" ? p.start : Date.parse(p.start));
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. The handler runs when the press and the release are both outside the card (a slider dragged out of the
-// card does not count, and a scroll cancels the pointer); keyboard clicks (no click count) still go through the click
-// event. The handler keeps its own checks (dialogs opened from the card…). `tap(ev)` is for the tests.
 const watchOutside = (card, handler) => {
   let downOutside = false;
   const outside = (ev) => !ev.composedPath().includes(card);
@@ -5090,7 +4825,7 @@ class InternetBoxBase extends HTMLElement {
     return this._hass;
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = normalizeConfig(config);
     // show_title / show_subtitle: the header's title / subtitle, hidden by the stylesheet
@@ -5320,8 +5055,8 @@ class InternetBoxBase extends HTMLElement {
     if (!this._hass || !this._config) return;
     this._sig = sig ?? this._signature();
     let html = this._render();
-    // The confirmation popup lives inside the ha-card (positioned over it), added after the content.
-    if (this._dialog) html = html.replace(/<\/ha-card>(?![\s\S]*<\/ha-card>)/, `${this._dialogHtml()}</ha-card>`);
+    // The confirmation popup lives inside the article (positioned over it), added after the content.
+    if (this._dialog) html = html.replace(/<\/article>(?![\s\S]*<\/article>)/, `${this._dialogHtml()}</article>`);
     // The same HTML (a render the minute tick of the uptime asked for, say): nothing written, the pill already fitted.
     if (html === this._html) return;
     this._html = html;
@@ -5336,9 +5071,9 @@ class InternetBoxBase extends HTMLElement {
   // the label does not fit its line, the pill shows its dot alone (.dot-only): beside the title when the whole title
   // leaves it room, else under the subtitle.
   _fitPill() {
-    // Home Assistant's <ha-card> (a Lit element) shows its content only from its first update, a microtask after it
+    // Home Assistant's <article> (a Lit element) shows its content only from its first update, a microtask after it
     // is connected: measured before, everything is 0 px wide and the pill lands on the wrong line. Fitted then.
-    const haCard = this.shadowRoot?.querySelector?.("ha-card");
+    const haCard = this.shadowRoot?.querySelector?.("article");
     if (haCard && haCard.hasUpdated === false) {
       this._pillWait ??= (haCard.updateComplete?.then ? haCard.updateComplete : new Promise((r) => requestAnimationFrame(r))).then(() => {
         this._pillWait = null;
@@ -5554,15 +5289,11 @@ class InternetBoxBase extends HTMLElement {
   }
 
   _noBox() {
-    return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(
+    return `<style>${BASE_STYLE}</style><article><div class="warning">${esc(
       this._config.box ? `${this._t("unknown_box")}: ${this._config.box}` : this._t("no_box")
-    )}</div></ha-card>`;
+    )}</div></article>`;
   }
 }
-
-// ---------------------------------------------------------------------------
-// Full card
-// ---------------------------------------------------------------------------
 
 const ring = (pct) => {
   const r = 26;
@@ -5695,24 +5426,10 @@ const FULL_STYLE = `
   }
 `;
 
-class InternetBoxCard extends InternetBoxBase {
-  static getConfigElement() {
-    return document.createElement("internet-box-card-editor");
-  }
-
-  static getStubConfig(hass) {
-    const box = hass ? listBoxes(hass)[0] : null;
-    return box ? { box: box.value } : {};
-  }
-
-  getCardSize() {
-    return 7;
-  }
+class InternetBoxView extends InternetBoxBase {
 
   // Below 9 columns (about 240 px in a narrow section) the full card's tiles and gauges no longer fit.
-  getGridOptions() {
-    return { columns: 12, min_columns: 9 };
-  }
+
 
   _render() {
     const box = boxFor(this._hass, this._config);
@@ -5727,10 +5444,10 @@ class InternetBoxCard extends InternetBoxBase {
     // With the illustrated banner, the header chips open the content.
     if (c.illustration !== false) parts.unshift(this._chips(box));
     return `<style>${BASE_STYLE}${FULL_STYLE}${c.illustration !== false ? BANNER_STYLE : ""}</style>
-      <ha-card style="--ibc-red:${brandOf(box, this._config).color}">
+      <article style="--ibc-red:${brandOf(box, this._config).color}">
         ${this._header(box, true)}
         <div class="content">${parts.filter(Boolean).join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 
   _network(box) {
@@ -5997,10 +5714,6 @@ class InternetBoxCard extends InternetBoxBase {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Mini card
-// ---------------------------------------------------------------------------
-
 const MINI_STYLE = `
   :host::before { grid-template-columns: minmax(0, 240px); }
   .box-link { max-width: 35%; }
@@ -6030,395 +5743,6 @@ const MINI_STYLE = `
   .foot .toggle[aria-checked="true"]::after { transform: translateX(10px); }
 `;
 
-// The detail button (top right, `zoom: false` removes it) switches the mini card to the full card, with the
-// same configuration, and back; a click anywhere outside the card (or a dialog opened from it) brings it back too.
-class InternetBoxMiniCard extends InternetBoxCard {
-  static getConfigElement() {
-    return document.createElement("internet-box-mini-card-editor");
-  }
-
-  constructor() {
-    super();
-    this._zoomed = false;
-    this.shadowRoot.addEventListener("click", (ev) => {
-      if (!ev.composedPath().some((n) => n.classList?.contains("zoom"))) return;
-      ev.stopPropagation();
-      this._zoom(!this._zoomed);
-      // Keyboard use (Enter / Space: no click count) keeps the focus on the button of the new view.
-      // The button is a new element after the re-render: moving the focus to it must not scroll the page.
-      if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-    });
-    this._onOutside = (ev) => {
-      const path = ev.composedPath();
-      // The click that closed the restart popup only closes it.
-      if (ev === this._dialogClosingClick) return;
-      if (this._zoomed && !path.includes(this) && !inDialog(path)) this._zoom(false);
-    };
-  }
-
-  connectedCallback() {
-    super.connectedCallback?.();
-    (this._onOutsideWatch ??= watchOutside(this, (ev) => this._onOutside(ev))).on();
-    // Back on the page after leaving it: rendered again in its default state.
-    this._update?.();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback?.();
-    this._onOutsideWatch?.off();
-    // Left (another dashboard view, a conditional card hidden): back to the default state, so that the card does
-    // not come back unfolded or with its popup open.
-    this._zoomed = false;
-  }
-
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 3;
-  }
-
-  getGridOptions() {
-    return this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 };
-  }
-
-  _zoom(on) {
-    if (this._zoomed === on) return;
-    this._zoomed = on;
-    this._update();
-  }
-
-  _headerEnd() {
-    if (this._config.zoom === false) return "";
-    const label = esc(this._t(this._zoomed ? "zoom_out" : "zoom_in"));
-    return `<button class="zoom" title="${label}" aria-label="${label}">${svgIcon(this._zoomed ? ICONS.collapse : ICONS.expand)}</button>`;
-  }
-
-  _render() {
-    return this._zoomed ? super._render() : this._renderMini();
-  }
-
-  _renderMini() {
-    const box = boxFor(this._hass, this._config);
-    if (!box.id) return this._noBox();
-    const c = this._config;
-    const sc = box.scalars;
-    const parts = [];
-    if (c.show_network !== false && (sc.rate_down || sc.rate_up || sc.sync_down || sc.sync_up)) {
-      // The same 24 h curves as the full card, behind the compact rate tiles.
-      const hist = c.show_history === false ? null : this._history([sc.rate_down, sc.rate_up].filter(Boolean));
-      parts.push(`<div class="grid2">${this._rateTiles(sc, hist)}</div>`);
-    }
-    const foot = [];
-    const router = this._s(sc.router);
-    const link = this._link(box);
-    if (link) {
-      // The kind of line when the link is up or plainly down (coloured), the reason when the DSL line gives one.
-      const text =
-        link.cls === "off" ? this._t("unavailable") : (["online", "offline"].includes(link.key) && link.type) || this._t(link.key).toUpperCase();
-      foot.push(`<span class="clickable ${link.cls}" role="button" tabindex="0" data-key="router" data-entity="${link.entity}"><span class="dot"></span>&nbsp;${esc(
-        text
-      )}</span>`);
-    }
-    if (c.show_system !== false && box.temps.length) {
-      let hottest = null;
-      for (const tmp of box.temps) {
-        const v = temperature(this._s(tmp.id));
-        if (v.c !== null && (!hottest || v.c > hottest.c)) hottest = { ...v, id: tmp.id };
-      }
-      if (hottest)
-        foot.push(`<span class="clickable ${this._level(hottest.c, "temp")}" role="button" tabindex="0" data-key="hottest" data-entity="${hottest.id}">${svgIcon(ICONS.temp)}${Math.round(
-          hottest.raw
-        )}${esc(hottest.unit)}</span>`);
-    }
-    const wifi = this._s(sc.wifi);
-    if (wifi) {
-      // Unavailable: a neutral Wi-Fi icon and "—", the state in the tooltip and accessible name.
-      const on = wifi.state === "on";
-      const unknown = noValue(wifi);
-      const label = unknown ? ` title="${esc(`${this._t("wifi")} · ${this._t("unavailable")}`)}" aria-label="${esc(`${this._t("wifi")} · ${this._t("unavailable")}`)}"` : "";
-      foot.push(`<span class="clickable ${on ? "ok" : unknown ? "off" : ""}" data-key="${wifi.entity_id}" data-entity="${wifi.entity_id}"><span role="button" tabindex="0"${label}>${svgIcon(
-        on || unknown ? ICONS.wifi : ICONS.wifi_off
-      )}${this._t("wifi")}${unknown ? " —" : ""}</span>${this._wifiToggle(wifi)}</span>`);
-    }
-    // Missed calls, always shown when the box reports them: in orange with "mark as read" when there are some,
-    // plain at 0, as on the Calls tile of the full card.
-    const calls = this._missedCalls(sc);
-    if (calls) {
-      const { missed, n, reset } = calls;
-      // Same as the tile of the full card: the "mark as read" button stays outside the role="button" element.
-      const label = `${this._t("calls")} · ${n === null ? this._t("unavailable") : `${n} ${this._tn("missed", n)}`}`;
-      foot.push(`<span class="clickable ${n > 0 ? "warn" : n === null ? "off" : ""}" data-key="${missed.entity_id}" data-entity="${missed.entity_id}" title="${esc(
-        label
-      )}"><span role="button" tabindex="0" aria-label="${esc(label)}">${svgIcon(n > 0 ? ICONS.phone_missed : ICONS.phone)}${n ?? "—"}</span>${reset}</span>`);
-    }
-    const up = this._uptime(router, box);
-    if (up !== null) foot.push(`<span data-key="uptime">${svgIcon(ICONS.timer)}${fmtUptime(up, this._hass, this._config)}</span>`);
-    return `<style>${BASE_STYLE}${MINI_STYLE}${c.illustration !== false ? BANNER_STYLE : ""}</style>
-      <ha-card style="--ibc-red:${brandOf(box, this._config).color}">
-        ${this._header(box, false)}
-        <div class="content">
-          ${parts.join("")}
-          ${foot.length ? `<div class="foot">${foot.join("")}</div>` : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-class InternetBoxEditorBase extends HTMLElement {
-  static get toggles() {
-    return [];
-  }
-
-  setConfig(config) {
-    this._config = normalizeConfig(config);
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _schema() {
-    const boxOptions = this._hass ? listBoxes(this._hass) : [];
-    const tr = (k) => t(this._hass, this._config, k);
-    const box = this._hass ? discover(this._hass, this._config.box) : undefined;
-    const detected = box ? detectModel(box) : undefined;
-    const autoModel = detected ? `${tr("model_auto")} (${detected.name})` : tr("model_auto");
-    return [
-      {
-        name: "box",
-        selector: { select: { mode: "dropdown", custom_value: true, options: boxOptions } },
-      },
-      { name: "title", selector: { text: {} } },
-      {
-        name: "model",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: [
-              { value: "", label: autoModel },
-              ...(box?.operator?.models ?? MODELS).map((m) => ({ value: m.id, label: m.name })),
-            ],
-          },
-        },
-      },
-      { name: "admin_url", selector: { text: { type: "url" } } },
-      // The entity whose history gives the outages (show_outages), else the status pill's.
-      ...(this.constructor.toggles.includes("show_outages") ? [{ name: "outage_entity", selector: { entity: { domain: ["binary_sensor", "device_tracker", "sensor"] } } }] : []),
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "show_title", selector: { boolean: {} } },
-          { name: "show_subtitle", selector: { boolean: {} } },
-          { name: "show_image", selector: { boolean: {} } },
-          { name: "show_logo", selector: { boolean: {} } },
-          { name: "illustration", selector: { boolean: {} } },
-          ...this.constructor.toggles.map((name) => ({ name, selector: { boolean: {} } })),
-        ],
-      },
-      // Day / night picture of the illustrated header: automatic (Home Assistant's theme) unless forced.
-      {
-        name: "illustration_theme",
-        selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } },
-      },
-      // Warning / critical thresholds, shown at their default values.
-      {
-        type: "grid",
-        name: "",
-        schema: Object.keys(THRESHOLDS).map((name) => ({
-          name,
-          selector: { number: { min: 0, max: name.startsWith("temp") ? 150 : 100, step: 1, mode: "box", unit_of_measurement: name.startsWith("temp") ? "°C" : "%" } },
-        })),
-      },
-      // Sensors of the user's choice: the box's rates, and another speed test than Speedtest.net (LibreSpeed…). Saved under
-      // `entities`, as the YAML option (which takes the other box values too).
-      {
-        type: "expandable",
-        name: "entities",
-        title: tr("entities"),
-        schema: [
-          ...["rate_down", "rate_up"].map((name) => ({ name, selector: { entity: { domain: "sensor" } } })),
-          {
-            type: "expandable",
-            name: "speedtest",
-            title: tr("speedtest"),
-            schema: [
-              ...SPEEDTEST_KEYS.map((name) => ({ name, selector: { entity: { domain: "sensor" } } })),
-              { name: "run", selector: { entity: { domain: ["button", "input_button", "script", "automation"] } } },
-            ],
-          },
-        ],
-      },
-      {
-        name: "rate_unit",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: [
-              { value: "bytes", label: tr("unit_bytes") },
-              { value: "bits", label: tr("unit_bits") },
-            ],
-          },
-        },
-      },
-      {
-        name: "language",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: [
-              { value: "", label: tr("lang_auto") },
-              { value: "en", label: "English" },
-              { value: "fr", label: "Français" },
-              { value: "de", label: "Deutsch" },
-              { value: "es", label: "Español" },
-              { value: "sr", label: "Српски" },
-              { value: "sr-Latn", label: "Srpski (latinica)" },
-              { value: "it", label: "Italiano" },
-              { value: "nl", label: "Nederlands" },
-              { value: "pt", label: "Português (Portugal)" },
-              { value: "pl", label: "Polski" },
-              { value: "ro", label: "Română" },
-              { value: "da", label: "Dansk" },
-              { value: "sv", label: "Svenska" },
-              { value: "bg", label: "Български" },
-              { value: "ru", label: "Русский" },
-              { value: "uk", label: "Українська" },
-              { value: "hu", label: "Magyar" },
-              { value: "sk", label: "Slovenčina" },
-              { value: "cs", label: "Čeština" },
-              { value: "sl", label: "Slovenščina" },
-              { value: "lv", label: "Latviešu" },
-              { value: "el", label: "Ελληνικά" },
-            ],
-          },
-        },
-      },
-    ];
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value, entities: cleanEntities(ev.detail.value.entities) };
-        // Another box of another operator: a model picked for the former one is not among the new operator's
-        // models (and would be silently ignored), so it is cleared.
-        if (config.box !== this._config.box && config.model) {
-          const models = discover(this._hass, config.box).operator?.models ?? MODELS;
-          if (!models.some((m) => m.id === config.model)) delete config.model;
-        }
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: drop empty values and options left at their default.
-          if (
-            v === "" ||
-            v === undefined ||
-            v === null ||
-            ((k.startsWith("show_") || k === "zoom" || k === "illustration") && k !== "show_outages" && v === true) ||
-            // The outages section is off unless asked for.
-            (k === "show_outages" && v === false) ||
-            (k === "illustration_theme" && v === "auto") ||
-            (k === "rate_unit" && v === "bytes") ||
-            THRESHOLDS[k] === v
-          )
-            delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    // No box set: the card shows the first one found, so the editor selects it and writes it to the config.
-    if (!this._config.box) {
-      const first = listBoxes(this._hass)[0]?.value;
-      if (first) {
-        this._config = { ...this._config, box: first };
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
-      }
-    }
-    const data = { rate_unit: "bytes", model: "", illustration_theme: "auto", ...THRESHOLDS, ...this._config };
-    for (const name of ["show_title", "show_subtitle", "show_image", "show_logo", "illustration", ...this.constructor.toggles]) if (data[name] === undefined) data[name] = name !== "show_outages";
-    this._form.hass = this._hass;
-    // A new data object re-renders the whole form: handed over only when the config changed, not on every state change.
-    if (this._dataFor !== this._config) {
-      this._dataFor = this._config;
-      this._form.data = data;
-    }
-    // The schema is rebuilt on every hass update (every state change) but only handed to the form when its
-    // options (boxes, models, detected model, language) changed, so ha-form does not re-render for nothing. It carries
-    // translated option labels: it is set again once the language's translations have loaded after a first render in
-    // English, with new label functions so that the field names are translated again as well.
-    const schema = this._schema();
-    const key = JSON.stringify([lang(this._hass, this._config), schema]);
-    if (key !== this._schemaKey) {
-      this._schemaKey = key;
-      // The pickers of `entities` share their names with no other field: their own labels.
-      this._form.computeLabel = (s) => t(this._hass, this._config, EDITOR_ENTITIES.has(s.name) ? `ent_${s.name}` : s.name);
-      this._form.computeHelper = (s) => (STRINGS.en[`${s.name}_helper`] ? t(this._hass, this._config, `${s.name}_helper`) : undefined);
-      this._form.schema = schema;
-    }
-  }
-}
-
-class InternetBoxCardEditor extends InternetBoxEditorBase {
-  static get toggles() {
-    return ["show_network", "show_history", "show_speedtest", "show_outages", "show_system", "show_storage", "show_services"];
-  }
-}
-
-class InternetBoxMiniCardEditor extends InternetBoxEditorBase {
-  static get toggles() {
-    // The detail view is the full card: its sections' options too (README: "both").
-    return ["show_network", "show_history", "show_speedtest", "show_outages", "show_system", "show_storage", "show_services", "zoom"];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-define("internet-box-card", InternetBoxCard);
-define("internet-box-mini-card", InternetBoxMiniCard);
-// Former types, kept so that existing dashboards keep working: same cards under another name. A custom element class
-// can only be defined once, hence the subclasses.
-for (const [name, base] of [
-  ["freebox-card", InternetBoxCard],
-  ["freebox-mini-card", InternetBoxMiniCard],
-])
-  define(name, class extends base {});
-define("internet-box-card-editor", InternetBoxCardEditor);
-define("internet-box-mini-card-editor", InternetBoxMiniCardEditor);
-
-localCards = localCards || [];
-for (const card of [
-  {
-    type: "internet-box-card",
-    name: "Internet Box Card",
-    description: "Monitor an internet box (Freebox, Livebox, SFR Box, Bbox, FRITZ!Box, Vodafone Station, Swisscom, Sagemcom F@st, Huawei LTE, ZTE Hyperbox, Starlink): download / upload, temperatures, fans, storage, Wi-Fi, calls and connected devices.",
-  },
-  {
-    type: "internet-box-mini-card",
-    name: "Internet Box Mini Card",
-    description: "Compact internet box overview (Freebox, Livebox, SFR Box, Bbox, FRITZ!Box, Vodafone Station, Swisscom, Sagemcom F@st, Huawei LTE, ZTE Hyperbox, Starlink): download / upload, connection, temperature, Wi-Fi and uptime, with a button to show the full card.",
-  },
-]) {
-  if (!localCards.some((c) => c.type === card.type))
-    localCards.push({ ...card, preview: true, documentationURL: "https://github.com/juju35/ha-internet-box-card" });
-}
-
-console.info(
-  `%c INTERNET-BOX-CARD %c v${VERSION} `,
-  "color: white; background: #455a64; font-weight: 700;",
-  "color: #455a64; background: white; font-weight: 700;"
-);
-
 export const instances = listBoxes;
+
+export { InternetBoxView as View };

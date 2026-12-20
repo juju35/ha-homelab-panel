@@ -1,78 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
 const STRINGS = {
   en: {
     download: "Download",
@@ -1639,19 +1564,6 @@ const STRINGS = {
   },
 };
 
-/*
- * Seedbox Card for Home Assistant
- * https://github.com/juju35/ha-seedbox-card
- *
- * Lovelace cards for the torrent clients of Home Assistant core: Transmission, qBittorrent and Deluge.
- * Their entities are resolved through the entity and device registries (platform and translation_key), so the
- * cards work whatever the Home Assistant language or entity ids.
- */
-
-const VERSION = "1.1.8";
-
-// Each client: its name (icon tooltip, editor list), the site the icon opens when nothing better is known, and its
-// entities by translation_key -> the card's own keys. A switch without translation_key (Deluge's) is `_switch`.
 const SOURCES = {
   transmission: {
     name: "Transmission",
@@ -1739,10 +1651,6 @@ const ICONS = {
   collapse: "M19.5,3.09L15,7.59V4H13V11H20V9H16.41L20.91,4.5L19.5,3.09M4,13V15H7.59L3.09,19.5L4.5,20.91L9,16.41V20H11V13H4Z",
 };
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -1754,9 +1662,6 @@ const lang = (hass, config) => {
 const t = (hass, config, key, vars = {}) =>
   String(STRINGS[lang(hass, config)][key] ?? STRINGS.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
-// Locale of the numbers: Home Assistant's own language when its base matches the card's language (keeps the
-// region, e.g. de-CH or fr-CA), otherwise the card's language. Home Assistant's "pt" is European Portuguese,
-// which Intl would format as Brazilian, so bare "pt" becomes "pt-PT".
 const fmtLang = (hass, config) => {
   const l = lang(hass, config);
   const ha = hass && (hass.locale?.language || hass.language);
@@ -1772,8 +1677,8 @@ const num = (s) => {
   return Number.isFinite(v) ? v : null;
 };
 
-// Number in the card's language ("1,5" in French): at most `max` decimals, exactly `max` when `fixed`.
 const _numFormats = new Map();
+
 const fmtNum = (v, locale, max, fixed = false) => {
   const key = `${locale}|${max}|${fixed}`;
   let f = _numFormats.get(key);
@@ -1784,7 +1689,6 @@ const fmtNum = (v, locale, max, fixed = false) => {
   return f.format(v);
 };
 
-// Data size (bytes) in binary units, 2 decimals under 10, 1 under 100, none above, as the other ha-* cards.
 const fmtBytes = (b, locale = "en") => {
   if (b === null || b === undefined || !Number.isFinite(Number(b))) return "—";
   let v = Number(b);
@@ -1797,7 +1701,6 @@ const fmtBytes = (b, locale = "en") => {
   return `${fmtNum(v, locale, v >= 100 || i === 0 ? 0 : v >= 10 ? 1 : 2)} ${units[i]}`;
 };
 
-// Transfer rate (bytes per second) in decimal units, kB/s at least: one decimal under 100, none above.
 const rateParts = (bps, locale = "en") => {
   if (bps === null || bps === undefined || !Number.isFinite(Number(bps))) return null;
   let v = Math.max(0, Number(bps)) / 1000;
@@ -1809,10 +1712,9 @@ const rateParts = (bps, locale = "en") => {
   }
   return [fmtNum(v, locale, v >= 100 ? 0 : 1, v < 100), units[i]];
 };
+
 const fmtRate = (bps, locale) => rateParts(bps, locale)?.join(" ") ?? "—";
 
-// A state in bytes, or in bytes per second, whatever unit Home Assistant displays it in (the integrations suggest
-// MB/s, GiB, TiB; Deluge reports kB/s).
 const UNITS = {
   B: 1,
   kB: 1e3,
@@ -1832,25 +1734,24 @@ const UNITS = {
   Mbit: 125e3,
   Gbit: 125e6,
 };
+
 const unitFactor = (unit) => UNITS[String(unit ?? "B").replace(/\/s$/, "")] ?? null;
+
 const bytesOf = (s) => {
   const v = num(s);
   const k = unitFactor(s?.attributes?.unit_of_measurement);
   return v === null || k === null ? null : v * k;
 };
 
-// Progress (0-100) as a percentage in the card's language ("45.5%", "45,5 %"), whole once done.
 const fmtPercent = (v, locale = "en") =>
   new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: v < 100 ? 1 : 0 }).format(v / 100);
 
-// "1 day, 2:03:04", "2:03:04" (Transmission) or "02:03:04" (qBittorrent) -> seconds; null when unknown ("None").
 const etaSeconds = (eta) => {
   const m = /^(?:(\d+) days?, )?(\d+):(\d{2}):(\d{2})/.exec(String(eta ?? "").trim());
   if (!m) return null;
   return (Number(m[1] || 0) * 24 + Number(m[2])) * 3600 + Number(m[3]) * 60 + Number(m[4]);
 };
 
-// A duration in its two largest units, in the card's language ("2 d 5 h", "1 h 05 min" -> "1 h 5 min").
 const fmtDuration = (sec, locale = "en") => {
   if (sec === null || sec === undefined || !Number.isFinite(sec) || sec < 0) return null;
   const parts = [
@@ -1867,10 +1768,8 @@ const fmtDuration = (sec, locale = "en") => {
     .join(" ");
 };
 
-// Client status: idle, downloading, seeding or up_down (Deluge says "seeding_and_downloading").
 const clientStatus = (state) => (state === "seeding_and_downloading" ? "up_down" : state);
 
-// Torrent status of Transmission or qBittorrent -> the card's own: [label key, color class].
 const TORRENT_STATES = {
   // Transmission
   downloading: ["downloading", "ok"],
@@ -1902,19 +1801,20 @@ const TORRENT_STATES = {
   error: ["error", "crit"],
   missingFiles: ["error", "crit"],
 };
+
 const torrentState = (status) => TORRENT_STATES[status] ?? [null, "idle"];
 
-// Same values, compared by identity: used to skip a render when nothing the card shows has changed.
 const sameSig = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
 
-// Patch the shadow DOM in place from the new HTML: nodes whose tag is unchanged are kept, so keyboard focus, hover,
-// the search field and CSS transitions survive an update. Rows of a list carry a data-key and are matched by it.
 const patchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
+
 const sameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+
 const place = (parent, node, ref) => {
   if (node === ref) return;
   try {
@@ -1924,6 +1824,7 @@ const place = (parent, node, ref) => {
   }
   parent.insertBefore(node, ref);
 };
+
 const patchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -1953,13 +1854,13 @@ const patchChildren = (cur, next) => {
   });
   while (cur.childNodes.length > fresh.length) cur.removeChild(cur.lastChild);
 };
+
 const morph = (root, html) => {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
   patchChildren(root, tpl.content);
 };
 
-// The whole width of an element's text in its own font, an ellipsised one included.
 const textWidth = (el) => {
   const range = document.createRange();
   range.selectNodeContents(el);
@@ -1968,16 +1869,8 @@ const textWidth = (el) => {
 
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 
-// ---------------------------------------------------------------------------
-// Registry-based resolution
-// ---------------------------------------------------------------------------
-
 const _cache = new WeakMap();
 
-/**
- * Clients from hass.entities / hass.devices: one per device of the Transmission, qBittorrent or Deluge integration,
- * { id, name, source, entryId, entities: { status, down, up, … } }, sorted by name.
- */
 const resolve = (hass) => {
   if (!hass?.entities || !hass.devices) return null;
   const cached = _cache.get(hass.entities);
@@ -2022,15 +1915,10 @@ const findClient = (hass, config) => {
   return client ? { client } : { error: "unknown_client" };
 };
 
-// ---------------------------------------------------------------------------
-// 24 h history of the speeds
-// ---------------------------------------------------------------------------
-
-// The speeds have no long-term statistics (no state_class): their recorded states are averaged per 5-minute period,
-// time-weighted, as { t, v } points in bytes per second. A period without a numeric state (unavailable, recorder
-// stopped) has no point, so the curve shows a gap there.
 const HIST_PERIOD = 5 * 60000;
+
 const HIST_REFRESH = HIST_PERIOD;
+
 const HIST_WINDOW = 864e5;
 
 function bucketize(changes, start, end, factor) {
@@ -2058,15 +1946,12 @@ function bucketize(changes, start, end, factor) {
   return out;
 }
 
-// "· 24 h 0 kB/s – 12.3 MB/s": a curve's lowest and highest rate, for a tooltip; "" without one.
 function rangeText(points, loc) {
   if (!points || points.length < 2) return "";
   const vs = points.map((p) => p.v);
   return ` · 24 h ${fmtRate(Math.min(...vs), loc)} – ${fmtRate(Math.max(...vs), loc)}`;
 }
 
-// Sparkline of { t, v } points on a real 24 h time axis ending at `end`, scaled from 0 to `max` (else the peak);
-// broken where two points are more than two periods apart.
 function spark(points, end, max) {
   if (!points || points.length < 2) return "";
   const peak = max || Math.max(...points.map((p) => p.v)) || 1;
@@ -2082,14 +1967,6 @@ function spark(points, end, max) {
   return `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path class="spark-a" d="${area}"/><path class="spark-l" d="${line}"/></svg>`;
 }
 
-// ---------------------------------------------------------------------------
-// Illustrated header: the seedbox (a server rack) in the middle of its swarm of peers, on a 200 × 80 picture at the
-// right of a 90 px banner, over a 10 px soil strip. Packets travel along the links: green into the server while it
-// downloads, blue out to the peers while it seeds. Paused or idle, nothing moves and the server's lights are off;
-// disconnected, its lights blink red.
-// ---------------------------------------------------------------------------
-
-// Peers [x, y] and the server's centre.
 const SB_PEERS = [
   [70, 14],
   [118, 8],
@@ -2101,8 +1978,9 @@ const SB_PEERS = [
   [64, 70],
   [140, 30],
 ];
+
 const SB_SRV = [124, 44];
-// Peer-to-peer links besides the ones to the server.
+
 const SB_MESH = [
   [0, 1],
   [3, 7],
@@ -2110,7 +1988,6 @@ const SB_MESH = [
   [5, 6],
 ];
 
-// The picture's state from the header status (class and label key): down, up, both (packets), paused or error.
 const sceneState = (cls, key) => {
   if (cls === "crit") return "error";
   if (key === "status_downloading") return "down";
@@ -2119,8 +1996,6 @@ const sceneState = (cls, key) => {
   return "paused";
 };
 
-// Night picture: forced by illustration_theme, else Home Assistant's dark mode alone (a light theme keeps the day
-// picture after sunset).
 const isNight = (hass, config) => {
   const theme = config.illustration_theme;
   if (theme === "night") return true;
@@ -2128,7 +2003,6 @@ const isNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// The picture. `uid` keeps each card's ids apart on a page with several cards; `warn` turns one light amber.
 const sbSceneSvg = (state, uid, warn) => {
   const [sx, sy] = SB_SRV;
   // Background dots, spread over the picture (no random: the same picture on every render).
@@ -2173,7 +2047,6 @@ const sbSceneSvg = (state, uid, warn) => {
   </svg><div class="sb-ground" aria-hidden="true"></div>`;
 };
 
-// The banner: plain background with the picture at the right and the soil strip, day and night.
 const SCENE_STYLE = `
   .banner { position: relative; overflow: hidden; height: 90px; --sb-g: 10px; --sb-scene-w: min(200px, 46cqw);
             background: #eef2f8; color: #0d2a45; --sb-muted: #3b5b78; }
@@ -2244,16 +2117,12 @@ const SCENE_STYLE = `
   }
 `;
 
-// ---------------------------------------------------------------------------
-// Shared styles
-// ---------------------------------------------------------------------------
-
 const BASE_STYLE = `
   :host { --sb-ok: var(--success-color, #43a047); --sb-warn: var(--warning-color, #ffa600); --sb-crit: var(--error-color, #db4437);
           --sb-idle: var(--secondary-text-color, #9e9e9e); --sb-down: var(--success-color, #43a047); --sb-up: var(--blue-color, #2196f3);
           --sb-accent: var(--primary-color, #03a9f4); }
   :host { display: block; }
-  ha-card { overflow: hidden; container-type: inline-size; }
+  article { overflow: hidden; container-type: inline-size; }
   /* A size container has no content width: this empty, zero-height grid gives the card a natural width of 300 px
      with no minimum, so it still shrinks to its track in a grid column or a flex row (as the other ha-* cards). */
   :host::before { content: ""; display: grid; grid-template-columns: minmax(0, 300px); height: 0; }
@@ -2314,17 +2183,14 @@ const BASE_STYLE = `
   .spark-l { fill: none; stroke: color-mix(in srgb, var(--c) 50%, transparent); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 `;
 
-// Appended last to every card style: with "reduce motion" set, bars and chevrons jump to their new value.
 const MOTION_STYLE = `
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
   }
 `;
 
-// In-card confirmation popup, at the top of the card as in the other ha-* cards (window.confirm() is blocking and
-// neutralised in some webviews).
 const DIALOG_STYLE = `
-  ha-card.dialog-open { position: relative; min-height: 150px; }
+  article.dialog-open { position: relative; min-height: 150px; }
   .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
               padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
   .modal { background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); width: min(92%, 340px); max-height: calc(100% - 24px);
@@ -2341,18 +2207,10 @@ const DIALOG_STYLE = `
   .modal-actions .btn:focus-visible { outline: 2px solid var(--sb-accent); outline-offset: 2px; }
 `;
 
-// After the confirmation popup closes, clicks on the card are ignored for this long: the second click of a double
-// click on OK would otherwise land on what lies under the button.
 const CONFIRM_GUARD_MS = 400;
 
-// A click inside a dialog (more-info opened from the card, say) is not a click outside the card.
 const inDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. The handler runs when the press and the release are both outside the card (a slider dragged out of the
-// card does not count), and a scroll does not count (the browser cancels the pointer); keyboard clicks still go
-// through the click event. The handler keeps its own checks (outside of the card, not in a dialog).
 const watchOutside = (card, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -2384,7 +2242,6 @@ const watchOutside = (card, handler) => {
   };
 };
 
-// The torrents list is read again this often while it is open (qBittorrent: get_torrents service).
 const TORRENTS_REFRESH = 60000;
 
 let sbUid = 0;
@@ -2504,7 +2361,7 @@ class SeedboxBase extends HTMLElement {
     this._confirm = null;
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     this.toggleAttribute?.("hide-title", config.show_title === false);
@@ -2546,7 +2403,7 @@ class SeedboxBase extends HTMLElement {
     this._sig = sig ?? this._signature();
     let html = this._render();
     if (this._confirm)
-      html = html.replace(/<ha-card>([\s\S]*)<\/ha-card>\s*$/, (_, inner) => `<ha-card class="dialog-open">${inner}${this._confirmHtml()}</ha-card>`);
+      html = html.replace(/<article>([\s\S]*)<\/article>\s*$/, (_, inner) => `<article class="dialog-open">${inner}${this._confirmHtml()}</article>`);
     if (html !== this._html) {
       this._html = html;
       morph(this.shadowRoot, html);
@@ -2744,9 +2601,9 @@ class SeedboxBase extends HTMLElement {
   }
 
   _error(key) {
-    return `<style>${BASE_STYLE}${DIALOG_STYLE}${MOTION_STYLE}</style><ha-card><div class="warning">${esc(
+    return `<style>${BASE_STYLE}${DIALOG_STYLE}${MOTION_STYLE}</style><article><div class="warning">${esc(
       key === "unknown_client" ? `${this._t(key)}: ${this._config.client}` : this._t(key)
-    )}</div></ha-card>`;
+    )}</div></article>`;
   }
 
   // Download and upload: { rate, limit, total } in bytes (per second), with their entities.
@@ -2829,10 +2686,6 @@ class SeedboxBase extends HTMLElement {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Full card
-// ---------------------------------------------------------------------------
-
 const FULL_STYLE = `
   .content { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 12px; }
   .speeds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -2905,7 +2758,7 @@ const FULL_STYLE = `
   .empty { font-size: 13px; color: var(--secondary-text-color); padding: 4px 0; }
 `;
 
-class SeedboxCard extends SeedboxBase {
+class SeedboxView extends SeedboxBase {
   constructor() {
     super();
     // Torrents search (filters as you type), kept while the card lives (not in the config).
@@ -2914,26 +2767,6 @@ class SeedboxCard extends SeedboxBase {
       this._query = ev.target.value;
       this._update();
     });
-  }
-
-  static getConfigElement() {
-    return document.createElement("seedbox-card-editor");
-  }
-
-  static getStubConfig(hass) {
-    const c = listClients(hass)[0];
-    return c ? { client: c.value } : {};
-  }
-
-  getCardSize() {
-    const c = this._config || {};
-    let size = 1 + (c.show_speeds !== false ? 2 : 0) + (c.show_counts !== false ? 1 : 0) + (c.show_controls !== false ? 1 : 0);
-    if (c.show_torrents !== false) size += 1 + (this._isOpen("torrents") ? (this._torrentRows?.length ?? 0) : 0);
-    return size;
-  }
-
-  getGridOptions() {
-    return { columns: 12, min_columns: 6 };
   }
 
   _render() {
@@ -2946,10 +2779,10 @@ class SeedboxCard extends SeedboxBase {
     if (c.show_controls !== false) parts.push(this._actions(client));
     if (c.show_torrents !== false) parts.push(this._torrents(client));
     return `<style>${BASE_STYLE}${DIALOG_STYLE}${FULL_STYLE}${this._sceneStyle()}${MOTION_STYLE}</style>
-      <ha-card>
+      <article>
         ${this._header(client)}
         <div class="content">${parts.filter(Boolean).join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 
   _speedTiles(client) {
@@ -3105,337 +2938,6 @@ class SeedboxCard extends SeedboxBase {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Mini card
-// ---------------------------------------------------------------------------
-
-const MINI_STYLE = `
-  .content { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  /* Label column of up to 86 px (the bars line up across rows), a bar of at least 24 px, the value at its width. */
-  .metric { display: grid; grid-template-columns: 18px minmax(0, 86px) minmax(24px, 1fr) minmax(56px, auto); align-items: center; gap: 8px; font-size: 13px;
-            position: relative; }
-  .metric > :not(.spark) { position: relative; }
-  /* 24 h curve behind the bar only: it never crosses the label or the value. */
-  .metric .spark { position: absolute; grid-area: 1 / 3 / 2 / 4; inset: -3px 0; width: 100%; height: calc(100% + 6px); pointer-events: none; }
-  .metric > .icon { color: var(--c, var(--secondary-text-color)); }
-  .metric .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .metric .v { text-align: right; font-weight: 500; white-space: nowrap; }
-  @container (max-width: 229px) {
-    .metric { grid-template-columns: 18px minmax(24px, 1fr) minmax(56px, auto); gap: 6px; }
-    .metric .lbl { display: none; }
-    .metric .spark { grid-area: 1 / 2 / 2 / 3; }
-  }
-  .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; flex-wrap: wrap; }
-  .foot span { display: inline-flex; align-items: center; gap: 4px; }
-  .foot .icon { width: 14px; height: 14px; }
-  .foot .crit { color: var(--sb-crit); }
-  .foot .on { color: var(--sb-accent); }
-`;
-
-// The mini card extends the full card: its detail button (top right, `zoom: false` removes it) switches it to the
-// full card's content, same configuration, and back; a click anywhere outside the card brings it back too.
-class SeedboxMiniCard extends SeedboxCard {
-  static getConfigElement() {
-    return document.createElement("seedbox-mini-card-editor");
-  }
-
-  static getStubConfig(hass) {
-    return SeedboxCard.getStubConfig(hass);
-  }
-
-  constructor() {
-    super();
-    this._zoomed = false;
-    this.shadowRoot.addEventListener("click", (ev) => this._zoomClick(ev));
-    this._onUnzoom = (ev) => {
-      if (this._zoomed && !ev.composedPath().includes(this) && !inDialog(ev)) this._setZoom(false);
-    };
-  }
-
-  connectedCallback() {
-    this._unzoom ??= watchOutside(this, this._onUnzoom);
-    this._unzoom.on();
-    super.connectedCallback();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unzoom?.off();
-    // Back to the compact view once off the screen.
-    this._zoomed = false;
-  }
-
-  // A config change (the editor, say) starts over from the compact view.
-  setConfig(config) {
-    this._zoomed = false;
-    this.setAttribute("mini", "");
-    super.setConfig(config);
-  }
-
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 3;
-  }
-
-  getGridOptions() {
-    return { ...(this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 }), rows: "auto" };
-  }
-
-  _setZoom(zoomed) {
-    this._zoomed = zoomed;
-    this._update();
-  }
-
-  _zoomClick(ev) {
-    if (!ev.target?.closest?.(".zoom")) return;
-    ev.stopPropagation();
-    this._setZoom(!this._zoomed);
-    // Keyboard use (no click count) keeps the focus on the button, without scrolling the view.
-    if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-  }
-
-  _zoomButton() {
-    if (this._config.zoom === false) return "";
-    const z = this._zoomed;
-    const label = esc(this._t(z ? "zoom_out" : "zoom_in"));
-    return `<button type="button" class="zoom" title="${label}" aria-label="${label}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
-  }
-
-  _metric(id, icon, label, pct, display, cls, points) {
-    const range = rangeText(points, this._loc());
-    return `<div class="metric clickable ${cls}" role="button" tabindex="0" data-entity="${esc(id || "")}" aria-label="${esc(`${label} ${display}`)}"${range ? ` title="${esc(label + range)}"` : ""}>
-      ${spark(points, this._histEnd)}${svgIcon(icon)}<span class="lbl">${esc(label)}</span>
-      <div class="bar"><div style="width:${pct === null ? 0 : Math.max(0, Math.min(100, pct)).toFixed(1)}%"></div></div>
-      <span class="v">${esc(display)}</span>
-    </div>`;
-  }
-
-  _render() {
-    if (this._zoomed) return super._render();
-    const { client, error } = findClient(this._hass, this._config);
-    if (error) return this._error(error);
-    const e = client.entities;
-    const loc = this._loc();
-    const hist = this._history(client);
-    const { down, up } = this._speeds(client);
-    const rows = [];
-    for (const [dir, s] of [["down", down], ["up", up]]) {
-      if (!s.id) continue;
-      const scale = this._scale(s.id, s.rate, s.limit, hist?.[s.id]);
-      rows.push(
-        this._metric(s.id, ICONS[dir], this._t(dir === "down" ? "download" : "upload"), s.rate !== null && scale ? (100 * s.rate) / scale : null, fmtRate(s.rate, loc), dir, hist?.[s.id])
-      );
-    }
-    // Active torrents against the total, when the client counts them.
-    const active = num(this._s(e.active));
-    const total = num(this._s(e.total));
-    if (e.active && e.total)
-      rows.push(
-        this._metric(e.active, ICONS.active, this._t("active"), total ? (100 * (active ?? 0)) / total : null, active === null || total === null ? "—" : `${fmtNum(active, loc, 0)}/${fmtNum(total, loc, 0)}`, "ok")
-      );
-    const foot = [];
-    if (this._config.show_footer !== false) {
-      for (const [k, id, v] of this._counts(client)) {
-        // Active and total are on their own row already.
-        if ((k === "active" || k === "total") && e.active && e.total) continue;
-        if (k === "errored" && !v) continue;
-        foot.push(
-          `<span class="clickable ${k === "errored" ? "crit" : ""}" role="button" tabindex="0" data-key="${esc(id)}" data-entity="${esc(id)}">${svgIcon(ICONS[k])}${esc(this._t(k))} ${
-            v === null ? "—" : esc(fmtNum(v, loc, 0))
-          }</span>`
-        );
-      }
-      const ratio = this._ratio(client);
-      if (ratio !== null)
-        foot.push(`<span class="clickable" role="button" tabindex="0" data-key="ratio" data-entity="${esc(e.ratio)}">${svgIcon(ICONS.ratio)}${esc(this._t("ratio"))} ${esc(ratio)}</span>`);
-      if (this._s(e.alt)?.state === "on")
-        foot.push(`<span class="clickable on" role="button" tabindex="0" data-key="alt" data-entity="${esc(e.alt)}">${svgIcon(ICONS.turtle)}${esc(this._t("alt_speed"))}</span>`);
-    }
-    return `<style>${BASE_STYLE}${DIALOG_STYLE}${MINI_STYLE}${this._sceneStyle()}${MOTION_STYLE}</style>
-      <ha-card>
-        ${this._header(client)}
-        <div class="content">
-          ${rows.join("")}
-          ${foot.length ? `<div class="foot">${foot.join("")}</div>` : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-const LANGUAGES = [
-  ["en", "English"],
-  ["fr", "Français"],
-  ["de", "Deutsch"],
-  ["es", "Español"],
-  ["sr", "Српски"],
-  ["sr-Latn", "Srpski (latinica)"],
-  ["it", "Italiano"],
-  ["nl", "Nederlands"],
-  ["pt", "Português (Portugal)"],
-  ["pl", "Polski"],
-  ["ro", "Română"],
-  ["da", "Dansk"],
-  ["sv", "Svenska"],
-  ["bg", "Български"],
-  ["ru", "Русский"],
-  ["uk", "Українська"],
-  ["hu", "Magyar"],
-  ["sk", "Slovenčina"],
-  ["cs", "Čeština"],
-  ["sl", "Slovenščina"],
-  ["lv", "Latviešu"],
-  ["el", "Ελληνικά"],
-];
-
-class SeedboxEditorBase extends HTMLElement {
-  // [name, default]
-  static get toggles() {
-    return [];
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _schema(clients) {
-    const tr = (k) => t(this._hass, this._config, k);
-    return [
-      { name: "client", selector: { select: { mode: "dropdown", options: clients } } },
-      { name: "title", selector: { text: {} } },
-      { name: "url", selector: { text: { type: "url" } } },
-      { type: "grid", name: "", schema: this.constructor.toggles.map(([name]) => ({ name, selector: { boolean: {} } })) },
-      {
-        name: "illustration_theme",
-        selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: tr(`theme_${value}`) })) } },
-      },
-      {
-        name: "language",
-        selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } },
-      },
-    ];
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    const clients = listClients(this._hass);
-    const toggles = this.constructor.toggles;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value };
-        const defaults = { ...Object.fromEntries(this.constructor.toggles), illustration_theme: "auto" };
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: drop empty values and toggles left at their default.
-          if (v === "" || v === undefined || v === null || (k in defaults && v === defaults[k])) delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    const data = { ...this._config };
-    for (const [name, def] of toggles) if (data[name] === undefined) data[name] = def;
-    data.illustration_theme ??= "auto";
-    if (!data.client) data.client = clients[0]?.value;
-    this._form.hass = this._hass;
-    // hass is pushed on every state change while the editor is open: reassign data and schema only when they changed.
-    const dataKey = JSON.stringify(data);
-    if (dataKey !== this._dataKey) {
-      this._dataKey = dataKey;
-      this._form.data = data;
-    }
-    // The schema carries translated labels: it is set again when they change too, e.g. once the language's
-    // translations have loaded after a first render in English, with new label functions so that the field names are
-    // translated again as well.
-    const schema = this._schema(clients);
-    const schemaKey = JSON.stringify([lang(this._hass, this._config), schema, t(this._hass, this._config, "title")]);
-    if (schemaKey !== this._schemaKey) {
-      this._schemaKey = schemaKey;
-      this._form.computeLabel = (s) => t(this._hass, this._config, s.name);
-      this._form.computeHelper = (s) => STRINGS[lang(this._hass, this._config)][`${s.name}_helper`];
-      this._form.schema = schema;
-    }
-  }
-}
-
-class SeedboxCardEditor extends SeedboxEditorBase {
-  static get toggles() {
-    return [
-      ["illustration", true],
-      ["show_title", true],
-      ["show_subtitle", true],
-      ["show_speeds", true],
-      ["show_history", true],
-      ["show_counts", true],
-      ["show_controls", true],
-      ["show_torrents", true],
-      ["expand_torrents", false],
-    ];
-  }
-}
-
-class SeedboxMiniCardEditor extends SeedboxEditorBase {
-  // The full card's options too: the detail button shows the full card with this same configuration.
-  static get toggles() {
-    return [
-      ["illustration", true],
-      ["show_title", true],
-      ["show_subtitle", true],
-      ["show_history", true],
-      ["show_footer", true],
-      ["zoom", true],
-      ["show_speeds", true],
-      ["show_counts", true],
-      ["show_controls", true],
-      ["show_torrents", true],
-      ["expand_torrents", false],
-    ];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-define("seedbox-card", SeedboxCard);
-define("seedbox-mini-card", SeedboxMiniCard);
-define("seedbox-card-editor", SeedboxCardEditor);
-define("seedbox-mini-card-editor", SeedboxMiniCardEditor);
-
-localCards = localCards || [];
-for (const card of [
-  {
-    type: "seedbox-card",
-    name: "Seedbox Card",
-    description: "Monitor and control a torrent client (Transmission, qBittorrent, Deluge): speeds, torrents and alternative speed.",
-  },
-  {
-    type: "seedbox-mini-card",
-    name: "Seedbox Mini Card",
-    description: "Compact torrent client overview (Transmission, qBittorrent, Deluge): download and upload speeds, active torrents.",
-  },
-]) {
-  if (!localCards.some((c) => c.type === card.type))
-    localCards.push({ ...card, preview: true, documentationURL: "https://github.com/juju35/ha-seedbox-card" });
-}
-
-console.info(
-  `%c SEEDBOX-CARD %c v${VERSION} `,
-  "color: white; background: #43a047; font-weight: 700;",
-  "color: #43a047; background: white; font-weight: 700;"
-);
-
 export const instances = listClients;
+
+export { SeedboxView as View };

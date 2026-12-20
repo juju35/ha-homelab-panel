@@ -1,78 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
 const STRINGS = {
   en: {
     cpu: "CPU",
@@ -1945,20 +1870,8 @@ const STRINGS = {
   },
 };
 
-/*
- * Docker Card for Home Assistant
- * https://github.com/juju35/ha-docker-card
- *
- * Lovelace cards for the Dockhand integration (https://github.com/raetha/ha-dockhand),
- * Monitor Docker (https://github.com/ualex73/monitor_docker) and Portainer (core integration).
- * Dockhand and Portainer entities are resolved through the entity and device registries (platform, translation_key,
- * device model and hierarchy), so they work whatever the Home Assistant language or entity ids.
- * Monitor Docker entities are not registered: they are found by their entity id pattern.
- */
-
-const VERSION = "3.9.11";
 const DOCKHAND_SITE = "https://dockhand.pro";
-// Name shown for each source (logo tooltip, editor list) and the site its logo opens when nothing better is known.
+
 const SOURCES = {
   arcane: { name: "Arcane", site: "https://getarcane.app" },
   dockhand: { name: "Dockhand", site: DOCKHAND_SITE },
@@ -1992,10 +1905,6 @@ const ICONS = {
   collapse: "M19.5,3.09L15,7.59V4H13V11H20V9H16.41L20.91,4.5L19.5,3.09M4,13V15H7.59L3.09,19.5L4.5,20.91L9,16.41V20H11V13H4Z",
 };
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -2007,9 +1916,6 @@ const lang = (hass, config) => {
 const t = (hass, config, key, vars = {}) =>
   String(STRINGS[lang(hass, config)][key] ?? STRINGS.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
-// Locale of the numbers: Home Assistant's own language when its base matches the card's language
-// (keeps the region, e.g. de-CH or fr-CA), otherwise the card's language. Home Assistant's "pt" is
-// European Portuguese, which Intl would format as Brazilian, so bare "pt" becomes "pt-PT".
 const fmtLang = (hass, config) => {
   const l = lang(hass, config);
   const ha = hass && (hass.locale?.language || hass.language);
@@ -2017,12 +1923,8 @@ const fmtLang = (hass, config) => {
   return loc === "pt" ? "pt-PT" : loc;
 };
 
-// Plural rules of a dictionary: pt is European Portuguese, where 0 takes the plural (Intl's "pt" is Brazilian).
 const pluralLocale = (code) => (code === "pt" ? "pt-PT" : code);
 
-// Counted noun ("4 cores"): the language's Intl.PluralRules form (key_one, key_few, key_many…) when the
-// dictionary has it, else `oneKey` for 1 when given, else the key itself. A count that is not a number
-// (null, a dash, "unavailable") keeps the key itself.
 const tn = (hass, config, key, n, oneKey) => {
   const code = lang(hass, config);
   const v = n === null || n === undefined || n === "" ? Number.NaN : Number(n);
@@ -2040,11 +1942,10 @@ const num = (s) => {
   return Number.isFinite(v) ? v : null;
 };
 
-// Counter value as shown: a dash while the sensor is unknown or unavailable.
 const countText = (s) => (!s || s.state === "unknown" || s.state === "unavailable" ? "—" : s.state);
 
-// Number in the card's language ("1,5" in French): at most `max` decimals, exactly `max` when `fixed`.
 const _numFormats = new Map();
+
 const fmtNum = (v, locale, max, fixed = false) => {
   const key = `${locale}|${max}|${fixed}`;
   let f = _numFormats.get(key);
@@ -2055,10 +1956,8 @@ const fmtNum = (v, locale, max, fixed = false) => {
   return f.format(v);
 };
 
-// Usage percentage: one decimal under 10 % ("4.2%", "4,2%" in French), whole numbers above.
 const fmtPct = (v, locale = "en") => `${v < 10 ? fmtNum(v, locale, 1, true) : fmtNum(Math.round(v), locale, 0)}%`;
 
-// Data size as [value, unit]: 2 decimals under 10, 1 under 100, none above (trailing zeros dropped).
 const bytesParts = (b, locale = "en") => {
   if (b === null || b === undefined || !Number.isFinite(Number(b))) return null;
   b = Number(b);
@@ -2073,7 +1972,6 @@ const bytesParts = (b, locale = "en") => {
 
 const fmtBytes = (b, locale) => bytesParts(b, locale)?.join(" ") ?? "—";
 
-// "used / total" label: the unit of used is dropped only when it matches the total's.
 const fmtBytesPair = (used, total, locale) => {
   const u = bytesParts(used, locale);
   const t = bytesParts(total, locale);
@@ -2081,8 +1979,6 @@ const fmtBytesPair = (used, total, locale) => {
   return `${u[1] === t[1] ? u[0] : u.join(" ")} / ${t.join(" ")}`;
 };
 
-// A data size state in bytes, whatever unit Home Assistant displays it in (Portainer suggests MB).
-// Home Assistant's UnitOfInformation (bits count an eighth of a byte).
 const UNIT_BYTES = {
   bit: 1 / 8,
   kbit: 1e3 / 8,
@@ -2107,6 +2003,7 @@ const UNIT_BYTES = {
   ZiB: 2 ** 70,
   YiB: 2 ** 80,
 };
+
 const bytesOf = (s) => {
   const v = num(s);
   const k = UNIT_BYTES[s?.attributes?.unit_of_measurement ?? "B"];
@@ -2115,38 +2012,10 @@ const bytesOf = (s) => {
 
 const level = (v, warn, crit) => (v === null ? "" : v >= crit ? "crit" : v >= warn ? "warn" : "ok");
 
-// Default orange (warning) and red (critical) levels of the CPU and memory usage, in %.
-// The card's languages, as the editor offers them (the source of truth for the translation tables' keys).
-const LANGUAGES = [
-  ["en", "English"],
-  ["fr", "Français"],
-  ["de", "Deutsch"],
-  ["es", "Español"],
-  ["sr", "Српски"],
-  ["sr-Latn", "Srpski (latinica)"],
-  ["it", "Italiano"],
-  ["nl", "Nederlands"],
-  ["pt", "Português (Portugal)"],
-  ["pl", "Polski"],
-  ["ro", "Română"],
-  ["da", "Dansk"],
-  ["sv", "Svenska"],
-  ["bg", "Български"],
-  ["ru", "Русский"],
-  ["uk", "Українська"],
-  ["hu", "Magyar"],
-  ["sk", "Slovenčina"],
-  ["cs", "Čeština"],
-  ["sl", "Slovenščina"],
-  ["lv", "Latviešu"],
-  ["el", "Ελληνικά"],
-];
-
 const THRESHOLDS = { cpu_warning: 70, cpu_critical: 90, ram_warning: 80, ram_critical: 95 };
 
-// Options renamed in 3.5.0, still read under their old name: `memory_warning` / `memory_critical` -> `ram_*`,
-// `show_stats` -> `show_system`. The new name wins when both are set.
 const LEGACY_OPTIONS = { memory_warning: "ram_warning", memory_critical: "ram_critical", show_stats: "show_system" };
+
 const normalizeConfig = (config) => {
   const out = { ...config };
   for (const [old, name] of Object.entries(LEGACY_OPTIONS)) {
@@ -2158,7 +2027,6 @@ const normalizeConfig = (config) => {
   return out;
 };
 
-// [warning, critical] of a metric ("cpu" or "ram"): the configured values, else the defaults.
 const thresholds = (config, metric) =>
   ["warning", "critical"].map((lvl) => {
     const key = `${metric}_${lvl}`;
@@ -2166,7 +2034,6 @@ const thresholds = (config, metric) =>
     return v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : THRESHOLDS[key];
   });
 
-// Status → color class for containers and stacks.
 const stateClass = (state) => {
   switch (String(state || "").toLowerCase()) {
     case "running":
@@ -2192,23 +2059,17 @@ const stateClass = (state) => {
   }
 };
 
-// Same values, compared by identity: used to skip a render when nothing the card shows has changed.
 const sameSig = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
 
-// Patch the shadow DOM in place from the new HTML: nodes whose tag is unchanged are kept, so keyboard
-// focus, hover, embedded pictures and CSS transitions survive an update, and only the changed text and
-// attributes are written. Rows of a list carry a data-key (their entity or row id) and are matched by it,
-// wherever they moved, so a focused row keeps its own data when the list is reordered (a node matched by
-// position would be rewritten with the row taking its place, and Enter would act on that row). Nodes
-// without a data-key are matched by position.
 const patchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
+
 const sameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
-// Moves a kept node. moveBefore (where supported) keeps its focus; insertBefore drops it, which is safe:
-// Enter then does nothing rather than act on another row.
+
 const place = (parent, node, ref) => {
   if (node === ref) return;
   try {
@@ -2218,6 +2079,7 @@ const place = (parent, node, ref) => {
   }
   parent.insertBefore(node, ref);
 };
+
 const patchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -2245,6 +2107,7 @@ const patchChildren = (cur, next) => {
   });
   while (cur.childNodes.length > fresh.length) cur.removeChild(cur.lastChild);
 };
+
 const morph = (root, html) => {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
@@ -2253,20 +2116,12 @@ const morph = (root, html) => {
 
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 
-// ---------------------------------------------------------------------------
-// Registry-based resolution
-// ---------------------------------------------------------------------------
-
 const _cache = new WeakMap();
+
 const _mdCache = new WeakMap();
-// Last Monitor Docker discovery (see monitorDockerEnvs).
+
 let _mdIds = null;
 
-/**
- * Model shared by every source:
- * { envs: [{ id, name, source, entities, stacks: [...], containers: [...] }] }
- * Dockhand and Portainer environments come from the registries, Monitor Docker instances from the states.
- */
 const resolve = (hass) => {
   const registry = resolveRegistry(hass);
   if (!registry || !hass.states) return registry;
@@ -2280,9 +2135,6 @@ const resolve = (hass) => {
   return model;
 };
 
-// Monitor Docker environments, found again only when an entity id appears or disappears (or the registry
-// changes): its instances and containers are known by their entity ids, set when Monitor Docker starts, so a
-// state change (every few seconds) no longer rescans and regex-matches every state of Home Assistant.
 const monitorDockerEnvs = (states, entities) => {
   const ids = Object.keys(states);
   const hit = _mdIds;
@@ -2291,8 +2143,6 @@ const monitorDockerEnvs = (states, entities) => {
   return _mdIds;
 };
 
-// Portainer (core integration, 2025.10+): its translation keys mapped to the ones the cards read (Dockhand's),
-// per device model; entities not listed are not used. Keys starting with "_" have no Dockhand counterpart.
 const PORTAINER_KEYS = {
   Endpoint: {
     status: "online",
@@ -2319,17 +2169,12 @@ const PORTAINER_KEYS = {
   },
 };
 
-// Per registry platform: the device model of an environment, and how an entity is keyed on its device.
 const REGISTRY_SOURCES = {
   // Keyed by translation_key; primary entities without one (running switch, container update) by "_<domain>".
   dockhand: { env: "Environment", key: (e) => e.translation_key || `_${e.entity_id.split(".")[0]}` },
   portainer: { env: "Endpoint", key: (e, d) => PORTAINER_KEYS[d?.model]?.[e.translation_key] },
 };
 
-/**
- * Dockhand and Portainer environments from hass.entities / hass.devices: an environment device, its stacks
- * and its containers (directly or through a stack or a group device).
- */
 const resolveRegistry = (hass) => {
   if (!hass.entities || !hass.devices) return null;
   const cached = _cache.get(hass.entities);
@@ -2379,9 +2224,6 @@ const resolveRegistry = (hass) => {
   return model;
 };
 
-// Monitor Docker (https://github.com/ualex73/monitor_docker) is configured in YAML and its entities
-// have no unique_id: they are not in the entity registry and are found by their entity id instead,
-// "<prefix>_<condition>" for the host and "<prefix>_<container>_<condition>" for each container.
 const MD_HOST = {
   cpu_usage: ["1cpu", "cpu"],
   memory_usage: ["memory_percent"],
@@ -2391,10 +2233,14 @@ const MD_HOST = {
   image_count: ["images"],
   host_docker_version: ["version"],
 };
+
 const MD_HOST_SUFFIXES = new Set([...Object.values(MD_HOST).flat(), "containers_paused", "containers_stopped"]);
+
 const MD_CT_KEYS = { state: "state", status: "_status", health: "health", image: "_image", cpu: "_cpu", memory: "_memory" };
+
 const MD_CT_RE =
   /^(.+)_(state|status|health|up_time|image_hash|image|1cpu|cpu|memory_percent|memory|network_speed_up|network_speed_down|network_total_up|network_total_down)$/;
+
 const MD_ALLINONE_ATTRS = ["status", "image", "health", "uptime"];
 
 const resolveMonitorDocker = (states, registry = {}) => {
@@ -2494,16 +2340,12 @@ const findEnv = (hass, config) => {
   return env ? { env } : { error: "unknown_env" };
 };
 
-// ---------------------------------------------------------------------------
-// Shared styles
-// ---------------------------------------------------------------------------
-
 const BASE_STYLE = `
   :host { --dh-orange: #f26b21; --dh-ok: var(--success-color, #43a047); --dh-warn: var(--warning-color, #ffa600);
           --dh-crit: var(--error-color, #db4437); --dh-idle: var(--secondary-text-color, #9e9e9e); }
   /* Query container: the header, the mini card rows and the gauges adapt to the card width (Sections view). */
   :host { display: block; }
-  ha-card { overflow: hidden; container: dk-card / inline-size; }
+  article { overflow: hidden; container: dk-card / inline-size; }
   /* A size container has no content width: in a parent that sizes to its content (inline-block, "auto" grid
      column of layout-card / button-card) the card would fall to a few pixels. This empty, zero-height grid
      gives the card a natural (max-content) width of 300 px with no minimum (its min-content width is 0), so in
@@ -2568,23 +2410,12 @@ const BASE_STYLE = `
   .zoom:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
 `;
 
-// Appended last to every card style: with "reduce motion" set in the OS / browser, bars, gauge rings and
-// section chevrons jump to their new value instead of animating (!important beats every earlier rule).
 const MOTION_STYLE = `
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
   }
 `;
 
-// In-card confirmation popup, as in the other ha-* cards (ha-vacuum-card, ha-system-monitor-card): a backdrop
-// over the card with a small dialog at the top of the card, so it stays in view when the card is long.
-// window.confirm() is blocking and silently neutralised in some webviews; this popup is neither.
-// ---------------------------------------------------------------------------
-// Illustrated header: the Docker whale carrying its containers on the sea, at the right of a 90 px banner
-// (200 × 80 picture over a 10 px quay strip). The left of the banner is open sky for the icon and the title.
-// ---------------------------------------------------------------------------
-
-// The width of an element's whole text in fractional pixels, even while it is cut with an ellipsis (0 when hidden).
 const textWidth = (el) => {
   if (!el?.getClientRects?.().length || typeof document.createRange !== "function") return 0;
   const range = document.createRange();
@@ -2592,8 +2423,6 @@ const textWidth = (el) => {
   return range.getBoundingClientRect().width;
 };
 
-// Night picture: forced by illustration_theme, else Home Assistant's dark theme alone (a light theme keeps the day
-// picture after sunset).
 const dkIsNight = (hass, config) => {
   const theme = config?.illustration_theme;
   if (theme === "night") return true;
@@ -2601,8 +2430,6 @@ const dkIsNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// The containers on the whale's back: [x, y, colour], bottom row first; DK_STOP_ORDER is the order in which
-// they turn grey as containers stop, DK_SICK the one that turns red when a container is unhealthy.
 const DK_BOXES = [
   [30, -27, "#e5484d"],
   [42, -27, "#f5b400"],
@@ -2614,12 +2441,13 @@ const DK_BOXES = [
   [66, -36, "#2496ed"],
   [54, -45, "#7f77dd"],
 ];
+
 const DK_STOP_ORDER = [8, 7, 4, 5, 0, 6, 3, 1, 2];
+
 const DK_SICK = 3;
+
 const DK_WAVE = `M0 60 q5 -2 10 0${" t10 0".repeat(21)}`;
 
-// state: running | stopped (some containers down, `stoppedShare` of them) | unhealthy | offline | unknown.
-// `uid` keeps the ids of each card's gradients apart on a page with several cards.
 const dkScene = (uid, night, state, stoppedShare = 0) => {
   const down = state === "offline" || state === "unknown";
   const grey = down ? DK_BOXES.length : state === "stopped" ? Math.min(DK_BOXES.length - 1, Math.max(1, Math.round(stoppedShare * DK_BOXES.length))) : 0;
@@ -2656,8 +2484,6 @@ const dkScene = (uid, night, state, stoppedShare = 0) => {
   </svg>`;
 };
 
-// The banner: sky gradient (day / night), the scene at the right, the quay strip at the bottom, the header
-// (icon, title, subtitle, chip) on the sky at the left. 90 px on the full card and the mini card.
 const DK_BANNER_STYLE = `
   .banner { position: relative; height: 90px; overflow: hidden; color: #0d2a45;
             background: linear-gradient(90deg, #f1f8ff 0%, #e2f1fd 34%, #b9def8 70%, #9fd0f3 100%); }
@@ -2706,7 +2532,7 @@ const DK_BANNER_STYLE = `
 `;
 
 const DIALOG_STYLE = `
-  ha-card.dialog-open { position: relative; min-height: 150px; }
+  article.dialog-open { position: relative; min-height: 150px; }
   .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
               padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
   .modal { background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); width: min(92%, 340px); max-height: calc(100% - 24px);
@@ -2725,18 +2551,10 @@ const DIALOG_STYLE = `
   .modal-actions .btn:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
 `;
 
-// After the confirmation popup closes, clicks on the card are ignored for this long: the second click of a
-// double click on OK would otherwise land on what lies under the button.
 const CONFIRM_GUARD_MS = 400;
 
-// A click inside a dialog (more-info opened from the card, say) is not a click outside the card.
 const inDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app) a
-// tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to the
-// page. It counts when the press and the release are both outside the card (a slider dragged out of the card does not
-// fold it), and a scroll does not count (the browser cancels the pointer). Keyboard clicks still go through the click
-// event. `tap(ev)` (a press and a release at the same spot) is for the tests.
 const watchOutside = (isOut, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -2767,23 +2585,20 @@ const watchOutside = (isOut, handler) => {
   };
 };
 
-// Sparkline of a series of { t, v } points (24 h of usage ending at `end`), scaled from 0 to its peak; nothing
-// under two points. Points sit on a real time axis: x is their time within the 24 h window, so a missing stretch
-// (recorder stopped, sensor unavailable) is a gap — the line and area are broken where two consecutive points
-// are more than two sampling periods apart, instead of being joined across the hole.
 const HIST_PERIOD = 5 * 60000;
+
 const HIST_REFRESH = HIST_PERIOD;
+
 const HIST_WINDOW = 864e5;
-// "· 24 h 2 % – 34 %": a curve's lowest and highest percent, for a tooltip (the curve itself has no scale); "" without one.
+
 function rangeText(points, loc) {
   if (!points || points.length < 2) return "";
   const vs = points.map((p) => p.v);
   return ` · 24 h ${fmtPct(Math.min(...vs), loc)} – ${fmtPct(Math.max(...vs), loc)}`;
 }
 
-// While the first history answer is on its way: the sparkline's box without a curve, so the card has its final height
-// from the first render and does not grow (moving the page under it) when the statistics arrive.
 const HIST_WAIT = Object.freeze([]);
+
 function spark(points, end, max) {
   if (points === HIST_WAIT) return `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>`;
   if (!points || points.length < 2) return "";
@@ -2920,7 +2735,7 @@ class DockerBase extends HTMLElement {
     this._confirm = null;
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = normalizeConfig(config);
     // show_title / show_subtitle: the header's title / subtitle, hidden by the stylesheet
@@ -2976,7 +2791,7 @@ class DockerBase extends HTMLElement {
     this._sig = sig ?? this._signature();
     let html = this._render();
     if (this._confirm)
-      html = html.replace(/<ha-card>([\s\S]*)<\/ha-card>\s*$/, (_, inner) => `<ha-card class="dialog-open">${inner}${this._confirmHtml()}</ha-card>`);
+      html = html.replace(/<article>([\s\S]*)<\/article>\s*$/, (_, inner) => `<article class="dialog-open">${inner}${this._confirmHtml()}</article>`);
     if (html !== this._html) {
       this._html = html;
       morph(this.shadowRoot, html);
@@ -2991,9 +2806,9 @@ class DockerBase extends HTMLElement {
   // keeps its dot alone (.pill-dot, the label in its tooltip and aria-label). Measured after each render and on each
   // new width, never by a fixed width, so that every language fits.
   _fitPill() {
-    // Home Assistant's <ha-card> (a Lit element) shows its content only from its first update, a microtask after it
+    // Home Assistant's <article> (a Lit element) shows its content only from its first update, a microtask after it
     // is connected: measured before, everything is 0 px wide and the pill lands on the wrong line. Fitted then.
-    const haCard = this.shadowRoot?.querySelector?.("ha-card");
+    const haCard = this.shadowRoot?.querySelector?.("article");
     if (haCard && haCard.hasUpdated === false) {
       this._pillWait ??= (haCard.updateComplete?.then ? haCard.updateComplete : new Promise((r) => requestAnimationFrame(r))).then(() => {
         this._pillWait = null;
@@ -3217,9 +3032,9 @@ class DockerBase extends HTMLElement {
   }
 
   _error(key) {
-    return `<style>${BASE_STYLE}${DIALOG_STYLE}${MOTION_STYLE}</style><ha-card><div class="warning">${esc(
+    return `<style>${BASE_STYLE}${DIALOG_STYLE}${MOTION_STYLE}</style><article><div class="warning">${esc(
       key === "unknown_env" ? `${this._t(key)}: ${this._config.environment}` : this._t(key)
-    )}</div></ha-card>`;
+    )}</div></article>`;
   }
 
   // Dockhand: the total from its Containers sensor; running, unhealthy and pending updates from their own
@@ -3353,10 +3168,6 @@ class DockerBase extends HTMLElement {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Full card
-// ---------------------------------------------------------------------------
-
 const ring = (pct) => {
   const r = 26;
   const c = 2 * Math.PI * r;
@@ -3452,7 +3263,7 @@ const FULL_STYLE = `
   .empty { font-size: 13px; color: var(--secondary-text-color); padding: 4px 0; }
 `;
 
-class DockerCard extends DockerBase {
+class DockerView extends DockerBase {
   constructor() {
     super();
     // Containers list search (filters as you type) and sort, kept while the card lives (not in the config).
@@ -3468,36 +3279,9 @@ class DockerCard extends DockerBase {
     });
   }
 
-  static getConfigElement() {
-    return document.createElement("docker-card-editor");
-  }
-
-  static getStubConfig(hass) {
-    const env = listEnvs(hass)[0];
-    return env ? { environment: env.value } : {};
-  }
-
   // Rows of about 50 px: header, gauges, counter tiles, then each list title and, when the list is
   // open, its rows — the ones actually listed: only_problems filters them (as _section does), down to
   // a single "nothing to report" line when none needs attention.
-  getCardSize() {
-    const c = this._config || {};
-    let size = 1 + (c.show_system !== false ? 2 : 0) + (c.show_counts !== false ? 1 : 0);
-    const env = this._hass && this._config ? findEnv(this._hass, c).env : null;
-    for (const [key, shown, problem] of [
-      ["stacks", c.show_stacks !== false, (st) => this._stackProblem(st)],
-      ["containers", this._showContainers(env), (ct) => this._containerProblem(ct)],
-    ]) {
-      const all = env ? env[key].length : 0;
-      const n = env && c.only_problems ? Math.max(env[key].filter(problem).length, all ? 1 : 0) : all;
-      if (shown && (all || !env)) size += 1 + (this._isOpen(key) ? n : 0);
-    }
-    return size;
-  }
-
-  getGridOptions() {
-    return { columns: 12, min_columns: 6 };
-  }
 
   _render() {
     const { env, error } = findEnv(this._hass, this._config);
@@ -3509,10 +3293,10 @@ class DockerCard extends DockerBase {
     if (c.show_stacks !== false) parts.push(this._stacks(env));
     if (this._showContainers(env)) parts.push(this._containers(env));
     return `<style>${BASE_STYLE}${this._bannerStyle()}${DIALOG_STYLE}${FULL_STYLE}${MOTION_STYLE}</style>
-      <ha-card>
+      <article>
         ${this._header(env)}
         <div class="content">${parts.filter(Boolean).join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 
   _gauge(id, label, icon, pct, display, cls, hist = null) {
@@ -3830,351 +3614,9 @@ class DockerCard extends DockerBase {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Mini card
-// ---------------------------------------------------------------------------
-
-const MINI_STYLE = `
-  /* The header icon keeps the full card's 40 px at every width (the narrow-card rule of BASE_STYLE skips :host([mini])),
-     taller than the two title lines: centred, like on the full card. */
-  .name { font-size: 16px; }
-  .content { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  /* Label column of up to 86 px (the bars line up across rows), a bar of at least 24 px, the value at its width. */
-  .metric { display: grid; grid-template-columns: 18px minmax(0, 86px) minmax(24px, 1fr) minmax(44px, auto); align-items: center; gap: 8px; font-size: 13px; }
-  .metric .icon { color: var(--secondary-text-color); }
-  /* 24 h curve of the CPU and memory rows (the recorder's 5-minute means), in the row's colour, behind the bar only:
-     it never crosses the label or the value. */
-  .metric { position: relative; }
-  .metric > :not(.spark) { position: relative; }
-  .metric .spark { position: absolute; grid-area: 1 / 3 / 2 / 4; inset: -3px 0; width: 100%; height: calc(100% + 6px); pointer-events: none; }
-  .spark-a { fill: color-mix(in srgb, var(--c, var(--dh-ok)) 12%, transparent); }
-  .spark-l { fill: none; stroke: color-mix(in srgb, var(--c, var(--dh-ok)) 50%, transparent); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-  /* Fixed label column (the bars line up across rows): a longer translation is cut, never drawn over the bar. */
-  .metric .lbl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .metric .v { text-align: right; font-weight: 500; white-space: nowrap; }
-  @container dk-card (max-width: 229px) {
-    /* Narrow card (6 columns of a small Sections view): the icon names the row, the label stays in aria-label. */
-    .metric { grid-template-columns: 18px minmax(24px, 1fr) minmax(44px, auto); gap: 6px; }
-    .metric .lbl { display: none; }
-    .metric .spark { grid-area: 1 / 2 / 2 / 3; }
-  }
-  .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; flex-wrap: wrap; }
-  .foot span { display: inline-flex; align-items: center; gap: 4px; }
-  .foot .icon { width: 14px; height: 14px; }
-  .foot .upd { color: var(--dh-orange); }
-`;
-
-// The mini card extends the full card: its detail button (top right, `zoom: false` removes it) switches it to the
-// full card's content, same configuration, and back; a click anywhere outside the card brings it back too.
-class DockerMiniCard extends DockerCard {
-  static getConfigElement() {
-    return document.createElement("docker-mini-card-editor");
-  }
-
-  static getStubConfig(hass) {
-    return DockerCard.getStubConfig(hass);
-  }
-
-  constructor() {
-    super();
-    this._zoomed = false;
-    this.shadowRoot.addEventListener("click", (ev) => this._zoomClick(ev));
-    // A click outside the card, and not in a dialog opened from it, brings it back to the compact view.
-    this._unzoom = watchOutside(
-      (ev) => !ev.composedPath().includes(this) && !inDialog(ev),
-      () => {
-        if (this._zoomed) this._setZoom(false);
-      },
-    );
-  }
-
-  connectedCallback() {
-    super.connectedCallback();
-    this._unzoom.on();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unzoom.off();
-    // Back to the compact view once off the screen (see the full card).
-    this._zoomed = false;
-  }
-
-  // A config change (the editor, say) starts over from the compact view: the preview would
-  // otherwise stay zoomed in.
-  setConfig(config) {
-    this._zoomed = false;
-    this.setAttribute("mini", "");
-    super.setConfig(config);
-  }
-
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 3;
-  }
-
-  // rows: "auto" in both views: the Sections grid sizes the card to its content (compact rows, or the full card).
-  getGridOptions() {
-    return { ...(this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 }), rows: "auto" };
-  }
-
-  _setZoom(zoomed) {
-    this._zoomed = zoomed;
-    this._update();
-  }
-
-  // A click on the detail button: never a tap on anything else of the card.
-  _zoomClick(ev) {
-    if (!ev.target?.closest?.(".zoom")) return;
-    ev.stopPropagation();
-    this._setZoom(!this._zoomed);
-    // Keyboard use (Enter / Space: no click count) keeps the focus on the button, without scrolling the view.
-    if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-  }
-
-  _zoomButton() {
-    if (this._config.zoom === false) return "";
-    const z = this._zoomed;
-    return `<button type="button" class="zoom" title="${esc(this._t(z ? "zoom_out" : "zoom_in"))}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
-  }
-
-  // A row: icon, label, bar and value, over its 24 h sparkline when there is one.
-  _metric(id, icon, label, pct, display, cls, points) {
-    const range = rangeText(points, this._loc());
-    return `<div class="metric clickable ${cls}" role="button" tabindex="0" data-entity="${esc(id || "")}" aria-label="${esc(label)} ${display}"${range ? ` title="${esc(label + range)}"` : ""}>
-      ${spark(points, this._histEnd)}${svgIcon(icon)}<span class="lbl">${label}</span>
-      <div class="bar"><div style="width:${pct === null ? 0 : Math.max(0, Math.min(100, pct))}%"></div></div>
-      <span class="v">${display}</span>
-    </div>`;
-  }
-
-  _render() {
-    if (this._zoomed) return super._render();
-    const { env, error } = findEnv(this._hass, this._config);
-    if (error) return this._error(error);
-    const e = env.entities;
-    const { cpu, mem, cpuId, memId, perCore } = this._host(env);
-    const { hist } = this._usageHist(env);
-    const cs = this._containerStats(env);
-    const runPct = cs.total ? (100 * (cs.running ?? 0)) / cs.total : null;
-    const rows = [
-      this._metric(cpuId, ICONS.cpu, this._t("cpu"), cpu, cpu === null ? "—" : `${Math.round(cpu)}%`, perCore ? "ok" : this._level("cpu", cpu), hist?.[cpuId]),
-      this._metric(memId, ICONS.ram, this._t("memory"), mem, mem === null ? "—" : `${Math.round(mem)}%`, this._level("ram", mem), hist?.[memId]),
-      this._metric(
-        cs.runningEntity,
-        ICONS.container,
-        this._t("containers"),
-        runPct,
-        cs.total === null ? "—" : `${esc(cs.running ?? "?")}/${cs.total}`,
-        cs.unhealthy > 0 || (runPct !== null && runPct < 100) ? "warn" : "ok"
-      ),
-    ];
-    const foot = [];
-    const stacks = this._s(e.stacks);
-    if (stacks) foot.push(`<span class="clickable" role="button" tabindex="0" data-key="${esc(e.stacks)}" data-entity="${esc(e.stacks)}">${svgIcon(ICONS.stack)}${esc(countText(stacks))} ${esc(this._tn("stacks_lc", stacks.state))}</span>`);
-    const images = this._s(e.image_count);
-    if (images)
-      foot.push(`<span class="clickable" role="button" tabindex="0" data-key="${esc(e.image_count)}" data-entity="${esc(e.image_count)}">${svgIcon(ICONS.image)}${esc(countText(images))} ${esc(this._tn("images_lc", images.state))}</span>`);
-    if (this._config.show_updates !== false && cs.updatesEntity && cs.updates !== undefined)
-      foot.push(
-        `<span class="clickable ${cs.updates > 0 ? "upd" : ""}" role="button" tabindex="0" data-key="${esc(cs.updatesEntity)}" data-entity="${esc(cs.updatesEntity)}">${svgIcon(ICONS.update)}${esc(cs.updates ?? "—")} ${esc(
-          this._tn("updates_lc", cs.updates)
-        )}</span>`
-      );
-    return `<style>${BASE_STYLE}${this._bannerStyle()}${DIALOG_STYLE}${MINI_STYLE}${MOTION_STYLE}</style>
-      <ha-card>
-        ${this._header(env)}
-        <div class="content">
-          ${rows.join("")}
-          ${foot.length ? `<div class="foot">${foot.join("")}</div>` : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-// Editor fields other than toggles and thresholds, left out of the YAML at their default.
-const EDITOR_DEFAULTS = { illustration_theme: "auto" };
-
-class DockerEditorBase extends HTMLElement {
-  // [name, default]
-  static get toggles() {
-    return [];
-  }
-
-  setConfig(config) {
-    // dockhand_url (before 2.0) is edited as url: the next change saves it under its new name.
-    const { dockhand_url, ...rest } = normalizeConfig(config);
-    this._config = dockhand_url && !rest.url ? { ...rest, url: dockhand_url } : rest;
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _schema(envs = listEnvs(this._hass)) {
-    const tr = (k) => t(this._hass, this._config, k);
-    return [
-      { name: "environment", selector: { select: { mode: "dropdown", options: envs } } },
-      { name: "title", selector: { text: {} } },
-      { name: "url", selector: { text: { type: "url" } } },
-      {
-        name: "illustration_theme",
-        selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } },
-      },
-      {
-        type: "grid",
-        name: "",
-        schema: [...this.constructor.toggles].map(([name]) => ({ name, selector: { boolean: {} } })),
-      },
-      {
-        type: "grid",
-        name: "",
-        schema: Object.keys(THRESHOLDS).map((name) => ({
-          name,
-          selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "%" } },
-        })),
-      },
-      {
-        name: "language",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))],
-          },
-        },
-      },
-    ];
-  }
-
-  // [name, default] for the selected environment (`environment` id, else the first one listed).
-  // Monitor Docker has no stacks: its containers list is shown by default.
-  _toggles(environment) {
-    const md = String(environment || "").startsWith("monitor_docker.");
-    return this.constructor.toggles.map(([name, def]) => [name, name === "show_containers" ? md : def]);
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    const envs = listEnvs(this._hass);
-    const envOf = (config) => config.environment || envs[0]?.value;
-    const toggles = this._toggles(envOf(this._config));
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value };
-        const defaults = { ...Object.fromEntries(this._toggles(envOf(config))), ...THRESHOLDS, ...EDITOR_DEFAULTS };
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: drop empty values and toggles left at their default.
-          if (v === "" || v === undefined || v === null || (k in defaults && v === defaults[k])) delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    const data = { ...this._config };
-    for (const [name, def] of [...toggles, ...Object.entries(THRESHOLDS), ...Object.entries(EDITOR_DEFAULTS)]) if (data[name] === undefined) data[name] = def;
-    if (!data.environment) data.environment = envs[0]?.value;
-    this._form.hass = this._hass;
-    // hass is pushed on every state change of Home Assistant while the editor is open: reassign data and
-    // schema (the schema only depends on the environments and the language) only when they changed, so
-    // ha-form is not re-rendered for unrelated state changes.
-    const dataKey = JSON.stringify(data);
-    if (dataKey !== this._dataKey) {
-      this._dataKey = dataKey;
-      this._form.data = data;
-    }
-    // The schema carries translated option labels: it is set again when they change too, e.g. once the language's
-    // translations have loaded after a first render in English, with new label functions so that the field names
-    // are translated again as well.
-    const schema = this._schema(envs);
-    const schemaKey = JSON.stringify([envs, lang(this._hass, this._config), schema]);
-    if (schemaKey !== this._schemaKey) {
-      this._schemaKey = schemaKey;
-      this._form.computeLabel = (s) => {
-        // Threshold fields: "CPU: orange from", "RAM: red from".
-        const m = /^(cpu|ram)_(warning|critical)$/.exec(s.name);
-        const tr = (k) => t(this._hass, this._config, k);
-        return m ? `${tr(m[1] === "ram" ? "memory" : m[1])}: ${tr(`threshold_${m[2]}`)}` : tr(s.name);
-      };
-      this._form.computeHelper = (s) => STRINGS[lang(this._hass, this._config)][`${s.name}_helper`];
-      this._form.schema = schema;
-    }
-  }
-}
-
-class DockerCardEditor extends DockerEditorBase {
-  static get toggles() {
-    return [
-      ["illustration", true],
-      ["show_title", true],
-      ["show_subtitle", true],
-      ["show_system", true],
-      ["show_history", true],
-      ["show_counts", true],
-      ["show_stacks", true],
-      ["show_containers", false],
-      ["show_controls", true],
-      ["only_problems", false],
-      ["expand_stacks", false],
-      ["expand_containers", false],
-    ];
-  }
-}
-
-class DockerMiniCardEditor extends DockerEditorBase {
-  static get toggles() {
-    // The full card's options too: its detail button switches to the full card, which reads them.
-    return [...DockerCardEditor.toggles, ["show_updates", true], ["zoom", true]];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-define("docker-card", DockerCard);
-define("docker-mini-card", DockerMiniCard);
-define("docker-card-editor", DockerCardEditor);
-define("docker-mini-card-editor", DockerMiniCardEditor);
-// Card types before 2.0: same cards, kept working (subclasses, an element class is defined only once).
-define("dockhand-card", class extends DockerCard {});
-define("dockhand-mini-card", class extends DockerMiniCard {});
-
-localCards = localCards || [];
-for (const card of [
-  {
-    type: "docker-card",
-    name: "Docker Card",
-    description: "Monitor and control Docker hosts (Dockhand, Monitor Docker, Portainer): CPU, memory, containers, stacks and updates.",
-  },
-  {
-    type: "docker-mini-card",
-    name: "Docker Mini Card",
-    description: "Compact Docker host overview (Dockhand, Monitor Docker, Portainer): CPU, memory, containers and updates.",
-  },
-]) {
-  if (!localCards.some((c) => c.type === card.type))
-    localCards.push({ ...card, preview: true, documentationURL: "https://github.com/juju35/ha-docker-card" });
-}
-
-console.info(
-  `%c DOCKER-CARD %c v${VERSION} `,
-  "color: white; background: #f26b21; font-weight: 700;",
-  "color: #f26b21; background: white; font-weight: 700;"
-);
-
-// Reuse the panel's Arcane registry mapping for both views.
 export function registerArcane(source) {
   REGISTRY_SOURCES.arcane = source;
 }
 export const instances = listEnvs;
+
+export { DockerView as View };

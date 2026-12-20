@@ -1,91 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
-/*
- * Router Card for Home Assistant
- * https://github.com/juju35/ha-router-card
- *
- * Lovelace cards for firewalls, routers and mesh Wi-Fi systems: Firewalla, OPNsense, pfSense, UniFi Network, TP-Link
- * Deco, Omada and routers, MikroTik, ASUS, Netgear, Keenetic, OpenWrt, GL.iNet, Xiaomi Mi Wi-Fi, eero, Linksys Velop,
- * Ruckus Unleashed. Entities are discovered from the entity and device registries: each integration's known
- * translation keys and attributes first, then the kind of each entity (device class, unit) and the words of its
- * translation key and entity id, so that an integration the card does not know is shown too.
- */
-
-const VERSION = "1.5.6";
-
 const STRINGS = {
   en: {
     network: "Network",
@@ -2370,16 +2282,11 @@ const STRINGS = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Pictures: neutral drawings of a kind of device (not of a given product), in the brand's accent colour
-// ---------------------------------------------------------------------------
-
 const svgDoc = (w, h, defs, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${body}</svg>`;
+
 const grad = (id, stops, x2 = 0, y2 = 1) =>
   `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>`;
 
-// Firewall appliance: a low, wide dark box seen from the front and slightly above, a row of network ports, a column
-// of status lights in the accent colour and a vented right side.
 const firewallSvg = ({ accent } = {}) => {
   const w = 236;
   const x = (300 - w) / 2;
@@ -2408,7 +2315,6 @@ const firewallSvg = ({ accent } = {}) => {
   return svgDoc(300, 168, defs, s);
 };
 
-// Desktop router with three antennas at the back and a row of status lights.
 const routerSvg = ({ accent } = {}) => {
   const w = 176;
   const h = 34;
@@ -2425,7 +2331,6 @@ const routerSvg = ({ accent } = {}) => {
   return svgDoc(300, 160, defs, s);
 };
 
-// Mesh Wi-Fi unit: a light rounded cylinder seen slightly from above, with a light ring at its foot.
 const meshSvg = ({ accent } = {}) => {
   const w = 96;
   const x = (300 - w) / 2;
@@ -2444,7 +2349,6 @@ const meshSvg = ({ accent } = {}) => {
   return svgDoc(300, 180, defs, s);
 };
 
-// Ceiling access point: a light flat disc seen from below at an angle, with a status light ring in the middle.
 const apSvg = ({ accent } = {}) => {
   const cx = 150;
   const cy = 86;
@@ -2461,10 +2365,13 @@ const apSvg = ({ accent } = {}) => {
 };
 
 const DRAWINGS = { firewall: firewallSvg, router: routerSvg, mesh: meshSvg, ap: apSvg };
+
 const svgUri = (svg) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
-// Pictures by kind of device, neutral (the README pictures), and in the brand's accent colour, each built once.
+
 const IMG_DEVICE = Object.fromEntries(Object.entries(DRAWINGS).map(([k, f]) => [k, svgUri(f())]));
+
 const _tinted = new Map();
+
 const devicePic = (kind, accent) => {
   if (!DRAWINGS[kind]) return undefined;
   if (!accent) return IMG_DEVICE[kind];
@@ -2473,30 +2380,20 @@ const devicePic = (kind, accent) => {
   return _tinted.get(key);
 };
 
-// ---------------------------------------------------------------------------
-// Illustrated header: a network scene at the right of the 90 px banner (200 × 80 picture over a 10 px ground
-// strip): the WAN cable arriving from the left into the device, the device's own picture (above) standing on the
-// strip, Wi-Fi waves and links to three connected clients with packets travelling on them. WAN down: the cable is
-// cut (dashed red, a red cross), links and waves grey, no packets. The left of the banner is the card's text.
-// ---------------------------------------------------------------------------
-
-// Dots of the background grid (a faint network pattern), built once.
 const RC_DOTS = (() => {
   const d = [];
   for (let y = 6; y < 60; y += 6) for (let x = 86; x < 200; x += 6) if ((x * 7 + y * 13) % 11 < 6) d.push(`<circle cx="${x}" cy="${y}" r=".9"/>`);
   return d.join("");
 })();
-// Clients: laptop, phone, TV, as [x, y, outline].
+
 const RC_CLIENTS = [
   [110, 22, "M-5 -3 h10 v6 h-10z M-7 3 h14"],
   [132, 12, "M-3 -5 h6 v10 h-6z"],
   [184, 16, "M-6 -4 h12 v7 h-12z M-2 5 h4"],
 ];
-// Bounding box of each drawing in its own picture (x, y, width, height):
-// the device is cut to its box and fitted in 78 × 46, centred at x 158, its shadow on the strip.
+
 const RC_ART = { firewall: [32, 82, 236, 77], router: [58, 26, 184, 132], mesh: [90, 16, 120, 162], ap: [32, 46, 236, 110] };
 
-// Device placed in the scene: { x, y, w, h, vb } in scene units.
 const rcPlace = (kind) => {
   const [bx, by, bw, bh] = RC_ART[kind] || RC_ART.router;
   const m = Math.max(bw, bh) * 0.03;
@@ -2511,8 +2408,8 @@ const rcPlace = (kind) => {
   return { x: r(158 - w / 2), y: r(78 - h), w: r(w), h: r(h), vb: vb.map(r).join(" ") };
 };
 
-// The device's picture cut to its drawing (its viewBox set to the drawing's box), built once per picture.
 const _cropped = new Map();
+
 const rcCrop = (pic, vb) => {
   const key = `${vb}|${pic}`;
   if (!_cropped.has(key)) {
@@ -2522,11 +2419,6 @@ const rcCrop = (pic, vb) => {
   return _cropped.get(key);
 };
 
-/**
- * The scene's SVG. `state`: "ok" (WAN up, or no WAN sensor), "down" (WAN down) or "off" (WAN unavailable); `pic`
- * the device's picture (none: no device), `href` the admin address opened by a click on the device. `uid` keeps
- * the ids of each card apart on a page with several cards.
- */
 const rcSceneSvg = ({ uid, state, kind, pic, href, label }) => {
   const live = state === "ok";
   const links = RC_CLIENTS.map(([x, y, d], i) => {
@@ -2552,8 +2444,6 @@ const rcSceneSvg = ({ uid, state, kind, pic, href, label }) => {
   </svg>`;
 };
 
-// Night picture: forced by illustration_theme, else Home Assistant's dark mode alone (a light theme keeps the day
-// picture after sunset).
 const rcIsNight = (hass, config) => {
   const theme = config?.illustration_theme;
   if (theme === "night") return true;
@@ -2585,16 +2475,15 @@ const ICONS = {
   collapse: "M19.5,3.09L15,7.59V4H13V11H20V9H16.41L20.91,4.5L19.5,3.09M4,13V15H7.59L3.09,19.5L4.5,20.91L9,16.41V20H11V13H4Z",
 };
 
-// Header icon of the kind of device, drawn with strokes like the other cards' line icons: a firewall shield, a router
-// with its antennas, a mesh of three units, an access point with its waves.
 const KIND_ICONS = {
   firewall: '<path class="ln" d="M12 2.5 4.5 5.5V11c0 4.6 3.2 8.6 7.5 10 4.3-1.4 7.5-5.4 7.5-10V5.5Z"/><path class="ln" d="m8.5 12 2.5 2.5 4.5-5"/>',
   router: '<rect x="3" y="13" width="18" height="7" rx="2"/><circle class="led" cx="7" cy="16.5" r="1.1"/><circle class="led" cx="10.5" cy="16.5" r="1.1"/><path class="ln" d="M7 13V5M17 13V5M12 13V8"/>',
   mesh: '<circle cx="12" cy="5.5" r="2.6"/><circle cx="5" cy="17.5" r="2.6"/><circle cx="19" cy="17.5" r="2.6"/><path class="ln" d="M10.6 7.8 6.4 15.2M13.4 7.8l4.2 7.4M7.6 17.5h8.8"/>',
   ap: '<ellipse cx="12" cy="17" rx="8" ry="3"/><path class="ln" d="M8.5 9.5a5 5 0 0 1 7 0M6 7a8.5 8.5 0 0 1 12 0"/><circle cx="12" cy="12.2" r="1.3"/>',
 };
+
 const kindIcon = (kind) => `<svg class="icon type" viewBox="0 0 24 24" aria-hidden="true">${KIND_ICONS[kind] || KIND_ICONS.router}</svg>`;
-// The whole width of an element's text in its own font, an ellipsised one included.
+
 const textWidth = (el) => {
   const range = document.createRange();
   range.selectNodeContents(el);
@@ -2603,8 +2492,6 @@ const textWidth = (el) => {
 
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 
-
-// Units of the data rates, by language (base 1000).
 const RATE_UNITS = Object.fromEntries(
   Object.keys(STRINGS).map((l) => [
     l,
@@ -2612,20 +2499,16 @@ const RATE_UNITS = Object.fromEntries(
   ])
 );
 
-// Integrations supported, keyed by the Home Assistant integration platform. Each profile carries the branding (name,
-// accent colour, logo, websites), the kind of device (firewall, router, mesh), and what the generic discovery cannot
-// guess: `keys` maps a card slot to the integration's own translation key(s), `attrs` reads slots from attributes of
-// one of its entities (Firewalla's system status), `nodes: false` keeps its child devices out of the network devices
-// list (MikroTik interfaces), `kinds` tells the kind of a device from its model (UniFi gateway or access point).
-// Everything else is found by kind of entity (device class, unit) and the words of the translation key and entity id.
 const UNIFI_KINDS = [
   { kind: "router", re: /\b(udm|udr|uxg|usg|ucg|udw|ux\b|ugw|efg|dream|gateway|cloud gateway|express)/i },
   { kind: "ap", re: /\b(uap|u6|u7|e7|ual|uac|uk-|nanohd|flexhd|beacon|mesh|in-wall|\bac\b|\bap\b)/i },
 ];
+
 const OMADA_KINDS = [
   { kind: "router", re: /\b(er\d|gateway|dr\d)/i },
   { kind: "ap", re: /\b(eap|access point)/i },
 ];
+
 const PROFILES = {
   firewalla_local: {
     name: "Firewalla", kind: "firewall", color: "#c8332d", logo: "data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjQzgzMzJEIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+RmlyZXdhbGxhPC90aXRsZT48cGF0aCBkPSJNMTIuMTU2IDBjLTMuNjAyIDQuODkuMzkxIDcuNzY4IDIuNjEgMTEuODkzLS43NTEgMS41MjctMS43NDUgMy4wOC0yLjczMyA0LjgzNmwtLjA3Mi4wMjVjLS44NDktLjk4My0xLjk5LTEuODUtMy4wMzMtMi45NjcgMi42MDYtNS43ODMtLjgwOS05LjgxMi0uODA5LTkuODEyYTEyLjU1NSAxMi41NTUgMCAwIDAtMS45MTYgMi4wMjFjLTIuMjk2IDMuMDYtMi4wMjcgNS44OTctMi4wMjcgNS44OTdDNC4xNzYgMTkuMDcgMTIuMTI1IDI0IDEyLjEyNSAyNGEyMS43MzggMjEuNzM4IDAgMCAwIDIuMTM5LTEuNTk0YzUuODY0LTQuOTc0IDUuNTY0LTEwLjUxMyA1LjU2NC0xMC41MTMuMTIyLTQuMzA4LTEuNjIyLTUuOTA1LTQuODItOS4wMTRBODMuODY0IDgzLjg2NCAwIDAgMSAxMi4xNTYgMHptLjI4MSAxNy4zN3ptLjM5Ny42ODdhNC4yOTggNC4yOTggMCAwIDEgLjE0LjMyOCA0LjQ2MyA0LjQ2MyAwIDAgMC0uMTQtLjMyOHptLjI2Ni43MThhNC4yODkgNC4yODkgMCAwIDEgLjE0Ljc5MWMuMDI0LjI4Ni4wMjMuNTg4LS4wMDYuOTFhNS4yMyA1LjIzIDAgMCAwIC4wMDYtLjkxIDQuNTEzIDQuNTEzIDAgMCAwLS4xNC0uNzl6Ii8+PC9zdmc+Cg==",
@@ -2743,13 +2626,9 @@ const PROFILES = {
   },
 };
 
-// Profile of an integration the card does not know: neutral branding, everything found by the generic discovery.
 const GENERIC_PROFILE = { name: "", kind: "router", color: "#607d8b", logo: "", website: "", admin: null };
-const profileOf = (platform) => (platform && PROFILES[platform] ? { platform, ...PROFILES[platform] } : { ...GENERIC_PROFILE, platform });
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+const profileOf = (platform) => (platform && PROFILES[platform] ? { platform, ...PROFILES[platform] } : { ...GENERIC_PROFILE, platform });
 
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -2761,8 +2640,6 @@ const lang = (hass, config) => {
 
 const t = (hass, config, key) => STRINGS[lang(hass, config)][key] ?? STRINGS.en[key] ?? key;
 
-/** Text agreeing with the count n: the `key_one/_few/_many` variant picked by Intl.PluralRules when the
- *  language defines it, else the plain key (which serves as the `_other` form). */
 const tn = (hass, config, key, n) => {
   const l = lang(hass, config);
   let form = "other";
@@ -2779,8 +2656,6 @@ const num = (s) => {
   return Number.isFinite(v) ? v : null;
 };
 
-/** True when Home Assistant has no value for the entity (unavailable, e.g. while the router restarts, or unknown):
- *  the card then shows it as unavailable, never as a real state (Wi-Fi off, 0 clients, offline). */
 const noValue = (s) => !s || s.state === "unavailable" || s.state === "unknown";
 
 const RATE_FACTORS = {
@@ -2788,7 +2663,6 @@ const RATE_FACTORS = {
   "kb/s": 1e3, "mb/s": 1e6, "gb/s": 1e9, "kib/s": 1024, "mib/s": 1024 ** 2, "gib/s": 1024 ** 3,
 };
 
-/** Data rate of a sensor in bytes per second, whatever the unit chosen in Home Assistant. */
 const toBps = (s) => {
   const v = num(s);
   if (v === null) return null;
@@ -2796,8 +2670,6 @@ const toBps = (s) => {
   return v * (RATE_FACTORS[unit] ?? 1e3);
 };
 
-/** Locale for numbers: the card's language, refined by Home Assistant's own locale when they agree ("fr-CA"). The
- *  Portuguese texts are European Portuguese (pt alone means pt-BR to Intl). */
 const numLang = (hass, config) => {
   const l = lang(hass, config);
   const ha = hass && (hass.locale?.language || hass.language);
@@ -2805,7 +2677,6 @@ const numLang = (hass, config) => {
   return loc === "pt" ? "pt-PT" : loc;
 };
 
-/** Rate with the language's units and decimal separator ("1,5 Mo/s" in French): base 1000, one decimal below 100. */
 const fmtRate = (bps, hass, config) => {
   if (bps === null || bps === undefined) return "—";
   const bits = config.rate_unit === "bits";
@@ -2821,7 +2692,6 @@ const fmtRate = (bps, hass, config) => {
   return `${n} ${units[i]}`;
 };
 
-/** A number in the card's language ("0,42"), with at most `d` decimals. */
 const fmtNum = (v, hass, config, d = 0) =>
   new Intl.NumberFormat(numLang(hass, config), { maximumFractionDigits: d, useGrouping: false }).format(v);
 
@@ -2835,8 +2705,6 @@ const fmtUptime = (sec, hass, config) => {
   return `${m} ${t(hass, config, "minutes")}`;
 };
 
-/** Seconds since the device started, from an uptime sensor: a boot date (device_class timestamp / uptime), or a
- *  duration (seconds, or the sensor's own time unit); null while it has no value. */
 const bootSec = (s) => {
   if (noValue(s)) return null;
   const unit = String(s.attributes?.unit_of_measurement || "").toLowerCase();
@@ -2846,10 +2714,6 @@ const bootSec = (s) => {
   return Number.isFinite(ms) ? Math.max(0, (Date.now() - ms) / 1000) : null;
 };
 
-/**
- * Temperature sensor value: `raw` in the sensor's own unit (Home Assistant converts temperature sensors to the
- * user's unit system), `c` the same value in °C for the thresholds and the gauge, `unit` the unit to display.
- */
 const temperature = (s) => {
   const raw = num(s);
   const unit = s?.attributes?.unit_of_measurement || "°C";
@@ -2859,50 +2723,41 @@ const temperature = (s) => {
   return { raw, c, unit };
 };
 
-/** Online state of a connectivity entity: true, false, or null when it has no value or says neither. A binary
- *  sensor is on / off; a status sensor names its state (UniFi "connected", Omada "disconnected", GL.iNet "online"). */
 const ONLINE = /^(on|online|connected|up|ok|true|active|adopted|running|internet|home)$/i;
+
 const OFFLINE = /^(off|offline|disconnected|down|error|failed|failure|isolated|lost|false|inactive|no_internet|not_home|disabled)$/i;
+
 const onlineOf = (s) => {
   if (noValue(s)) return null;
   const v = String(s.state).trim();
   return ONLINE.test(v) ? true : OFFLINE.test(v) ? false : null;
 };
 
-// The unit of a count of clients: none, or the counted thing (OpenWrt ubus "clients", others "devices"…).
 const COUNT_UNIT = /^(clients?|devices?|hosts?|stations?|users?)?$/i;
+
 const isCountUnit = (s) => COUNT_UNIT.test(String(s?.attributes?.unit_of_measurement || "").trim());
 
 const level = (v, warn, crit) => (v === null ? "" : v >= crit ? "crit" : v >= warn ? "warn" : "ok");
 
-// Default warning / critical thresholds: CPU, RAM and disk in % used, temperatures in °C. Each can be set in the card
-// options, named as on the other cards (system monitor, NAS, internet box).
 const THRESHOLDS = { cpu_warning: 80, cpu_critical: 95, ram_warning: 80, ram_critical: 90, disk_warning: 80, disk_critical: 90, temp_warning: 75, temp_critical: 90 };
 
-/** A threshold option as a number, or its default when unset or not a number. */
 const threshold = (config, key) => {
   const v = config?.[key];
   const n = v === "" || v === null || v === undefined ? Number.NaN : Number(v);
   return Number.isFinite(n) ? n : THRESHOLDS[key];
 };
 
-// Same values, compared by identity: used to skip a render when nothing the card shows has changed.
 const sameSig = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
 
-// Patch the shadow DOM in place from the new HTML: nodes whose tag is unchanged are kept, so keyboard
-// focus, hover, embedded pictures and CSS transitions survive an update, and only the changed text and
-// attributes are written. Rows of a list carry a data-key (their entity or row id) and are matched by it,
-// wherever they moved, so a focused row keeps its own data when the list is reordered (a node matched by
-// position would be rewritten with the row taking its place, and Enter would act on that row). Nodes
-// without a data-key are matched by position.
 const patchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
+
 const sameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
-// Moves a kept node. moveBefore (where supported) keeps its focus; insertBefore drops it, which is safe:
-// Enter then does nothing rather than act on another row.
+
 const place = (parent, node, ref) => {
   if (node === ref) return;
   try {
@@ -2912,6 +2767,7 @@ const place = (parent, node, ref) => {
   }
   parent.insertBefore(node, ref);
 };
+
 const patchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -2939,24 +2795,15 @@ const patchChildren = (cur, next) => {
   });
   while (cur.childNodes.length > fresh.length) cur.removeChild(cur.lastChild);
 };
+
 const morph = (root, html) => {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
   patchChildren(root, tpl.content);
 };
 
-// After the confirmation popup closes, clicks on the card are ignored for this long: the second click of a double
-// click on its button would otherwise land on what lies under it.
 const CONFIRM_GUARD_MS = 400;
 
-// A click inside a dialog (more-info opened from the card, say) is not a click outside the card.
-const inDialog = (path) => path.some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
-
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. The handler runs when the press and the release are both outside the card (a slider dragged out of the
-// card does not count), and a scroll does not count (the browser cancels the pointer); keyboard clicks still go
-// through the click event. The handler keeps its own checks (outside of the card, not in a dialog).
 const watchOutside = (card, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -2993,14 +2840,10 @@ const fireMoreInfo = (node, entityId) => {
   node.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
 };
 
-// ---------------------------------------------------------------------------
-// Entity discovery
-// ---------------------------------------------------------------------------
-
 const deviceName = (dev) => dev && (dev.name_by_user || dev.name);
+
 const isEntityId = (v) => typeof v === "string" && /^[a-z_]+\.[a-z0-9_]+$/.test(v);
 
-/** Friendly name of an entity without its device name ("Deco Salon Deco CPU usage" -> "CPU usage"). */
 const shortName = (hass, id, dev) => {
   const name = hass.states[id]?.attributes?.friendly_name || id.split(".")[1];
   for (const prefix of [dev?.name_by_user, dev?.name]) {
@@ -3009,10 +2852,10 @@ const shortName = (hass, id, dev) => {
   return name;
 };
 
-// A slot can be read from an attribute of an entity (Firewalla's system status): its reference is
-// "<entity id>|<attribute>|<unit>", read back as a state of its own.
 const refId = (ref) => (ref ? String(ref).split("|")[0] : ref);
+
 const _attrStates = new WeakMap();
+
 const attrState = (base, attr, unit) => {
   let byKey = _attrStates.get(base);
   if (!byKey) _attrStates.set(base, (byKey = new Map()));
@@ -3024,6 +2867,7 @@ const attrState = (base, attr, unit) => {
   }
   return byKey.get(key);
 };
+
 const stateOf = (hass, ref) => {
   if (!ref) return undefined;
   const [id, attr, unit] = String(ref).split("|");
@@ -3032,11 +2876,8 @@ const stateOf = (hass, ref) => {
   return attrState(base, attr, unit);
 };
 
-// The words of an entity: its translation key and the object id of its entity id, lower case, split on anything
-// that is not a letter or a digit and padded with spaces, so that " rx " or " cpu " match whole words only. Most
-// integrations without translation keys name their entities in English, which gives English entity ids whatever the
-// user's language; those with translation keys give them in any language, the key staying English.
 const _words = new WeakMap();
+
 const words = (e) => {
   let w = _words.get(e);
   if (w === undefined) {
@@ -3045,28 +2886,28 @@ const words = (e) => {
   }
   return w;
 };
+
 const has = (w, ...list) => list.some((x) => w.includes(` ${x} `));
 
 const DOWN = ["rx", "down", "download", "downloads", "in", "inbytes", "received", "receive", "recv", "downstream", "ingress", "dl", "downlink"];
+
 const UP = ["tx", "up", "upload", "uploads", "out", "outbytes", "sent", "send", "upstream", "egress", "ul", "uplink"];
-/** "down" / "up" for a sensor named after a direction of traffic, else null. */
+
 const direction = (w) => (has(w, ...DOWN) || /download|receiv/.test(w) ? "down" : has(w, ...UP) || /upload/.test(w) ? "up" : null);
 
 const isRateUnit = (u) => !!u && Object.hasOwn(RATE_FACTORS, String(u).toLowerCase());
-// A speed test result or a line / link speed is not traffic.
+
 const SPEEDTEST = /speed ?test|speedtest/;
+
 const NOT_TRAFFIC = ["backhaul", "link", "max", "mesh", "client", "clients", "wired", "phy", "negotiated", "capacity", "limit", "qos"];
+
 const NOT_WAN = ["lan", "guest", "vpn", "wg", "wireguard", "ovpn", "openvpn", "tailscale", "lo", "loopback", "iot", "dmz"];
+
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
-// Entities a profile keeps out of the discovery, by translation key, or "<domain>.<translation key>".
+
 const excluded = (profile, e) =>
   !!e.translation_key && !!profile.exclude?.some((x) => x === e.translation_key || x === `${e.entity_id.slice(0, e.entity_id.indexOf("."))}.${e.translation_key}`);
 
-/**
- * What an entity of the router (or of one of its child devices, `own` false) tells: { slot, score }, or null. The
- * integration's own translation keys win (score 20), then its attributes (handled by the caller), then the kind of
- * entity and its words. A slot keeps its best-scored entity.
- */
 const classify = (hass, profile, e, own) => {
   const id = e.entity_id;
   const domain = id.slice(0, id.indexOf("."));
@@ -3150,15 +2991,14 @@ const classify = (hass, profile, e, own) => {
   return null;
 };
 
-// Registry entries that have a state, by device and by integration. Cached on the identity of hass.entities (replaced
-// when the registry changes) and the number of states, not on hass.states, which is replaced on every state change.
-// The states are counted once per hass.states object (shared by every card on the page), without building a key array.
 let _index;
+
 const countStates = (states) => {
   let n = 0;
   for (const _ in states) n++;
   return n;
 };
+
 const index = (hass) => {
   const states = hass.states || {};
   if (_index && _index.entities === hass.entities && _index.states === states) return _index;
@@ -3183,7 +3023,6 @@ const index = (hass) => {
   return _index;
 };
 
-/** The integration of a device: the supported platform of most of its entities, else the platform of most of them. */
 const platformOf = (entries) => {
   const count = new Map();
   for (const e of entries) count.set(e.platform, (count.get(e.platform) || 0) + (PROFILES[e.platform] ? 1000 : 1) - (e.entity_id.startsWith("device_tracker.") ? 0.5 : 0));
@@ -3192,10 +3031,8 @@ const platformOf = (entries) => {
 
 const sharesEntry = (a, b) => !a?.config_entries?.length || !b?.config_entries?.length || a.config_entries.some((c) => b.config_entries.includes(c));
 
-// Slots that make a device a router, a firewall or a mesh unit, with their weight in the default choice.
 const MAIN_SLOTS = { rate_down: 3, wan: 3, cpu: 1, ram: 1, boot: 1, reboot: 1, clients: 1, ip: 1 };
 
-/** Slots found on a device's own entities, with their best entity, and its score as the main device. */
 const scanDevice = (hass, profile, entries) => {
   const best = {};
   for (const e of entries) {
@@ -3208,10 +3045,8 @@ const scanDevice = (hass, profile, entries) => {
   return best;
 };
 
-/** Devices of the supported integrations that look like a router (rates, WAN, system sensors…), best first, as
- *  { value, label } for the editor; plus, for an integration with trackers only and no device (LuCI, Ruckus),
- *  the integration itself ("platform:<integration>"). */
 let _list;
+
 const listDevices = (hass) => {
   const idx = index(hass);
   if (_list && _list.idx === idx && _list.devices === hass.devices) return _list.out;
@@ -3241,16 +3076,12 @@ const listDevices = (hass) => {
 
 const emptyBox = () => ({ id: null, device: null, profile: null, kind: null, scalars: {}, temps: [], fans: [], wifi: [], nodes: [], trackers: [] });
 
-/** Kind of the device (firewall, router, mesh, ap): the `kind` option, else from its model for an integration
- *  with several kinds of devices (UniFi, Omada), else the integration's. */
 const kindOf = (profile, dev, config) => {
   if (DRAWINGS[config?.kind]) return config.kind;
   const ids = [dev?.model, dev?.model_id, dev?.name].filter(Boolean).join(" ");
   return profile.kinds?.find((x) => x.re.test(ids))?.kind || profile.kind;
 };
 
-/** A network device of the router (mesh unit, access point, switch): { id, name, model, online, clients, entity }, or
- *  null when its entities tell neither its state nor its clients. */
 const nodeOf = (hass, profile, dev, entries) => {
   let online = null;
   let clients = null;
@@ -3281,10 +3112,6 @@ const nodeOf = (hass, profile, dev, entries) => {
 
 const _boxes = new WeakMap();
 
-/**
- * Map the entities of one router (and its child devices) to a structured object of entity references. Cached on the
- * index (hass.entities, hass.states) and hass.devices.
- */
 const discover = (hass, deviceId, config) => {
   const idx = index(hass);
   let cache = _boxes.get(idx);
@@ -3373,13 +3200,12 @@ const discover = (hass, deviceId, config) => {
   return box;
 };
 
-// The last speed test: the router's own speed test sensors, else the Speedtest.net integration's (else Fast.com's,
-// download only). The `entities` option's `speedtest` sets the sensors of another speed test (LibreSpeed…).
 const SPEEDTEST_KEYS = ["download", "upload", "ping"];
+
 const SPEEDTEST_PLATFORMS = ["speedtestdotnet", "fastdotcom"];
-// The Speedtest.net (else Fast.com) sensors, looked up once per index (registry and set of states), not on every
-// state change: the render signature reads them.
+
 const _speedtests = new WeakMap();
+
 const speedtestFound = (hass) => {
   const idx = index(hass);
   if (_speedtests.has(idx)) return _speedtests.get(idx);
@@ -3394,6 +3220,7 @@ const speedtestFound = (hass) => {
   _speedtests.set(idx, out);
   return out;
 };
+
 const speedtestOf = (hass, box, config) => {
   const sc = box?.scalars || {};
   let found = sc.st_down || sc.st_up ? { download: sc.st_down, upload: sc.st_up, ping: sc.st_ping } : null;
@@ -3408,9 +3235,10 @@ const speedtestOf = (hass, box, config) => {
   return found.download || found.upload ? found : null;
 };
 
-// The `entities` option: sensors of the user's choice, replacing those found on the router.
 const OWN_KEYS = ["rate_down", "rate_up", "wan", "ip", "boot", "cpu", "ram", "clients"];
+
 const _withOwn = new WeakMap();
+
 const withEntities = (box, entities) => {
   if (!box || !entities || typeof entities !== "object") return box;
   const own = OWN_KEYS.filter((k) => isEntityId(entities[k]));
@@ -3422,36 +3250,21 @@ const withEntities = (box, entities) => {
   _withOwn.set(box, { key, result });
   return result;
 };
-// The editor's pickers of `entities`, and the option without the ones left empty (none: no option).
-const EDITOR_ENTITIES = new Set([...OWN_KEYS, ...SPEEDTEST_KEYS]);
-const cleanEntities = (entities) => {
-  if (!entities || typeof entities !== "object") return undefined;
-  const out = {};
-  for (const [k, v] of Object.entries(entities)) {
-    const value = v && typeof v === "object" ? cleanEntities(v) : v;
-    if (value !== "" && value !== undefined && value !== null) out[k] = value;
-  }
-  return Object.keys(out).length ? out : undefined;
-};
-// The router a card shows: the one found, with the sensors of the `entities` option.
-const boxFor = (hass, config) => withEntities(discover(hass, config?.device, config), config?.entities);
 
-// ---------------------------------------------------------------------------
-// Shared styles
-// ---------------------------------------------------------------------------
+const boxFor = (hass, config) => withEntities(discover(hass, config?.device, config), config?.entities);
 
 const BASE_STYLE = `
   :host { display: block; }
-  /* ha-card is the size container of the width queries: its content gives it no width, so in a parent that sizes to
+  /* article is the size container of the width queries: its content gives it no width, so in a parent that sizes to
      its content (inline-block, grid auto column: button-card, layout-card) the card would fall to a few pixels. This
      empty, zero-height grid gives the card a natural (max-content) width of 400 px (240 px for the compact mini card)
      without any minimum (its min-content width is 0): in a "1fr 1fr" grid the card still shrinks to its column. */
   :host::before { content: ""; display: grid; grid-template-columns: minmax(0, 400px); height: 0; }
   :host { --rc-brand: #607d8b; --rc-ok: var(--success-color, #43a047); --rc-warn: var(--warning-color, #ffa600); --rc-crit: var(--error-color, #db4437); }
   /* Readable colours: the brand accent and the state colours stay as they are on fills, dots and tints; icons and
-     graphics mix 40 % of the theme text colour (3:1), text 50 % (4.5:1). Declared on ha-card, which carries the
+     graphics mix 40 % of the theme text colour (3:1), text 50 % (4.5:1). Declared on article, which carries the
      brand's --rc-brand. */
-  ha-card { overflow: hidden; position: relative; container-type: inline-size;
+  article { overflow: hidden; position: relative; container-type: inline-size;
             --rc-accent: color-mix(in srgb, var(--rc-brand) 60%, var(--primary-text-color)); }
   .icon { width: 18px; height: 18px; fill: currentColor; flex: none; }
   .muted { color: var(--secondary-text-color); }
@@ -3547,9 +3360,6 @@ const BASE_STYLE = `
   .action:disabled:hover { background: none; color: var(--secondary-text-color); }
 `;
 
-// Illustrated header (illustration: true, the default): 90 px banner, the text on the left over the background,
-// the network scene on the right (200 × 80, smaller on a narrow card, hidden on a very narrow one) over a 10 px
-// ground strip, edge to edge. Day and night (.night) colours; the icon keeps the WAN state colour.
 const BANNER_STYLE = `
   .banner { position: relative; overflow: hidden; height: 90px; padding: 0; box-sizing: border-box; display: block;
             --rc-sky-text: #0d2a45; --rc-sky-muted: #3b5b78; background: #eaf2fb; color: var(--rc-sky-text); }
@@ -3638,7 +3448,6 @@ const BANNER_STYLE = `
   @media (prefers-reduced-motion: reduce) { .rc-wan, .rc-pkt, .rc-waves path { animation: none !important; } .rc-pkt { display: none; } }
 `;
 
-// In-card confirmation popup, at the top of the card so it stays in view when the card is long.
 const DIALOG_STYLE = `
   .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
               padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
@@ -3657,13 +3466,12 @@ const DIALOG_STYLE = `
   .modal button.danger:hover { background: color-mix(in srgb, var(--rc-crit) 8%, transparent); border-color: color-mix(in srgb, var(--rc-crit) 40%, transparent); }
 `;
 
-// Sparkline of a series of [time (ms), value] points (24 h of 5-minute means), on a real time axis: x is the point's
-// time over the 24 h window ending at `end`, y its value scaled from 0 to `peak` (the series' own peak by default,
-// 100 for a percentage). Points more than two periods apart are not joined: the curve breaks where the recorder has
-// no data. Runs of a single point are not drawn; nothing at all without a run of two points.
 const HIST_REFRESH = 5 * 60000;
+
 const HIST_WINDOW = 864e5;
+
 const HIST_PERIOD = 5 * 60000;
+
 function spark(points, end, peak) {
   if (!points || points.length < 2) return "";
   const start = end - HIST_WINDOW;
@@ -3690,10 +3498,8 @@ function spark(points, end, peak) {
   )}"/></svg>`;
 }
 
-/** Time of a recorder statistics row in ms: a number (Home Assistant 2023.3 and later) or an ISO date string. */
 const statTime = (p) => (typeof p.start === "number" ? p.start : Date.parse(p.start));
 
-// Number of each card instance: keeps the ids of the illustrations apart.
 let _rcUid = 0;
 
 class RouterBase extends HTMLElement {
@@ -3923,7 +3729,7 @@ class RouterBase extends HTMLElement {
     return this._hass;
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     // show_title / show_subtitle: the header's title / subtitle, hidden by the stylesheet
@@ -4066,8 +3872,8 @@ class RouterBase extends HTMLElement {
     }
     this._sig = sig ?? this._signature();
     let html = this._render();
-    // The confirmation popup lives inside the ha-card (positioned over it), added after the content.
-    if (this._dialog) html = html.replace(/<\/ha-card>(?![\s\S]*<\/ha-card>)/, `${this._dialogHtml()}</ha-card>`);
+    // The confirmation popup lives inside the article (positioned over it), added after the content.
+    if (this._dialog) html = html.replace(/<\/article>(?![\s\S]*<\/article>)/, `${this._dialogHtml()}</article>`);
     if (html !== this._html) {
       this._html = html;
       morph(this.shadowRoot, html);
@@ -4237,15 +4043,11 @@ class RouterBase extends HTMLElement {
   }
 
   _noBox() {
-    return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(
+    return `<style>${BASE_STYLE}</style><article><div class="warning">${esc(
       this._config.device ? `${this._t("unknown_device")}: ${this._config.device}` : this._t("no_device")
-    )}</div></ha-card>`;
+    )}</div></article>`;
   }
 }
-
-// ---------------------------------------------------------------------------
-// Full card
-// ---------------------------------------------------------------------------
 
 const ring = (pct) => {
   const r = 26;
@@ -4316,24 +4118,10 @@ const FULL_STYLE = `
   }
 `;
 
-class RouterCard extends RouterBase {
-  static getConfigElement() {
-    return document.createElement("router-card-editor");
-  }
-
-  static getStubConfig(hass) {
-    const first = hass ? listDevices(hass)[0] : null;
-    return first ? { device: first.value } : {};
-  }
-
-  getCardSize() {
-    return 7;
-  }
+class RouterView extends RouterBase {
 
   // Below 9 columns (about 240 px in a narrow section) the full card's tiles and gauges no longer fit.
-  getGridOptions() {
-    return { columns: 12, min_columns: 9 };
-  }
+
 
   _render() {
     const box = boxFor(this._hass, this._config);
@@ -4347,10 +4135,10 @@ class RouterCard extends RouterBase {
     if (c.show_nodes !== false) parts.push(this._nodes(box));
     if (c.show_lan !== false) parts.push(this._lan(box));
     return `<style>${BASE_STYLE}${FULL_STYLE}${c.illustration !== false ? BANNER_STYLE : ""}</style>
-      <ha-card style="--rc-brand:${box.profile.color}">
+      <article style="--rc-brand:${box.profile.color}">
         ${this._header(box, true)}
         <div class="content">${parts.filter(Boolean).join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 
   _network(box, hist) {
@@ -4515,355 +4303,6 @@ class RouterCard extends RouterBase {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Mini card
-// ---------------------------------------------------------------------------
-
-const MINI_STYLE = `
-  :host::before { grid-template-columns: minmax(0, 240px); }
-  /* Classic header: only the status pill's dot on a card of 200 px or less. */
-  @container (max-width: 200px) { .chip.status { padding: 5px; } .chip.status .txt { display: none; } }
-  .pic-link { max-width: 35%; }
-  .pic { height: 44px; }
-  @container (max-width: 260px) { .pic { height: 28px; } }
-  .content { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  /* Too narrow for two rates side by side: one under the other. */
-  @container (max-width: 260px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
-  .tile { padding: 6px 8px; gap: 8px; }
-  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; font-size: 12px;
-          color: var(--secondary-text-color); margin-top: 2px; }
-  .foot span { display: inline-flex; align-items: center; gap: 3px; }
-  .foot .icon { width: 14px; height: 14px; }
-  .foot .ok .icon { color: color-mix(in srgb, var(--rc-ok) 60%, var(--primary-text-color)); }
-  .foot .warn { color: color-mix(in srgb, var(--rc-warn) 50%, var(--primary-text-color)); }
-  .foot .crit { color: color-mix(in srgb, var(--rc-crit) 50%, var(--primary-text-color)); }
-`;
-
-// The detail button (top right, `zoom: false` removes it) switches the mini card to the full card, with the
-// same configuration, and back; a click anywhere outside the card (or a dialog opened from it) brings it back too.
-class RouterMiniCard extends RouterCard {
-  static getConfigElement() {
-    return document.createElement("router-mini-card-editor");
-  }
-
-  constructor() {
-    super();
-    this._zoomed = false;
-    this.shadowRoot.addEventListener("click", (ev) => {
-      if (!ev.composedPath().some((n) => n.classList?.contains("zoom"))) return;
-      ev.stopPropagation();
-      this._zoom(!this._zoomed);
-      // Keyboard use (Enter / Space: no click count) keeps the focus on the button of the new view.
-      if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-    });
-    this._onOutside = (ev) => {
-      const path = ev.composedPath();
-      // The click that closed the restart popup only closes it.
-      if (ev === this._dialogClosingClick) return;
-      if (this._zoomed && !path.includes(this) && !inDialog(path)) this._zoom(false);
-    };
-  }
-
-  connectedCallback() {
-    // Listens after the full card's popup listener, which marks the event that closed the popup.
-    this._unzoom ??= watchOutside(this, this._onOutside);
-    super.connectedCallback?.();
-    this._unzoom.on();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback?.();
-    this._unzoom?.off();
-    // Back to the compact view once off the screen.
-    this._zoomed = false;
-  }
-
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 3;
-  }
-
-  // Height follows the content (compact or zoomed), as the sibling mini cards.
-  getGridOptions() {
-    return { ...(this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 }), rows: "auto" };
-  }
-
-  _zoom(on) {
-    if (this._zoomed === on) return;
-    this._zoomed = on;
-    this._update();
-    // Lets a masonry / sections view re-measure the card after the switch.
-    this.dispatchEvent(new CustomEvent("iron-resize", { bubbles: true, composed: true }));
-  }
-
-  _headerEnd() {
-    if (this._config.zoom === false) return "";
-    const label = esc(this._t(this._zoomed ? "zoom_out" : "zoom_in"));
-    return `<button class="zoom" title="${label}" aria-label="${label}">${svgIcon(this._zoomed ? ICONS.collapse : ICONS.expand)}</button>`;
-  }
-
-  _render() {
-    return this._zoomed ? super._render() : this._renderMini();
-  }
-
-  _renderMini() {
-    const box = boxFor(this._hass, this._config);
-    if (!box.id) return this._noBox();
-    const c = this._config;
-    const sc = box.scalars;
-    const parts = [];
-    if (c.show_network !== false && (sc.rate_down || sc.rate_up)) {
-      // The same 24 h curves as the full card, behind the compact rate tiles.
-      const hist = c.show_history === false ? null : this._history([sc.rate_down, sc.rate_up, sc.cpu, sc.ram, sc.disk]);
-      parts.push(`<div class="grid2">${this._rateTiles(sc, hist)}</div>`);
-    }
-    const foot = [];
-    const link = this._link(box);
-    if (link)
-      foot.push(`<span class="clickable ${link.cls}" role="button" tabindex="0" data-key="wan" data-entity="${esc(link.entity)}" title="${esc(this._t("wan"))}"><span class="dot"></span>&nbsp;${esc(
-        this._t(link.key)
-      )}</span>`);
-    if (c.show_system !== false) {
-      const cpu = num(this._s(sc.cpu));
-      if (cpu !== null)
-        foot.push(`<span class="clickable ${this._level(cpu, "cpu")}" role="button" tabindex="0" data-key="cpu" data-entity="${esc(refId(sc.cpu))}" title="${esc(this._t("cpu"))}">${svgIcon(
-          ICONS.chip
-        )}${Math.round(cpu)}%</span>`);
-      let hottest = null;
-      for (const tmp of box.temps) {
-        const v = temperature(this._s(tmp.id));
-        if (v.c !== null && (!hottest || v.c > hottest.c)) hottest = { ...v, id: tmp.id };
-      }
-      if (hottest)
-        foot.push(`<span class="clickable ${this._level(hottest.c, "temp")}" role="button" tabindex="0" data-key="hottest" data-entity="${esc(hottest.id)}">${svgIcon(ICONS.temp)}${Math.round(
-          hottest.raw
-        )}${esc(hottest.unit)}</span>`);
-    }
-    const cl = this._clients(box);
-    if (cl && cl.n !== null) {
-      const label = `${cl.n} ${this._tn("clients_n", cl.n)}`;
-      foot.push(`<span data-key="clients"${cl.entity ? ` class="clickable" role="button" tabindex="0" data-entity="${esc(cl.entity)}"` : ""} title="${esc(label)}" aria-label="${esc(label)}">${svgIcon(
-        ICONS.devices
-      )}${cl.n}</span>`);
-    }
-    const nodes = this._nodesUp(box);
-    if (nodes) {
-      const label = `${this._t(box.kind === "mesh" ? "mesh" : "network_devices")} · ${nodes.online} / ${nodes.total}`;
-      const cls = nodes.online === nodes.total ? "ok" : "warn";
-      foot.push(`<span class="${cls}" data-key="nodes" title="${esc(label)}" aria-label="${esc(label)}">${svgIcon(ICONS.mesh)}${nodes.online}/${nodes.total}</span>`);
-    }
-    const up = this._uptime(box);
-    if (up !== null) foot.push(`<span data-key="uptime">${svgIcon(ICONS.timer)}${fmtUptime(up, this._hass, this._config)}</span>`);
-    return `<style>${BASE_STYLE}${MINI_STYLE}${c.illustration !== false ? BANNER_STYLE : ""}</style>
-      <ha-card style="--rc-brand:${box.profile.color}">
-        ${this._header(box, false)}
-        <div class="content">
-          ${parts.join("")}
-          ${foot.length ? `<div class="foot">${foot.join("")}</div>` : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-const LANGUAGES = [
-  ["en", "English"], ["fr", "Français"], ["de", "Deutsch"], ["es", "Español"], ["sr", "Српски"], ["sr-Latn", "Srpski (latinica)"],
-  ["it", "Italiano"], ["nl", "Nederlands"], ["pt", "Português (Portugal)"], ["pl", "Polski"], ["ro", "Română"], ["da", "Dansk"],
-  ["sv", "Svenska"], ["bg", "Български"], ["ru", "Русский"], ["uk", "Українська"], ["hu", "Magyar"], ["sk", "Slovenčina"],
-  ["cs", "Čeština"], ["sl", "Slovenščina"], ["lv", "Latviešu"], ["el", "Ελληνικά"],
-];
-
-class RouterEditorBase extends HTMLElement {
-  static get toggles() {
-    return [];
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _schema() {
-    const tr = (k) => t(this._hass, this._config, k);
-    const devices = this._hass ? listDevices(this._hass) : [];
-    const box = this._hass ? discover(this._hass, this._config.device) : undefined;
-    const auto = box?.profile ? `${tr("kind_auto")} (${tr(`kind_${kindOf(box.profile, box.device, {})}`)})` : tr("kind_auto");
-    return [
-      { name: "device", selector: { select: { mode: "dropdown", custom_value: true, options: devices } } },
-      { name: "title", selector: { text: {} } },
-      {
-        name: "kind",
-        selector: { select: { mode: "dropdown", options: [{ value: "", label: auto }, ...Object.keys(DRAWINGS).map((k) => ({ value: k, label: tr(`kind_${k}`) }))] } },
-      },
-      { name: "admin_url", selector: { text: { type: "url" } } },
-      {
-        name: "illustration_theme",
-        selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } },
-      },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "show_title", selector: { boolean: {} } },
-          { name: "show_subtitle", selector: { boolean: {} } },
-          { name: "show_image", selector: { boolean: {} } },
-          { name: "show_logo", selector: { boolean: {} } },
-          { name: "illustration", selector: { boolean: {} } },
-          ...this.constructor.toggles.map((name) => ({ name, selector: { boolean: {} } })),
-        ],
-      },
-      // Warning / critical thresholds, shown at their default values.
-      {
-        type: "grid",
-        name: "",
-        schema: Object.keys(THRESHOLDS).map((name) => ({
-          name,
-          selector: { number: { min: 0, max: name.startsWith("temp") ? 150 : 100, step: 1, mode: "box", unit_of_measurement: name.startsWith("temp") ? "°C" : "%" } },
-        })),
-      },
-      // Sensors of the user's choice, replacing those found on the router (the WAN interface of a MikroTik…), and
-      // another speed test than the one found. Saved under `entities`, as the YAML option.
-      {
-        type: "expandable",
-        name: "entities",
-        title: tr("entities"),
-        schema: [
-          ...OWN_KEYS.map((name) => ({ name, selector: { entity: {} } })),
-          {
-            type: "expandable",
-            name: "speedtest",
-            title: tr("speedtest"),
-            schema: SPEEDTEST_KEYS.map((name) => ({ name, selector: { entity: { domain: "sensor" } } })),
-          },
-        ],
-      },
-      {
-        name: "rate_unit",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: [
-              { value: "bytes", label: tr("unit_bytes") },
-              { value: "bits", label: tr("unit_bits") },
-            ],
-          },
-        },
-      },
-      {
-        name: "language",
-        selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } },
-      },
-    ];
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.computeHelper = (s) => (STRINGS.en[`${s.name}_helper`] ? t(this._hass, this._config, `${s.name}_helper`) : undefined);
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value, entities: cleanEntities(ev.detail.value.entities) };
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: drop empty values and options left at their default.
-          if (v === "" || v === undefined || v === null || ((k.startsWith("show_") || k === "zoom" || k === "illustration") && v === true) || (k === "rate_unit" && v === "bytes") || (k === "illustration_theme" && v === "auto") || THRESHOLDS[k] === v)
-            delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    // No device set: the card shows the first one found, so the editor selects it and writes it to the config.
-    if (!this._config.device) {
-      const first = listDevices(this._hass)[0]?.value;
-      if (first) {
-        this._config = { ...this._config, device: first };
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
-      }
-    }
-    this._form.hass = this._hass;
-    // The data is handed to the form only when the configuration changed, not on every state change.
-    if (this._dataFor !== this._config) {
-      this._dataFor = this._config;
-      const data = { rate_unit: "bytes", kind: "", illustration_theme: "auto", ...THRESHOLDS, ...this._config };
-      for (const name of ["show_title", "show_subtitle", "show_image", "show_logo", "illustration", ...this.constructor.toggles]) if (data[name] === undefined) data[name] = true;
-      this._form.data = data;
-    }
-    // The schema (devices, detected kind, language) is built again only when the registries, the set of states, the
-    // device, the language or its translations changed (a translated text stands for them: the language's file may
-    // load after a first render in English, scripts/i18n-split.mjs), and handed to the form only when it differs, so
-    // ha-form does not re-render for nothing; with a new label function then, so the field names follow.
-    const deps = [index(this._hass), this._hass.devices, this._config.device, lang(this._hass, this._config), t(this._hass, this._config, "lang_auto")];
-    if (!sameSig(deps, this._schemaDeps)) {
-      this._schemaDeps = deps;
-      const schema = this._schema();
-      const key = JSON.stringify([deps[3], schema]);
-      if (key !== this._schemaKey) {
-        this._schemaKey = key;
-        // The pickers of `entities` share their names with no other field: their own labels.
-        this._form.computeLabel = (s) => t(this._hass, this._config, EDITOR_ENTITIES.has(s.name) ? `ent_${s.name}` : s.name);
-        this._form.schema = schema;
-      }
-    }
-  }
-}
-
-class RouterCardEditor extends RouterEditorBase {
-  static get toggles() {
-    return ["show_network", "show_history", "show_speedtest", "show_system", "show_nodes", "show_lan"];
-  }
-}
-
-class RouterMiniCardEditor extends RouterEditorBase {
-  static get toggles() {
-    // The mini card's detail view is the full card: its options too, as on the other cards.
-    return ["show_network", "show_history", "show_speedtest", "show_system", "show_nodes", "show_lan", "zoom"];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-define("router-card", RouterCard);
-define("router-mini-card", RouterMiniCard);
-define("router-card-editor", RouterCardEditor);
-define("router-mini-card-editor", RouterMiniCardEditor);
-
-localCards = localCards || [];
-for (const card of [
-  {
-    type: "router-card",
-    name: "Router Card",
-    description:
-      "Monitor a firewall, router or mesh Wi-Fi system (Firewalla, OPNsense, pfSense, UniFi, TP-Link Deco and Omada, MikroTik, ASUS, NETGEAR, OpenWrt, GL.iNet, eero, Linksys Velop…): WAN, download / upload, CPU, RAM, temperatures, mesh units, clients and Wi-Fi.",
-  },
-  {
-    type: "router-mini-card",
-    name: "Router Mini Card",
-    description: "Compact firewall, router or mesh Wi-Fi overview: download / upload, WAN, CPU, temperature, clients, mesh units and uptime, with a button to show the full card.",
-  },
-]) {
-  if (!localCards.some((c) => c.type === card.type))
-    localCards.push({ ...card, preview: true, documentationURL: "https://github.com/juju35/ha-router-card" });
-}
-
-console.info(
-  `%c ROUTER-CARD %c v${VERSION} `,
-  "color: white; background: #455a64; font-weight: 700;",
-  "color: #455a64; background: white; font-weight: 700;"
-);
-
 export const instances = listDevices;
+
+export { RouterView as View };

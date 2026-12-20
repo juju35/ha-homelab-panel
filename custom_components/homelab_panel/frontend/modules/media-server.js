@@ -1,114 +1,11 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-/*! ha-media-server-card v1.1.2 — https://github.com/juju35/ha-media-server-card */
-{
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
-/**
- * Shared by the media server cards (its names are used by the other src/ files): the server's sessions, counts and lists, i18n helpers,
- * the base card (header, tiles, tap / hold), the mini card, the visual editor and the common styles. Same base as ha-room-card.
- * https://github.com/juju35/ha-media-server-card
- */
-const RC_VERSION = "1.1.2";
-
 const RC_HOLD_MS = 500;
+
 const RC_MOVE_PX = 8;
-// A held arrow key repeats some 30 times a second: one brightness step every RC_REPEAT_MS at most.
+
 const RC_REPEAT_MS = 150;
 
-// ── Overviews ────────────────────────────────────────────────────────────────
-// Shared by room-overview-card and room-environment-overview-card.
-
-// The zoom / detail button: the same icons on the overviews and the mini cards.
-const rcZoomIcon = (card) => (card._zoomed ? "mdi:arrow-collapse" : "mdi:arrow-expand");
-
-// Back to the compact view (mini card, or overview showing the rooms needing a look), when zoomed in.
-const rcUnzoom = (card) => {
-  if (!card._zoomed) return;
-  card._zoomed = false;
-  card._sig = null;
-  card._render();
-};
-
-// True for a click outside `card` that is not in a dialog opened from it (more-info, say): it folds the card back.
 const rcOutside = (card, ev) => !ev.composedPath().includes(card) && !rcInDialog(ev);
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. The handler runs when the press and the release are both outside the card (a slider dragged out of the
-// card does not count), and a scroll does not count (the browser cancels the pointer); keyboard clicks still go
-// through the click event. The handler keeps its own checks (outside of the card, not in a dialog).
 const watchOutside = (card, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -140,18 +37,6 @@ const watchOutside = (card, handler) => {
   };
 };
 
-// A click on the detail button: every room, or back to the rooms needing a look. True when handled.
-const rcZoomClick = (card, ev) => {
-  if (!ev.target.closest?.(".zoom")) return false;
-  ev.stopPropagation();
-  card._zoomed = !card._zoomed;
-  card._sig = null;
-  card._render();
-  if (ev.detail === 0) card.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-  return true;
-};
-
-// Strings shared by the cards; a card's own dictionary wins over these.
 const RC_I18N = {
   en: {
     unavailable: "Unavailable",
@@ -507,7 +392,6 @@ const RC_I18N = {
   },
 };
 
-// Strings of the media server cards; the shared ones above (editor basics) complete them.
 const MS_I18N = {
   en: {
     title: "Media server",
@@ -1941,18 +1825,12 @@ const MS_I18N = {
   },
 };
 
-// ── i18n ─────────────────────────────────────────────────────────────────────
-
-// ── Media server ─────────────────────────────────────────────────────────────
-// What the media server is doing, from the integrations already in Home Assistant: the sessions' media players
-// (Jellyfin, Plex, Emby), Tautulli's stream counts and bandwidth, the *arr apps' sensors (Sonarr, Radarr, Lidarr:
-// upcoming, queue, wanted, disk space) and Seerr's pending requests. The lists (what is coming up, the download queue,
-// the requests) come from the integrations' actions when Home Assistant has them (sonarr.get_upcoming,
-// sonarr.get_queue, radarr.get_queue, overseerr.get_requests…), called with return_response; else the counts alone.
 const MS_PLAYERS = ["jellyfin", "plex", "emby"];
+
 const MS_APPS = ["tautulli", "sonarr", "radarr", "lidarr", "overseerr"];
+
 const MS_NAMES = { jellyfin: "Jellyfin", plex: "Plex", emby: "Emby", tautulli: "Tautulli", sonarr: "Sonarr", radarr: "Radarr", lidarr: "Lidarr", overseerr: "Seerr" };
-// A sensor's role, from "<translation key> <entity id>".
+
 const MS_ROLES = {
   requests: /pending_requests|requests_pending/,
   transcoding: /transcod/,
@@ -1963,7 +1841,7 @@ const MS_ROLES = {
   wanted: /wanted|missing/,
   diskspace: /disk_?space/,
 };
-// The actions that list items, by domain: [action, kind of list].
+
 const MS_ACTIONS = [
   ["sonarr", "get_upcoming", "coming"],
   ["radarr", "get_upcoming", "coming"],
@@ -1974,8 +1852,8 @@ const MS_ACTIONS = [
   ["overseerr", "get_requests", "requests"],
 ];
 
-// The days Sonarr's upcoming episodes are read ahead (its action's `days`, 1 to 30; Home Assistant's default is 1).
 const MS_UPCOMING_DAYS = 7;
+
 const msDays = (v) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) && v !== null && v !== "" ? Math.max(1, Math.min(30, n)) : MS_UPCOMING_DAYS;
@@ -1987,8 +1865,6 @@ const msNum = (st) => {
   return Number.isFinite(v) ? v : null;
 };
 
-// The players of the sessions and the sensors of each role (several apps can each have one: Sonarr's and Radarr's
-// queues), with the platforms found. `overrides` (the `entities` option) gives the ids of a role.
 const msFind = (hass, overrides = {}) => {
   const reg = hass.entities || {};
   const out = { players: [], roles: {}, platforms: [] };
@@ -2006,8 +1882,6 @@ const msFind = (hass, overrides = {}) => {
   return out;
 };
 
-// The config entries an integration's actions may need, from the devices of its entities (hass.devices, readable by
-// every user, unlike the entity registry's details): the device's primary entry first, then its other entries.
 const msEntries = (hass, domain) => {
   const reg = hass.entities || {};
   const out = [];
@@ -2019,7 +1893,6 @@ const msEntries = (hass, domain) => {
   return out;
 };
 
-// A session of a media player: what plays, on which device, how far.
 const msSession = (st) => {
   const a = st.attributes || {};
   const series = a.media_series_title;
@@ -2035,9 +1908,8 @@ const msSession = (st) => {
   };
 };
 
-// The items of an action's response, whatever its shape: a list of records, or records keyed by their title, possibly
-// one level down ({ shows: {…} }, { episodes: […] }). A record is kept when it has a title.
 const MS_TITLE = ["series_title", "title", "series", "show", "movie_title", "album_title", "name"];
+
 const msItems = (resp, kind) => {
   const out = [];
   const pick = (o, keys) => keys.map((k) => o?.[k]).find((v) => v != null && v !== "");
@@ -2085,7 +1957,6 @@ const msItems = (resp, kind) => {
   return out;
 };
 
-// An abstract thumbnail for a title: two colours from its name, never the real artwork.
 const MS_HUES = [
   ["#7048e8", "#e64980"],
   ["#1098ad", "#74c0fc"],
@@ -2094,21 +1965,20 @@ const MS_HUES = [
   ["#d6336c", "#ff8787"],
   ["#4263eb", "#91a7ff"],
 ];
+
 const msHue = (title) => {
   let h = 0;
   for (const c of String(title)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return MS_HUES[h % MS_HUES.length];
 };
 
-// The Intl formats, made once per language and options (a render formats many dates).
 const msIntlCache = new Map();
+
 const msIntl = (Kind, lang, opts) => {
   const key = `${Kind.name}|${lang}|${JSON.stringify(opts)}`;
   if (!msIntlCache.has(key)) msIntlCache.set(key, new Kind(lang, opts));
   return msIntlCache.get(key);
 };
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
 
 const rcLang = (i18n, hass, config) => {
   // The full tag when the card has it (sr-Latn), else its base language (fr-FR → fr, pt-BR → pt), else English.
@@ -2139,7 +2009,6 @@ const rcNavigate = (path) => {
   window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
 };
 
-// Wires a card header to its `navigation_path`: click, and Enter on the header itself.
 const rcBindNav = (head, path) => {
   head.addEventListener("click", () => rcNavigate(path));
   head.addEventListener("keydown", (ev) => {
@@ -2147,14 +2016,10 @@ const rcBindNav = (head, path) => {
   });
 };
 
-// HA's callService already shows a toast when the call fails, then rejects: the rejection is only swallowed here
-// so that it does not end up as "Uncaught (in promise)".
 const rcCall = (hass, domain, service, data) => Promise.resolve(hass.callService(domain, service, data)).catch(() => {});
 
-// A click inside a dialog (more-info opened from the card, say) is not a click outside the card.
 const rcInDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
 
-// `fn()`, computed again only when one of `deps` is no longer the same object (or value) as last time.
 const rcMemo = (store, key, deps, fn) => {
   const hit = store[key];
   if (hit && hit.deps.length === deps.length && hit.deps.every((d, i) => d === deps[i])) return hit.value;
@@ -2163,21 +2028,13 @@ const rcMemo = (store, key, deps, fn) => {
   return value;
 };
 
-// ── Base card ────────────────────────────────────────────────────────────────
-
 class RcCard extends HTMLElement {
-  static getStubConfig(hass) {
-    const areas = Object.keys(hass?.areas ?? {});
-    return { area: areas[0] ?? "" };
-  }
+
 
   // Subclasses set: static i18n, static defaults, static tag, static styles.
-  static getConfigElement() {
-    // biome-ignore lint/complexity/noThisInStatic: each subclass opens its own editor.
-    return document.createElement(`${this.tag}-editor`);
-  }
 
-  setConfig(config) {
+
+  configure(config) {
     if (this.constructor.needsArea && !config.area && !config.entities?.length && !config.include?.length) {
       throw new Error(rcT(this.constructor.i18n, rcLang(this.constructor.i18n, this._hass, config), "err_config"));
     }
@@ -2232,18 +2089,6 @@ class RcCard extends HTMLElement {
   }
 
   // The tiles actually shown (`only_on` / `only_alerts` applied), nothing when the card is hidden.
-  getCardSize() {
-    if (this.style.display === "none") return 0;
-    const n = this._shown ?? this._items?.length ?? 0;
-    if (!n || !this._config) return 1;
-    // A row of large tiles (`layout: tiles`) is about one and a half rows of compact ones.
-    const rows = Math.ceil(n / this._cols());
-    return 1 + (this._tiles() ? Math.ceil(rows * 1.5) : rows);
-  }
-
-  getGridOptions() {
-    return { columns: 12, min_columns: 6, rows: "auto" };
-  }
 
   _lang() {
     return rcLang(this.constructor.i18n, this._hass, this._config);
@@ -2290,11 +2135,11 @@ class RcCard extends HTMLElement {
     const focusKey = active?.dataset?.k;
     this.shadowRoot.innerHTML = `
       <style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-      <ha-card class="lvl-${level}${extraClass}${this._tiles() ? " layout-tiles" : ""}">
+      <article class="lvl-${level}${extraClass}${this._tiles() ? " layout-tiles" : ""}">
         ${head}
         ${tiles ? `<div class="grid" style="--cols:${this._cols()}">${tiles}</div>` : ""}
         ${this._afterGrid()}
-      </ha-card>`;
+      </article>`;
     const root = this.shadowRoot;
     root.querySelector(".pill.action")?.addEventListener("click", (ev) => this._allOff(ev));
     if (this._config.navigation_path) rcBindNav(root.querySelector(".head"), this._config.navigation_path);
@@ -2427,250 +2272,6 @@ class RcCard extends HTMLElement {
   }
 }
 
-// ── Mini cards ───────────────────────────────────────────────────────────────
-// A mini card shows what its full card (`Base`) shows on two lines: the room badge, title and status, then one chip
-// per entity. Its zoom button (top right, `zoom: false` removes it) switches it to the full card and back; a click
-// anywhere else brings it back too.
-// The subclass implements `_drawMini(items)`, which builds the chips and calls `_paintMini`.
-// Zoomed in, everything is shown (`only_alerts` and `hide_when_clear` only apply to the compact view). With
-// `alertsOnly`, the compact view always shows only what needs a look (no `only_alerts` option then): quiet entities
-// show once zoomed in.
-
-const rcMini = (Base, tag, styles, { alertsOnly = false } = {}) =>
-  class extends Base {
-    static tag = tag;
-    static defaults = (({ only_alerts, ...rest }) => ({ ...rest, ...(alertsOnly ? {} : { only_alerts }), zoom: true }))(
-      Base.defaults,
-    );
-    static styles = `${Base.styles}${RC_MINI_STYLES}${styles}`;
-
-    constructor() {
-      super();
-      // A click anywhere else brings the card back to its compact view.
-      this._onUnzoom = (ev) => {
-        if (rcOutside(this, ev)) rcUnzoom(this);
-      };
-    }
-
-    connectedCallback() {
-      super.connectedCallback?.();
-      this._unzoom ??= watchOutside(this, this._onUnzoom);
-      this._unzoom.on();
-    }
-
-    disconnectedCallback() {
-      super.disconnectedCallback?.();
-      this._unzoom?.off();
-      // Left (another dashboard view, a conditional card hidden): back to the compact view.
-      rcUnzoom(this);
-    }
-
-    getCardSize() {
-      if (this._zoomed) return super.getCardSize();
-      return this.style.display === "none" ? 0 : 1;
-    }
-
-    getGridOptions() {
-      return { columns: 12, min_columns: 6, rows: "auto" };
-    }
-
-    _draw(items) {
-      const config = this._config;
-      // The base card's own filter does the work: off zoomed in, always on in an `alertsOnly` compact view.
-      if (this._zoomed) this._config = { ...config, only_alerts: false, hide_when_clear: false };
-      else if (alertsOnly) this._config = { ...config, only_alerts: true };
-      try {
-        if (this._zoomed) super._draw(items);
-        else this._drawMini(items);
-      } finally {
-        this._config = config;
-      }
-      this._addZoom();
-    }
-
-    _paintMini({ level, icon, status, chips, cls = "", allOff = false }) {
-      const c = this._config;
-      const nav = c.navigation_path;
-      // With `allOff` the status is the "turn everything off" button, like the full card's pill.
-      const st = allOff
-        ? `<button class="st action" title="${rcEsc(this._t("turn_all_off"))}"><ha-icon icon="mdi:power"></ha-icon><span class="pt">${rcEsc(status)}</span></button>`
-        : `<span class="st" title="${rcEsc(status)}"><span class="pt">${rcEsc(status)}</span></span>`;
-      this.shadowRoot.innerHTML = `
-        <style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-        <ha-card class="lvl-${level}${cls}">
-          <div class="mini">
-            <div class="badge" title="${rcEsc(status)}"><ha-icon icon="${rcEsc(icon)}"></ha-icon></div>
-            <div class="body">
-              <div class="head${nav ? " nav" : ""}"${nav ? ' role="link" tabindex="0"' : ""}>
-                <div class="title">${rcEsc(c.title || this._areaName() || this._t("title"))}</div>
-                ${st}
-              </div>
-              <div class="rs">${chips}</div>
-            </div>
-          </div>
-        </ha-card>`;
-      const root = this.shadowRoot;
-      if (nav) rcBindNav(root.querySelector(".head"), nav);
-      root.querySelector(".st.action")?.addEventListener("click", (ev) => this._allOff(ev));
-      // A chip with no entity to open is plain text.
-      for (const el of root.querySelectorAll(".r[data-id]")) el.addEventListener("click", () => rcMoreInfo(this, el.dataset.id));
-    }
-
-    // Zoom button at the end of the header, top right in both views, added once per render.
-    // Its click is the overviews' (rcZoomClick): stop the tap on the title (navigation_path), toggle, keep the
-    // keyboard focus (Enter / Space: no click count) on the button that replaced this one.
-    _addZoom() {
-      const head = this._config.zoom && this.shadowRoot.querySelector(".head");
-      if (!head || head.querySelector(".zoom")) return;
-      const button = document.createElement("button");
-      button.className = "zoom";
-      button.title = this._t(this._zoomed ? "zoom_out" : "zoom_in");
-      button.innerHTML = `<ha-icon icon="${rcZoomIcon(this)}"></ha-icon>`;
-      button.addEventListener("click", (ev) => rcZoomClick(this, ev));
-      head.appendChild(button);
-    }
-  };
-
-const rcBooleans = (...names) => names.map((name) => ({ name, selector: { boolean: {} } }));
-
-const rcAdvanced = (i18n, lang, ...names) => [
-  {
-    name: "advanced",
-    type: "expandable",
-    flatten: true,
-    schema: names.map((name) =>
-      name === "language"
-        ? {
-            name,
-            selector: {
-              select: {
-                mode: "dropdown",
-                options: [
-                  { value: "", label: rcT(i18n, lang, "ed_language_auto") },
-                  { value: "en", label: "English" },
-                  { value: "fr", label: "Français" },
-                  { value: "de", label: "Deutsch" },
-                  { value: "es", label: "Español" },
-                  { value: "sr", label: "Српски" },
-                  { value: "sr-Latn", label: "Srpski (latinica)" },
-                  { value: "it", label: "Italiano" },
-                  { value: "nl", label: "Nederlands" },
-                  { value: "pt", label: "Português (Portugal)" },
-                  { value: "pl", label: "Polski" },
-                  { value: "ro", label: "Română" },
-                  { value: "da", label: "Dansk" },
-                  { value: "sv", label: "Svenska" },
-                  { value: "bg", label: "Български" },
-                  { value: "ru", label: "Русский" },
-                  { value: "uk", label: "Українська" },
-                  { value: "hu", label: "Magyar" },
-                  { value: "sk", label: "Slovenčina" },
-                  { value: "cs", label: "Čeština" },
-                  { value: "sl", label: "Slovenščina" },
-                  { value: "lv", label: "Latviešu" },
-                  { value: "el", label: "Ελληνικά" },
-                ],
-              },
-            },
-          }
-        : { name, selector: { object: {} } },
-    ),
-  },
-];
-// `schema(lang, hass, config)` lists the fields; options left at the card's default are not written to the YAML
-// (list defaults such as `exclude: []` are not shown in the form: an empty list is never written anyway).
-// `autos` maps an option to its default worked out from the config (`(hass, config) => value`): shown in the form
-// while unset, and kept out of the YAML when left at it.
-// Entity lists the form edits with an entity picker (ids only): an item written `{ entity, name, icon }` in YAML shows as its entity,
-// and gets its name and icon back when the form changes the list (ha-room-card#77).
-const RC_ENTITY_LISTS = ["include"];
-const rcListIds = (list) => (Array.isArray(list) ? list.map((e) => (typeof e === "string" ? e : e?.entity)).filter(Boolean) : list);
-const rcListKeep = (ids, before) =>
-  Array.isArray(ids) ? ids.map((id) => (Array.isArray(before) ? before.find((e) => typeof e === "object" && e?.entity === id) : undefined) ?? id) : ids;
-
-const rcEditor = ({ card, helpers, schema, autos = {} }) => {
-  const i18n = card.i18n;
-  const defaults = { show_title: true, ...Object.fromEntries(Object.entries(card.defaults).filter(([, v]) => !Array.isArray(v))) };
-  return class extends HTMLElement {
-    setConfig(config) {
-      this._config = config;
-      this._update();
-    }
-
-    set hass(hass) {
-      this._hass = hass;
-      this._update();
-    }
-
-    _update() {
-      if (!this._hass || !this._config) return;
-      const lang = rcLang(i18n, this._hass, this._config);
-      // Read by the label and helper callbacks, set once on the form: a language change must reach them too.
-      this._lang = lang;
-      if (!this._form) {
-        this._form = document.createElement("ha-form");
-        this._form.computeHelper = (s) =>
-          helpers.includes(s.name) ? rcT(i18n, this._lang, `ed_${s.name}_helper`) : undefined;
-        this._form.addEventListener("value-changed", (ev) => {
-          const config = { ...ev.detail.value };
-          for (const k of RC_ENTITY_LISTS) if (k in config) config[k] = rcListKeep(config[k], this._config[k]);
-          for (const k of Object.keys(config)) {
-            const v = config[k];
-            if (v === "" || v == null || (Array.isArray(v) && !v.length) || defaults[k] === v) delete config[k];
-          }
-          for (const [k, auto] of Object.entries(autos)) {
-            const untouched = this._config[k] === undefined && config[k] === auto(this._hass, this._config);
-            if (untouched || config[k] === auto(this._hass, config)) delete config[k];
-          }
-          this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-        });
-        this.appendChild(this._form);
-      }
-      this._form.hass = this._hass;
-      // A new data or schema object re-renders the whole form: the data only changes with the config.
-      const memo = (this._memo ||= {});
-      const h = this._hass;
-      this._form.data = rcMemo(memo, "data", [this._config, h.areas], () => {
-        const data = { ...defaults, ...this._config };
-        for (const k of RC_ENTITY_LISTS) if (k in data) data[k] = rcListIds(data[k]);
-        for (const [k, auto] of Object.entries(autos)) data[k] ??= auto(h, this._config);
-        return data;
-      });
-      // The schema and its labels, set again when they change, the translated texts included: the same language
-      // reads other texts once its file is in (scripts/i18n-split.mjs), and the form only redraws its labels for a new
-      // schema or a new computeLabel.
-      // Built at each update (a short list, no discovery), set on the form only when it reads differently.
-      const form = schema(lang, h, this._config);
-      const names = form.flatMap((f) => [f.name, ...(f.schema || []).map((x) => x.name)]);
-      const key = JSON.stringify([lang, form, names.map((n) => rcT(i18n, lang, `ed_${n}`))]);
-      if (key !== this._schemaKey) {
-        this._schemaKey = key;
-        this._form.computeLabel = (s) => rcT(i18n, this._lang, `ed_${s.name}`);
-        this._form.schema = form;
-      }
-    }
-  };
-};
-
-const rcRegister = (card, editor, name, description) => {
-  if (customElements.get(card.tag)) return;
-  pickerDefine(card.tag, card);
-  pickerDefine(`${card.tag}-editor`, editor);
-  localCards = localCards || [];
-  localCards.push({
-    type: card.tag,
-    name,
-    description,
-    preview: true,
-    documentationURL: "https://github.com/juju35/ha-media-server-card",
-  });
-};
-
-if (!customElements.get("media-server-card")) {
-
-}
-
-// ── Common styles ────────────────────────────────────────────────────────────
 const RC_BASE_STYLES = `
   :host {
     --rc-ok: var(--success-color, #43a047);
@@ -2691,8 +2292,8 @@ const RC_BASE_STYLES = `
      horizontal stack or a 1fr column, even wrapped in a <div> (hui-card in layout-card). contain-intrinsic-inline-size
      or a min-width in px would be a minimum there, and the card would overflow. */
   :host::before { content: ""; display: grid; grid-template-columns: minmax(0, 344px); height: 0; }
-  ha-card { padding: 12px; overflow: hidden; container-type: inline-size; }
-  ha-card.lvl-alert { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc-alert) 45%, transparent), var(--ha-card-box-shadow, none); }
+  article { padding: 12px; overflow: hidden; container-type: inline-size; }
+  article.lvl-alert { box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc-alert) 45%, transparent), var(--ha-card-box-shadow, none); }
 
   .head { display: flex; align-items: center; gap: 10px; }
   .head.nav { cursor: pointer; }
@@ -2778,72 +2379,25 @@ const RC_BASE_STYLES = `
   @media (prefers-reduced-motion: reduce) { .tile, .lvl-alert .badge { animation: none; transition: none; } }
 `;
 
-// Mini cards: layout, chips and zoom button. A chip is plain (icon and text) until it needs a look: then a tinted pill.
-// The zoom / detail button of the mini cards and the overviews.
-const RC_ZOOM_STYLES = `
-  /* 40 px to tap, laid out as the 24 px it looks (the negative margins). */
-  .zoom { all: unset; flex: none; cursor: pointer; width: 40px; height: 40px; margin: -12px -12px -12px -8px; border-radius: 50%;
-          display: grid; place-items: center; color: var(--secondary-text-color); }
-  .zoom ha-icon { --mdc-icon-size: 16px; }
-  .zoom:hover { background: color-mix(in srgb, var(--rc-idle) 16%, transparent); color: var(--primary-text-color); }
-  .zoom:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
-`;
-
-const RC_MINI_STYLES = `${RC_ZOOM_STYLES}
-  /* The badge sits 12px from the card's top-left corner, like the other ha-* cards, beside the title and the readings. */
-  ha-card:has(.mini) { padding: 12px; }
-  .mini { display: flex; align-items: flex-start; gap: 10px; }
-  /* The badge keeps the full card's size (40 px, icon 24 px): the body is at least as tall, a lone title line centred
-     beside it. */
-  .body { flex: 1; min-width: 0; min-height: 40px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
-  .mini .head { gap: 8px; }
-  .mini .title { line-height: 1.25; }
-  .st { flex: 0 1 auto; min-width: 0; position: relative; display: inline-flex; align-items: center;
-        margin-left: auto; font-size: 11px; font-weight: 500; color: var(--c); }
-  .rs { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-left: -4px; }
-  .rs:empty { display: none; }
-  /* A chip never runs past the card: a long name ends with an ellipsis. */
-  .r { all: unset; cursor: pointer; display: inline-flex; align-items: baseline; gap: 1px; padding: 0 5px 0 4px;
-       box-sizing: border-box; min-width: 0; max-width: 100%; overflow: hidden;
-       border-radius: 999px; font-size: 12px; font-weight: 500; line-height: 24px; white-space: nowrap; --t: var(--rc-ok);
-       color: var(--primary-text-color); }
-  .r ha-icon { --mdc-icon-size: 13px; flex: none; color: var(--t); align-self: center; margin-right: 2px; }
-  .r > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .r.pill { color: color-mix(in srgb, var(--t) 50%, var(--primary-text-color, #212121)); background: color-mix(in srgb, var(--t) 14%, transparent); }
-  .r:hover { background: color-mix(in srgb, var(--t) 20%, var(--secondary-background-color, transparent)); }
-  .r:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-`;
-
-// ── media-server-card ──
-{
-/**
- * media-server-card / media-server-mini-card: what the media server is doing. Four counters (streams, coming up,
- * downloading, requests) that open their list, what is playing and the download queue.
- * https://github.com/juju35/ha-media-server-card
- */
-
-// The badge's icon of each state (its colour is the stylesheet's).
 const MS_ICONS = { playing: "mdi:play-box-multiple", downloading: "mdi:download-box", idle: "mdi:play-box-multiple-outline", offline: "mdi:lan-disconnect", none: "mdi:play-box-multiple-outline" };
+
 const MS_TABS = [
   ["playing", "c_streams", "mdi:play"],
   ["coming", "c_coming", "mdi:calendar-clock"],
   ["queue", "c_downloads", "mdi:download"],
   ["requests", "c_requests", "mdi:account-clock"],
 ];
-// One loop of the banner's animation (s): the screen's picture breathes while something plays.
+
 const MS_LOOP = 3;
-// How often the lists are fetched again (ms); a count that changes fetches them MS_DEBOUNCE later, once for a burst of
-// changes; an action that never answered is tried again after MS_RETRY.
+
 const MS_REFRESH = 5 * 60 * 1000;
+
 const MS_DEBOUNCE = 2000;
+
 const MS_RETRY = 15 * 60 * 1000;
-// A request id the buttons can carry in data-rid and a selector (Seerr's are numbers).
+
 const MS_RID = /^[\w-]{1,64}$/;
 
-// ── Banner ───────────────────────────────────────────────────────────────────
-// The illustrated header's scene: 200 × 80, drawn to the banner's right edge. A living room: the television on its
-// stand, a speaker, a lamp and the arm of the sofa. While something plays, the screen shows a picture that breathes
-// and a play sign; idle, the screen is off. By night (the dark theme), the room is dark and the lamp is lit.
 const msScene = ({ night, playing, animate, uid }) => {
   const wall = night ? "#2a2433" : "#efe8f4";
   const tv = night ? "#0e0c13" : "#1d1b26";
@@ -2867,13 +2421,6 @@ const msScene = ({ night, playing, animate, uid }) => {
     ${night ? `<path d="M178 40 L170 72 H198 L190 40Z" fill="#ffd75e" opacity=".12"/>` : ""}`;
 };
 
-// The status pill's place, decided by measurement after each render and each new width (the same rule on every
-// card): on the title row, right after the title, only when the whole title and the pill's whole label fit there;
-// otherwise on its own line under the subtitle (clamped to one line). When the label is still cut there, or the text
-// block leaves the banner or runs over its ground strip, the pill keeps its dot alone, on the title row (its label
-// stays in title and aria-label). A card of 200 px or less shows the dot alone anyway (CSS), beside the title.
-// A text's whole width (px, fractional), cut or not: its text measured by a range, which neither the ellipsis nor the
-// box clips — scrollWidth and clientWidth are whole pixels, so a text cut by less than one went unseen.
 const msTextWidth = (el) => {
   let w = 0;
   try {
@@ -2885,6 +2432,7 @@ const msTextWidth = (el) => {
   }
   return Math.max(w, el.scrollWidth > el.clientWidth ? el.scrollWidth : el.getBoundingClientRect().width);
 };
+
 const msPlacePill = (head, row, ground) => {
   if (!head) return;
   head.removeAttribute("data-wrap");
@@ -2906,19 +2454,10 @@ const msPlacePill = (head, row, ground) => {
   }
 };
 
-// ── Card ─────────────────────────────────────────────────────────────────────
-class MediaServerCard extends RcCard {
-  static tag = "media-server-card";
+class MediaServerView extends RcCard {
+
   static i18n = MS_I18N;
   static defaults = { illustration: true, illustration_theme: "auto", show_subtitle: true, show_requests: true, requests_actions: false, animations: true, max_items: 4 };
-
-  static getStubConfig() {
-    return {};
-  }
-
-  getCardSize() {
-    return 7;
-  }
 
   connectedCallback() {
     super.connectedCallback?.();
@@ -3423,9 +2962,9 @@ class MediaServerCard extends RcCard {
 
   static styles = `
     :host { --ms-play: #ae3ec9; --ms-coming: #7048e8; --ms-dl: #1c7ed6; --ms-req: #d9480f; }
-    ha-card.lvl-playing { --c: var(--ms-play); }
-    ha-card.lvl-downloading { --c: var(--ms-dl); }
-    ha-card.lvl-idle, ha-card.lvl-offline, ha-card.lvl-none { --c: var(--rc-idle); }
+    article.lvl-playing { --c: var(--ms-play); }
+    article.lvl-downloading { --c: var(--ms-dl); }
+    article.lvl-idle, article.lvl-offline, article.lvl-none { --c: var(--rc-idle); }
     .tt { flex: 1 1 0; min-width: 5ch; display: flex; flex-direction: column; }
     .tt .title { flex: none; }
     .subt { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3488,7 +3027,7 @@ class MediaServerCard extends RcCard {
     /* Narrow card: the buttons keep their icon alone (the label stays in title and aria-label). */
     @container (max-width: 400px) { .ra { width: 30px; padding: 0; } .ra .rl { display: none; } }
     /* The confirmation popup, at the top of the card over a backdrop (never centred: a long card keeps it in view). */
-    ha-card.dialog-open { position: relative; min-height: 150px; }
+    article.dialog-open { position: relative; min-height: 150px; }
     .backdrop { position: absolute; inset: 0; z-index: 9; display: flex; align-items: flex-start; justify-content: center; padding-top: 12px;
                 box-sizing: border-box; background: rgba(0,0,0,.45); border-radius: inherit; }
     .modal { width: min(92%, 340px); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 14px;
@@ -3501,7 +3040,7 @@ class MediaServerCard extends RcCard {
     .mb.ok { padding-left: 9px; }
     /* Under the popup's veil, the mini card's collapse button too: no frosted layer of its own (WebKit composites a
        backdrop-filter above later siblings), out of reach until the popup closes. */
-    ha-card.dialog-open .banner .zoom { z-index: 0; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
+    article.dialog-open .banner .zoom { z-index: 0; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
     /* Tabs, as on the other ha-* cards with tabs (ha-zigbee-card, ha-bluetooth-card): plain text over a divider, no
        face and no outline; the open one in the primary text colour, underlined in the card's colour. One line, scrolled
        sideways when narrow; the cross (a button) stays at the end. */
@@ -3572,12 +3111,12 @@ class MediaServerCard extends RcCard {
       .trow > .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
     }
     /* The mini card: the banner alone, its readings as chips on the wall. */
-    ha-card.bn { padding: 0; }
-    ha-card.bn > .banner { margin: 0; --sw: min(200px, 46%); }
+    article.bn { padding: 0; }
+    article.bn > .banner { margin: 0; --sw: min(200px, 46%); }
     /* Narrower cards: the room is drawn smaller (75 %, 62 %, then 50 % of its height, its left part cropped). */
-    @container (max-width: 420px) { .banner, ha-card.bn > .banner { --sw: 150px; --sk: .75; } }
-    @container (max-width: 340px) { .banner, ha-card.bn > .banner { --sw: 112px; --sk: .62; } }
-    @container (max-width: 260px) { .banner, ha-card.bn > .banner { --sw: 70px; --sk: .5; } }
+    @container (max-width: 420px) { .banner, article.bn > .banner { --sw: 150px; --sk: .75; } }
+    @container (max-width: 340px) { .banner, article.bn > .banner { --sw: 112px; --sk: .62; } }
+    @container (max-width: 260px) { .banner, article.bn > .banner { --sw: 70px; --sk: .5; } }
     /* The chips that do not fit wrap to a second line, hidden: never a chip cut to "R…". */
     .banner .rs { display: flex; flex-wrap: wrap; gap: 4px; height: 20px; margin: 3px 0 0 -2px; min-width: 0; overflow: hidden; }
     .banner .r { flex: none; line-height: 20px; padding: 0 7px; color: var(--bt); background: rgba(255,255,255,.62); }
@@ -3585,82 +3124,10 @@ class MediaServerCard extends RcCard {
     .banner span.r { cursor: default; }
     .banner .ringb { position: absolute; inset: 0; }
     /* Home Assistant's dark theme: the sun's colours on a dark tile. */
-    ha-card.dk { --sf-l1: #4a3d1f; --sf-l2: #7a5a1c; --sf-l3: #b07818; --sf-l4: #e08a18; --sf-l5: #f76707; }
+    article.dk { --sf-l1: #4a3d1f; --sf-l2: #7a5a1c; --sf-l3: #b07818; --sf-l4: #e08a18; --sf-l5: #f76707; }
   `;
 }
 
-// ── Editor ───────────────────────────────────────────────────────────────────
-const msSchema = (booleans) => (lang) => [
-  { name: "title", selector: { text: {} } },
-  { name: "navigation_path", selector: { navigation: {} } },
-  { name: "players", selector: { entity: { domain: "media_player", multiple: true } } },
-  { name: "max_items", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } },
-  ...rcBooleans(...booleans),
-  {
-    name: "illustration_theme",
-    selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: rcT(MS_I18N, lang, `ed_theme_${value}`) })) } },
-  },
-  ...rcAdvanced(MS_I18N, lang, "entities", "language"),
-];
-
-const MS_HELPERS = ["title", "players", "max_items", "requests_actions", "zoom", "entities", "language"];
-
-const MediaServerCardEditor = rcEditor({
-  card: MediaServerCard,
-  helpers: MS_HELPERS,
-  schema: msSchema(["show_title", "show_subtitle", "illustration", "show_requests", "requests_actions", "animations"]),
-});
-
-rcRegister(MediaServerCard, MediaServerCardEditor, "Media Server Card", "What the media server is doing: streams, coming up, downloads and requests from Jellyfin, Plex, Emby, Tautulli, the *arr apps and Seerr");
-
-// ── Mini card ────────────────────────────────────────────────────────────────
-// The server on two lines: the state as the pill (what plays), the next episode or film as a chip; the zoom button
-// opens the full card in place.
-class MediaServerMiniCard extends rcMini(MediaServerCard, "media-server-mini-card", "") {
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 1;
-  }
-
-  _drawMini(m) {
-    // Folded back: no confirmation left open for the full card's next zoom.
-    if (this._confirm) {
-      this._confirm = null;
-      window.removeEventListener("keydown", this._onConfirmKey);
-    }
-    const night = this._night();
-    const next = m.coming[0];
-    if (!this._changed(["mini", m.state, m.streams, m.playing, next?.title, next?.date, night, this._dark()])) return;
-    const status = this._status(m);
-    const chip = m.none
-      ? this._t("no_server")
-      : next
-        ? this._t("chip_next", { t: [next.title, this._ep(next)].filter(Boolean).join(" "), d: this._when(next.date) })
-        : m.sessions[0]
-          ? m.sessions[0].title
-          : "";
-    const c = this._config;
-    const chips = chip ? `<span class="r" title="${rcEsc(chip)}"><span>${rcEsc(chip)}</span></span>` : "";
-    // `illustration: false`: the plain mini card, like the full card's plain header.
-    if (c.illustration === false) {
-      this._paintMini({ level: m.state, icon: MS_ICONS[m.state], status: m.none ? "" : status, chips, cls: this._dark() ? " dk" : "" });
-      return;
-    }
-    this.shadowRoot.innerHTML = `<style>${RC_BASE_STYLES}${this.constructor.styles}</style>
-      <ha-card class="lvl-${m.state} bn${this._dark() ? " dk" : ""}">${this._banner(m, chips ? `<div class="rs">${chips}</div>` : "", m.none ? "" : status)}</ha-card>`;
-    if (c.navigation_path) rcBindNav(this.shadowRoot.querySelector(".head"), c.navigation_path);
-    this._fitPill();
-  }
-}
-
-const MediaServerMiniCardEditor = rcEditor({
-  card: MediaServerMiniCard,
-  helpers: MS_HELPERS,
-  schema: msSchema(["show_title", "show_subtitle", "illustration", "show_requests", "requests_actions", "animations", "zoom"]),
-});
-
-rcRegister(MediaServerMiniCard, MediaServerMiniCardEditor, "Media Server Mini Card", "The media server on two lines: what plays and what comes next, with a zoom to the full card");
-}
-
-}
-
 export const instances = () => [];
+
+export { MediaServerView as View };

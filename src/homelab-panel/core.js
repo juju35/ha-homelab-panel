@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "2.0.0";
+export const HOMELAB_PANEL_VERSION = "2.0.1";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "proxy", "certificates", "backups", "power", "applications", "network", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -55,8 +55,6 @@ export const HOMELAB_EN = {
   tab_network: "Network",
   view_summary: "Summary",
   view_detail: "Details",
-  card_customize: "Customize this card",
-  card_reset: "Reset on this device",
   tab_hosts: "Hosts",
   tab_containers: "Containers",
   tab_storage: "Storage",

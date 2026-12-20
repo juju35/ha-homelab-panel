@@ -1,78 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
 const STRINGS = {
   en: {
     cpu: "CPU",
@@ -2453,18 +2378,6 @@ const STRINGS = {
   },
 };
 
-/*
- * NAS Card for Home Assistant (UGREEN, Synology, QNAP, ASUSTOR, Unraid)
- * https://github.com/juju35/ha-nas-card
- *
- * Lovelace cards for the UGREEN NAS integration
- * (https://github.com/Tom-Bom-badil/home-assistant_ugreen-nas), the Synology DSM integration and
- * the QNAP integration. UGREEN entities are discovered through their UGNAS_device_id attribute;
- * Synology and QNAP entities through the entity and device registries.
- */
-
-const VERSION = "1.29.1";
-
 const ICONS = {
   info: "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z",
   chevronRight: "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
@@ -2492,10 +2405,6 @@ const ICONS = {
   network: "M13,19H14A1,1 0 0,1 15,20H22V22H15A1,1 0 0,1 14,23H10A1,1 0 0,1 9,22H2V20H9A1,1 0 0,1 10,19H11V17H4A1,1 0 0,1 3,16V12A1,1 0 0,1 4,11H20A1,1 0 0,1 21,12V16A1,1 0 0,1 20,17H13V19M4,3H20A1,1 0 0,1 21,4V8A1,1 0 0,1 20,9H4A1,1 0 0,1 3,8V4A1,1 0 0,1 4,3M9,7H10V5H9V7M9,15H10V13H9V15M5,5V7H7V5H5M5,13V15H7V13H5Z",
 };
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -2504,9 +2413,6 @@ const lang = (hass, config) => {
   return STRINGS[l] ? l : STRINGS[l.split("-")[0]] ? l.split("-")[0] : "en";
 };
 
-// Locale for Intl/toLocale*: Home Assistant's full locale when its base matches the card's resolved language
-// (keeps the region, e.g. pt-BR or de-CH), otherwise the resolved language. Home Assistant's "pt" is European
-// Portuguese, which Intl would format as Brazilian, so bare "pt" becomes "pt-PT". sr-Latn stays as resolved.
 const fmtLang = (hass, config) => {
   const l = lang(hass, config);
   const ha = hass && (hass.locale?.language || hass.language);
@@ -2522,9 +2428,6 @@ const num = (s) => {
   return Number.isFinite(v) ? v : null;
 };
 
-// Data sizes follow Home Assistant's UnitOfInformation: kB/MB/GB/TB/PB are decimal (powers of 1000) and
-// KiB/MiB/GiB/TiB/PiB binary (powers of 1024), as the frontend converts them. Displayed sizes use the ha-* cards'
-// convention: powers of 1024 with binary prefixes (a 6.62 TB volume reads 6.02 TiB).
 const UNIT_FACTORS = {
   b: 1, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12, pb: 1e15,
   kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3, tib: 1024 ** 4, pib: 1024 ** 5,
@@ -2537,12 +2440,9 @@ const toBytes = (s) => {
   return v * (UNIT_FACTORS[unit] ?? 1);
 };
 
-// Number with `min` to `max` decimals in the card's locale (fmtLang), e.g. "1,5" in French.
 const fmtNum = (v, loc, max, min = 0) =>
   new Intl.NumberFormat(loc || "en", { minimumFractionDigits: min, maximumFractionDigits: max }).format(v);
 
-// Sizes (volumes, disks, RAM) in powers of 1024 with binary prefixes (KiB, MiB, GiB), like the other ha-* cards: up to
-// 2 decimals under 10, 1 under 100, none above ("3.8 GiB", "980 MiB", "6.02 TiB").
 const fmtBytes = (b, loc) => {
   if (b === null || b === undefined) return "—";
   const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
@@ -2554,8 +2454,6 @@ const fmtBytes = (b, loc) => {
   return `${fmtNum(b, loc, b >= 100 || i === 0 ? 0 : b >= 10 ? 1 : 2)} ${units[i]}`;
 };
 
-// "used / total" for the RAM gauge: the used figure drops its unit only when both share it
-// ("1.5 / 2 GiB", but "800 MiB / 2 GiB").
 const ramPair = (used, total, loc) => {
   const u = fmtBytes(used, loc);
   const tot = fmtBytes(total, loc);
@@ -2563,10 +2461,6 @@ const ramPair = (used, total, loc) => {
   return uu === tot.split(" ")[1] ? `${uv} / ${tot}` : `${u} / ${tot}`;
 };
 
-// Used RAM in bytes, from an explicit "used" sensor first, then from the usage percentage (so that the figure matches
-// the gauge), and only then as total minus available. Synology's "available (real)" memory is DSM's free memory, without
-// the buffers and the cache that its real usage percentage leaves out: total minus it counts the cache as used, and
-// read « 3.5 / 3.8 GiB » beside a 20 % gauge (juju35/ha-nas-card#91).
 const ramUsedBytes = (used, total, avail, pct) => {
   if (used !== null) return used;
   if (total === null) return null;
@@ -2574,8 +2468,6 @@ const ramUsedBytes = (used, total, avail, pct) => {
   return avail !== null ? total - avail : null;
 };
 
-// Rate in B/s from a sensor, whatever unit it is displayed in (the integration reports B/s, but the
-// unit can be changed in Home Assistant).
 const RATE_FACTORS = {
   "b/s": 1, "bit/s": 1 / 8, "kbit/s": 125, "mbit/s": 125e3, "gbit/s": 125e6,
   "kb/s": 1e3, "mb/s": 1e6, "gb/s": 1e9, "kib/s": 1024, "mib/s": 1024 ** 2, "gib/s": 1024 ** 3,
@@ -2610,16 +2502,13 @@ const fmtUptime = (sec, hass, config) => {
   return `${m} ${t(hass, config, "minutes")}`;
 };
 
-// Uptime in seconds of a duration sensor, whatever unit it is displayed in (ASUSTOR reports seconds, but Home
-// Assistant shows it in days by default).
 const DURATION_FACTORS = { s: 1, sec: 1, min: 60, h: 3600, d: 86400, w: 604800 };
+
 const durationSeconds = (s) => {
   const v = num(s);
   return v === null ? null : v * (DURATION_FACTORS[String(s.attributes?.unit_of_measurement || "s").toLowerCase()] ?? 1);
 };
 
-// A size written in an attribute, "3.6 TB" or "512.0 MB" (Unraid: binary units with decimal names, as both
-// Unraid integrations format them), the first of `keys` that reads as one; null otherwise.
 const attrBytes = (s, keys) => {
   for (const k of keys) {
     const m = String(s?.attributes?.[k] ?? "").trim().match(/^([\d.]+)\s*([KMGTP]?)i?B$/i);
@@ -2628,14 +2517,11 @@ const attrBytes = (s, keys) => {
   return null;
 };
 
-// Age in seconds of a boot timestamp sensor (Synology "Last boot", QNAP "Uptime").
 const bootAge = (s) => {
   const ts = s && Date.parse(s.state);
   return Number.isFinite(ts) ? Math.max(0, Math.round((Date.now() - ts) / 1000)) : null;
 };
 
-// OS line of the subtitle: UGOS comes from its own sensor, the Synology firmware string already
-// spells out DSM, and QNAP firmware starts with "h" on QuTS hero.
 const osVersion = (v, brand) =>
   !v
     ? null
@@ -2649,10 +2535,8 @@ const osVersion = (v, brand) =>
 
 const isOk = (s) => !s || /^(normal|ok|good|healthy|safe|passed|idle|on|false)$/i.test(String(s.state));
 
-// Server status: UGREEN and QNAP report a word, Synology a safety binary sensor (on = issue found), Unraid the
-// array state (started) or the agent's system status (online).
-// An entity without value (NAS offline) is never "ok", whatever the brand.
 const UNRAID_OK_RE = /^(started|online)$/i;
+
 const statusOk = (nas, s) =>
   s && NO_VALUE.has(s.state)
     ? false
@@ -2664,7 +2548,6 @@ const statusOk = (nas, s) =>
 
 const level = (v, warn, crit) => (v === null ? "" : v >= crit ? "crit" : v >= warn ? "warn" : "ok");
 
-// Default orange (warning) and red (critical) thresholds, in % or °C; `thresholds: { cpu: { warning, critical } }` overrides them.
 const THRESHOLDS = {
   cpu: [70, 90],
   ram: [80, 95],
@@ -2672,15 +2555,13 @@ const THRESHOLDS = {
   disk_temperature: [60, 70],
   volume: [80, 90],
 };
+
 const thresholds = (config, metric) => {
   const set = config?.thresholds?.[metric] || {};
   const pick = (x, d) => (x === "" || x === null || x === undefined || !Number.isFinite(Number(x)) ? d : Number(x));
   return [pick(set.warning, THRESHOLDS[metric][0]), pick(set.critical, THRESHOLDS[metric][1])];
 };
 
-// Temperature of a sensor: Home Assistant converts temperature sensors to the unit of its unit system (or the
-// one picked for the sensor), so the value is shown in its own unit (`unit_of_measurement`, else Home
-// Assistant's temperature unit, else °C) and converted to °C for the thresholds and the gauges.
 const temperature = (s, hass) => {
   const v = num(s);
   if (v === null) return { c: null, text: "—" };
@@ -2689,13 +2570,8 @@ const temperature = (s, hass) => {
   return { c, text: `${Math.round(v)}${unit.startsWith("°") ? "" : " "}${esc(unit)}` };
 };
 
-// Class of a status dot: no value (unavailable / unknown) is neither healthy nor a problem.
 const dotClass = (s) => (s && NO_VALUE.has(s.state) ? "na" : isOk(s) ? "ok" : "crit");
 
-// RAID state of a storage pool (UGREEN, its 15 UGOS codes as words) or of a Synology volume (DSM's volume status):
-// healthy, a background task (sync, rebuild, repair, check, drive added or replaced…: orange), or a failure
-// (degraded, crashed, corrupted: red). A known state is translated; any other keeps the integration's own word.
-// QNAP's integration reports no RAID state.
 const RAID_STATES = [
   [/^(normal|healthy|good|ok)$/i, "ok", "status_ok"],
   [/degrad/i, "crit", "raid_degraded"],
@@ -2706,6 +2582,7 @@ const RAID_STATES = [
   [/check|scrub|consisten/i, "warn", "raid_checking"],
   [/^(warning|attention|abnormal)$/i, "warn", "status_problem"],
 ];
+
 const raidState = (s) => {
   if (!s) return null;
   if (NO_VALUE.has(s.state)) return { cls: "na", key: s.state };
@@ -2716,12 +2593,9 @@ const raidState = (s) => {
   const raw = word.replace(/_/g, " ");
   return { cls: "warn", raw: raw.charAt(0).toUpperCase() + raw.slice(1) };
 };
-// Entity of a volume's RAID state: its pool's status (UGREEN), else the volume status of a Synology volume.
+
 const raidEntity = (nas, pool, vol) => pool.status || (CHILD_DEVICE_BRANDS.has(nas.brand) ? vol.status : undefined);
 
-// Health of a disk: its status and SMART status words, plus the Synology bad sector and remaining life threshold
-// binary sensors and the Unraid disk health binary sensor (on = problem). Any problem turns it red, titled with what is wrong; without any of these
-// entities there is no health at all (null: no dot), and without any value it is neutral.
 const diskHealth = (hass, d) => {
   const st = (k) => (d[k] ? hass.states[d[k]] : undefined);
   const words = [st("status"), st("smart")].filter(Boolean);
@@ -2736,9 +2610,6 @@ const diskHealth = (hass, d) => {
   return known ? { cls: "ok", title: (words.find((s) => !NO_VALUE.has(s.state)) || known).state } : { cls: "na", state: words[0] || flags[0] };
 };
 
-// Drive health checks of a disk, as chips (#122): its status or SMART word, the Synology bad sector and remaining life
-// threshold binary sensors (on = problem) and the Unraid problem flag. Only the checks the integration exposes; a
-// check without value is left out. Each: { key, cls: "fine" | "crit", word, id } (word: the integration's own status word).
 const diskChecks = (hass, d) => {
   const st = (k) => (d[k] ? hass.states[d[k]] : undefined);
   const out = [];
@@ -2758,7 +2629,6 @@ const diskChecks = (hass, d) => {
   return out;
 };
 
-// Host of a web address (the NAS interface): "https://192.168.1.20:5001" → "192.168.1.20". Null for anything else.
 const urlHost = (u) => {
   const m = String(u || "").trim().match(/^https?:\/\/(?:[^@/?#]*@)?(\[[^\]]+\]|[^:/?#]+)/i);
   return m ? m[1].replace(/^\[|\]$/g, "") : null;
@@ -2766,9 +2636,6 @@ const urlHost = (u) => {
 
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 
-// NAS pictures: drawn illustrations, one per brand and form factor, picked from the model reported
-// by the integration. Tower: control strip on the left + one tray per bay; each brand keeps its own
-// colors (DXP aluminium, DH white, Synology black, QNAP graphite with a copper strip).
 const PALETTES = {
   dxp: { top: "#c9ccd0", bottom: "#7d8288", front: "#2a2d31", tray: "#3a3e44", handle: "#4c5158", mark: "#c9ccd0" },
   dh: { top: "#f2f2f0", bottom: "#d9d9d6", front: "#e6e6e3", tray: "#d0d0cc", handle: "#b5b5b0", mark: "#888" },
@@ -2777,6 +2644,7 @@ const PALETTES = {
   // Unraid runs on any hardware: a dark home-server tower with Unraid's orange strip.
   unraid: { top: "#3a3c40", bottom: "#151618", front: "#121315", tray: "#212326", handle: "#383b40", mark: "#7a7e84", accent: "#f15a2c" },
 };
+
 const towerSvg = (bays, p) => {
   const tw = 34, gap = 6, strip = 46, pad = 14, h = 150;
   const w = pad + strip + bays * tw + (bays - 1) * gap + pad;
@@ -2791,7 +2659,7 @@ const towerSvg = (bays, p) => {
     accent ? `<rect x="${pad - 3}" y="16" width="3.5" height="${h - 32}" rx="1.75" fill="${accent}"/>` : ""
   }<circle cx="${c}" cy="34" r="7" fill="none" stroke="${mark}" stroke-width="2"/><rect x="${c - 1}" y="26" width="2" height="7" fill="${mark}"/><rect x="${c - 6}" y="56" width="12" height="5" rx="1.5" fill="${handle}"/><rect x="${c - 6}" y="${h - 38}" width="12" height="7" rx="1.5" fill="${handle}"/>${trays}</svg>`;
 };
-// Rackmount models (Synology RS, QNAP models ending in U): short and wide, with rack ears.
+
 const rackSvg = (bays, p) => {
   const n = Math.max(2, Math.min(bays, 12)), tw = 16, gap = 4, pad = 10, ear = 13, right = 42, h = 62;
   const w = ear + pad + n * tw + (n - 1) * gap + pad + right + ear;
@@ -2807,9 +2675,7 @@ const rackSvg = (bays, p) => {
     accent ? `<rect x="${w - ear - right - 3}" y="12" width="3" height="${h - 24}" rx="1.5" fill="${accent}"/>` : ""
   }${trays}<circle cx="${c}" cy="${h / 2 - 8}" r="6" fill="none" stroke="${mark}" stroke-width="2"/><rect x="${c - 1}" y="${h / 2 - 15}" width="2" height="6" fill="${mark}"/><rect x="${c - 6}" y="${h / 2 + 8}" width="12" height="5" rx="1.5" fill="${handle}"/></svg>`;
 };
-// Flat all-flash NAS (DXP480T / DXP480T Plus) in parallel projection, like the product photos: each face is drawn
-// flat in its own coordinates (front: u across, v down; side and top: z in depth) and placed with the same axes,
-// so every edge stays parallel. Front axis (1, .03), depth axis (.85, -.06), vertical axis (0, 1).
+
 const flatSvg = () => {
   const [X0, Y0] = [6, 10];
   const front = `matrix(1 .03 0 1 ${X0} ${Y0})`;
@@ -2837,32 +2703,7 @@ const flatSvg = () => {
 <rect x="132" y="51" width="30" height="20" rx="5" fill="#26282c" stroke="#3a3d42" stroke-width="1.2"/>\
 <circle cx="147" cy="61" r="4.3" fill="none" stroke="#f2f2f2" stroke-width="1.3"/></g></svg>`;
 };
-// Models offered in the editor; any other model string is matched by its family and bay count
-// (DXP<bays>800, DH<bays>300, 480T, Synology DS/RS naming, QNAP TS/TVS/HS naming).
-const NAS_MODELS = {
-  ugreen: ["DXP2800", "DXP4800", "DXP4800 Plus", "DXP480T Plus", "DXP6800 Pro", "DXP8800 Plus", "DH2300", "DH4300 Plus"],
-  synology: [
-    "DS124", "DS223", "DS223j", "DS224+", "DS225+", "DS423", "DS423+", "DS425+", "DS723+", "DS923+", "DS925+",
-    "DS1522+", "DS1621+", "DS1821+", "DS1825+", "DS2422+", "RS422+", "RS822+", "RS1221+", "RS2423+",
-  ],
-  asustor: [
-    "AS1002T", "AS1004T", "AS1102T", "AS1102TL", "AS1104T", "AS1202T", "AS1204T", "AS3102T", "AS3104T", "AS3202T",
-    "AS3204T", "AS3302T", "AS3304T", "AS4002T", "AS4004T", "AS5002T", "AS5004T", "AS5008T", "AS5010T", "AS5102T",
-    "AS5104T", "AS5108T", "AS5110T", "AS5202T", "AS5304T", "AS5402T", "AS5404T", "AS6102T", "AS6104T", "AS6202T",
-    "AS6204RD", "AS6204RS", "AS6204T", "AS6208T", "AS6210T", "AS6212RD", "AS6302T", "AS6404T", "AS6504RD", "AS6504RS",
-    "AS6508T", "AS6510T", "AS6512RD", "AS6602T", "AS6604T", "AS6702T", "AS6704T", "AS6706T", "AS6804T", "AS6806T",
-    "AS6808T", "AS6810T", "AS7004T", "AS7008T", "AS7009RD", "AS7009RDX", "AS7010T", "AS7012RD", "AS7012RDX",
-    "AS7110T", "AS7112RDX", "AS7116RDX", "AS7212RDX", "AS7216RDX", "AS7224RDX", "AS-202T", "AS-202TE", "AS-204RS",
-    "AS-204T", "AS-204TE", "AS-302T", "AS-304T", "AS-602T", "AS-604RD", "AS-604RS", "AS-606T", "AS-608T", "AS-609RD",
-    "AS-609RS", "FS6706T", "FS6712X", "FS6806X", "FS6812X",
-  ],
-  qnap: [
-    "TS-133", "TS-233", "TS-433", "TS-264", "TS-464", "TS-664", "TS-473A", "TS-673A", "TS-873A", "TS-h973AX",
-    "TVS-h674", "TVS-h874", "HS-264", "TS-873AeU", "TS-1264U-RP",
-  ],
-};
-// Bay counts from the model names. Synology: the leading digits are not always the bay count
-// (DS723+ has 2 bays, DS923+ has 4, DS1522+ has 5), so known families are mapped.
+
 const synoBays = (m) => {
   const d = m.match(/^(?:DS|DVA|FS)(\d{3,4})/);
   if (!d) return 4;
@@ -2870,30 +2711,30 @@ const synoBays = (m) => {
   if (n.length === 4) return { 15: 5, 16: 6, 18: 8, 24: 12, 36: 12 }[n.slice(0, 2)] ?? 6;
   return { 1: 1, 2: 2, 3: 2, 4: 4, 6: 6, 7: 2, 9: 4 }[n[0]] ?? 4;
 };
+
 const synoRackBays = (m) => {
   const d = m.match(/^RS(\d{3,4})/);
   return d && d[1].length === 4 ? ({ 12: 8, 13: 8 }[d[1].slice(0, 2)] ?? 12) : 4;
 };
-// QNAP: the digits before the last two are the bay count (TS-233 → 2, TS-873A → 8, TS-1264U → 12).
+
 const qnapBays = (m) => {
   const d = m.match(/(\d{3,4})/);
   return d ? Math.min(d[1].length === 4 ? +d[1].slice(0, 2) : +d[1][0] || 4, 12) : 4;
 };
-// ASUSTOR: the last two digits of the four-digit number are the bay count (AS5304T → 4, AS6708T → 8, FS6712X → 12), the
-// last digit of an older three-digit one (AS-604RS → 4, AS-609RS → 9); an "R" before the suffix is a rackmount model.
+
 const asustorBays = (m) => {
   const d = m.match(/(\d{4})/) || m.match(/(\d{3})/);
   return d ? +d[1].slice(2) || 4 : 4;
 };
+
 const brandOfModel = (m) =>
   /^(DXP|DH)\d/.test(m) ? "ugreen" : /^(AS|LS)-?\d{3,4}/.test(m) ? "asustor" : /^(DS|RS|FS|SA|DVA)\d/.test(m) ? "synology" : /^(TS|TVS|TBS|HS|TR)-?\w*\d/.test(m) ? "qnap" : null;
-// ASUSTOR drawings, one per product family, after the manufacturer's product photos: Drivestor (closed front with a
-// diamond texture, orange mark, blue USB), Drivestor Pro and Nimbustor (glossy black front, control strip with red
-// lines), Lockerstor and the older AS50…AS70 ranges (control strip with teal and blue lines, a display from 4 bays,
-// vertical trays or two columns of horizontal trays from 8 bays), rackmounts, and the flat Flashstor.
+
 const asusSvg = (w, h, body, defs = "") =>
   `<svg xmlns="http://www.w3.org/2000/svg" data-nas="asustor" viewBox="0 0 ${w} ${h + 8}"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f47"/><stop offset="1" stop-color="#14161a"/></linearGradient>${defs}</defs><ellipse cx="${w / 2}" cy="${h + 3}" rx="${w / 2 - 6}" ry="4" opacity=".25"/>${body}</svg>`;
+
 const ASUS = { tray: "#1b1d22", handle: "#30343b", front: "#0e0f12", red: "#d0242e", teal: "#2bb3c0", blue: "#2d6fe0", usb: "#2e7de8", led: "#43c463" };
+
 const asustorTextured = (bays) => {
   const w = bays <= 2 ? 98 : 150, h = 150;
   const defs = `<pattern id="d" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H10M0 0V10" stroke="#2c3036" stroke-width="1.2" fill="none"/></pattern>`;
@@ -2903,6 +2744,7 @@ const asustorTextured = (bays) => {
     defs
   );
 };
+
 const asustorGlossy = (bays) => {
   const n = bays <= 2 ? 2 : 4;
   const w = n === 2 ? 118 : 190, h = 150, s = 22, x0 = s + 16, gap = 4;
@@ -2920,6 +2762,7 @@ const asustorGlossy = (bays) => {
     `<rect width="${w}" height="${h}" rx="12" fill="url(#b)"/><rect x="6" y="6" width="${w - 12}" height="${h - 12}" rx="8" fill="#0b0c0e"/><rect x="10" y="12" width="${s}" height="2" fill="${ASUS.red}"/><rect x="10" y="${h - 14}" width="${s}" height="2" fill="${ASUS.red}"/><circle cx="21" cy="32" r="5" fill="none" stroke="#a3a8b0" stroke-width="1.6"/>${leds}<rect x="16" y="${h - 34}" width="10" height="5" rx="1" fill="${ASUS.usb}"/>${trays}<path d="M${px} 14H${px + pw * 0.55}L${px} ${h * 0.55}Z" fill="#fff" opacity=".06"/><rect x="${w - 40}" y="20" width="22" height="4" rx="2" fill="${ASUS.red}"/>`
   );
 };
+
 const asustorTrays = (n) => {
   n = Math.max(2, Math.min(n, 10));
   const lcd = n >= 4;
@@ -2950,6 +2793,7 @@ const asustorTrays = (n) => {
     `<rect width="${w}" height="${h}" rx="12" fill="url(#b)"/><rect x="8" y="10" width="${w - 16}" height="${h - 20}" rx="7" fill="${ASUS.front}"/><rect x="${pad}" y="16" width="${strip - 10}" height="2" fill="${ASUS.teal}"/><rect x="${pad}" y="21" width="${strip - 10}" height="2" fill="${ASUS.blue}"/><circle cx="${c}" cy="46" r="5" fill="none" stroke="#a3a8b0" stroke-width="1.6"/><rect x="${c - 6}" y="${h - 38}" width="12" height="5" rx="1" fill="${ASUS.usb}"/>${display}${trays}`
   );
 };
+
 const asustorRack = (n) => {
   const cols = n > 4 ? 4 : Math.max(2, n), rows = Math.min(Math.ceil(n / cols), 6);
   const tw = n > 4 ? 38 : 44, th = n > 4 ? 14 : 16, gap = 4, ear = 12, pad = 8, right = 34;
@@ -2964,7 +2808,7 @@ const asustorRack = (n) => {
   const cx = w - ear - right / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" data-nas="asustor" viewBox="0 0 ${w} ${h + 10}"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f47"/><stop offset="1" stop-color="#14161a"/></linearGradient></defs><ellipse cx="${w / 2}" cy="${h + 4}" rx="${w / 2 - 8}" ry="3.5" opacity=".25"/><rect x="0" y="3" width="${ear}" height="${h - 6}" rx="2" fill="#14161a"/><rect x="${w - ear}" y="3" width="${ear}" height="${h - 6}" rx="2" fill="#14161a"/><rect x="${ear}" width="${w - 2 * ear}" height="${h}" rx="5" fill="url(#b)"/><rect x="${ear + 4}" y="3" width="${w - 2 * ear - 8}" height="${h - 6}" rx="3" fill="${ASUS.front}"/><rect x="${ear + 6}" y="3" width="26" height="2" fill="${ASUS.teal}"/>${trays}<circle cx="${cx}" cy="${h / 2}" r="4.5" fill="none" stroke="#a3a8b0" stroke-width="1.5"/></svg>`;
 };
-// Flashstor: a flat black box with two panels (the FS6712X is a thin slab on feet), red mark bottom right.
+
 const asustorSlab = (thin) => {
   if (thin) {
     const w = 260, h = 44;
@@ -2975,6 +2819,7 @@ const asustorSlab = (thin) => {
   for (let i = 0; i < 9; i++) vents += `<rect x="${w / 2 + 10 + i * 8}" y="14" width="1.4" height="${h - 40}" fill="#fff" opacity=".07"/>`;
   return asusSvg(w, h, `<rect width="${w}" height="${h}" rx="9" fill="url(#b)"/><rect x="7" y="7" width="${w / 2 - 10}" height="${h - 14}" rx="4" fill="${ASUS.front}"/><rect x="${w / 2 + 3}" y="7" width="${w / 2 - 10}" height="${h - 14}" rx="4" fill="#121316"/>${vents}<circle cx="20" cy="${h - 18}" r="1.4" fill="#cfd3d8"/><circle cx="27" cy="${h - 18}" r="1.4" fill="#cfd3d8"/><circle cx="34" cy="${h - 18}" r="1.4" fill="#cfd3d8"/><circle cx="41" cy="${h - 18}" r="1.4" fill="#cfd3d8"/><rect x="${w - 36}" y="${h - 20}" width="22" height="4" rx="2" fill="${ASUS.red}"/>`);
 };
+
 const asustorSvg = (m) => {
   const n = asustorBays(m);
   if (/^FS/.test(m)) return asustorSlab(/^FS6712/.test(m));
@@ -2983,6 +2828,7 @@ const asustorSvg = (m) => {
   if (/^AS(33|40|52|53|54)\d{2}/.test(m)) return asustorGlossy(n);
   return asustorTrays(n);
 };
+
 const nasSvg = (model, brand) => {
   const m = String(model || "").toUpperCase().replace(/\s+/g, "");
   // FS is both a Synology and an ASUSTOR prefix (FS6706T): the discovered brand decides.
@@ -2997,12 +2843,12 @@ const nasSvg = (model, brand) => {
   const dxp = m.match(/^DXP(\d)\d{3}/);
   return towerSvg(dxp ? +dxp[1] : 4, PALETTES.dxp);
 };
-// `image` option: a URL is used as is, anything else is a model name; by default the model reported
-// by the integration decides, and the discovered brand backs up an unrecognized model string.
+
 const nasPicture = (image, model, brand) =>
   /^(https?:|\/|data:)/.test(image || "") ? image : `data:image/svg+xml,${encodeURIComponent(nasSvg(image || model, brand))}`;
 
 const BRAND_NAMES = { ugreen: "UGREEN", synology: "Synology", qnap: "QNAP", asustor: "ASUSTOR", unraid: "Unraid", unraid_agent: "Unraid" };
+
 const BRAND_SITES = {
   ugreen: "https://nas.ugreen.com",
   synology: "https://www.synology.com",
@@ -3011,68 +2857,50 @@ const BRAND_SITES = {
   unraid: "https://unraid.net",
   unraid_agent: "https://unraid.net",
 };
-// Only web addresses become links (a configuration_url can also be a homeassistant:// path).
+
 const webUrl = (u) => (/^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : null);
-// The NAS web interface: the configuration_url of the NAS device in the device registry (set by the
-// UGREEN NAS and Synology DSM integrations, the "Visit" link of the device page), found from any of
-// its entities through the device's root (pools, volumes and disks are child devices).
+
 const deviceUrl = (hass, nas) => {
   if (nas.info?.url) return webUrl(nas.info.url);
   const id = Object.values(nas.scalars)[0];
   const deviceId = id && hass.entities?.[id]?.device_id;
   return deviceId ? webUrl(rootDevice(hass, deviceId, hass.entities[id].platform)?.configuration_url) : null;
 };
-// Picture choices of the editor: sorted by brand, then by model (numbers in natural order), each
-// label prefixed with its brand; the value stays the bare model name.
-const modelOptions = () =>
-  Object.keys(NAS_MODELS)
-    .sort((a, b) => BRAND_NAMES[a].localeCompare(BRAND_NAMES[b], "en", { sensitivity: "base" }))
-    .flatMap((b) =>
-      [...NAS_MODELS[b]]
-        .sort((x, y) => x.localeCompare(y, "en", { numeric: true, sensitivity: "base" }))
-        .map((m) => ({ value: m, label: `${BRAND_NAMES[b]} ${m}` }))
-    );
-// Header icon: the round NAS icon of the project page on the showcase site, in the status colour.
+
 const NAS_ICON = "M4,5C2.89,5 2,5.89 2,7V17C2,18.11 2.89,19 4,19H20C21.11,19 22,18.11 22,17V7C22,5.89 21.11,5 20,5H4M4.5,7A1,1 0 0,1 5.5,8A1,1 0 0,1 4.5,9A1,1 0 0,1 3.5,8A1,1 0 0,1 4.5,7M7,7H20V17H7V7M8,8V16H11V8H8M12,8V16H15V8H12M16,8V16H19V8H16M9,9H10V10H9V9M13,9H14V10H13V9M17,9H18V10H17V9Z";
-// Brand logo as a badge on the icon, on a white tile, embedded (no network): the UGREEN mark as SVG, the Synology and
-// QNAP marks as 48 px PNG (images/synology.png, images/qnap.png scaled down).
+
 const BRAND_LOGOS = {
   synology: "data:image/png;base64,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",
   qnap: "data:image/png;base64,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",
 };
-// ASUSTOR: the mark of the Dashboard Icons collection (images/asustor.svg), embedded like the others.
+
 BRAND_LOGOS.asustor = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22800%22%20height=%22800%22%20viewBox=%220%200%201024%201024%22%3E%3Ccircle%20cx=%22512%22%20cy=%22512%22%20r=%22512%22%20style=%22fill:%230052a4%22/%3E%3Cpath%20d=%22M240.3%20511.7h-16.9c-3%200-6%201.1-8.9%203.1-2.9%202.1-4.5%204.6-5%207.5l-1.4%208.7c-.6%203.9.6%207.5%203.7%2010.6%203%203.2%206.6%204.8%2010.6%204.8h11.9zm32.2-18.8-11.9%2071.4H208c-8.1%200-15-2.8-20.6-8.5-5.6-5.6-8.5-12.5-8.5-20.6%200-1.2.1-2.6.4-4.3l2.2-13.4c4.3-15.4%2013.8-23%2028.4-23h33.7c.7-4.4-.4-8.4-3.4-12.1s-6.7-5.5-11.2-5.5h-32.2l2.8-16.9h44.1c7.8%200%2014.6%202.8%2020.3%208.5%205.7%205.6%208.6%2012.4%208.6%2020.2.1%201.9%200%203.3-.1%204.2m109.9-33.1-3%2016.9h-45.8c-8%200-12.7%203.9-14.1%2011.8l35.8%2021.8q14.1%208.55%2014.1%2024.6c0%209.4-3.5%2017-10.4%2022.6-5.6%204.5-11.9%206.8-18.7%206.8H278l2.8-17.8h45.8c8.2%200%2013.1-4.2%2014.6-12.6l-36.3-20.2c-9.3-5.2-13.9-13.2-13.9-23.9q0-12.9%208.1-21.3c5.4-5.6%2012.4-8.5%2020.9-8.5h62.4zm104.2%200-13.7%2080.8c-1.2%206.5-4.6%2012.1-10.2%2016.7s-11.8%207-18.4%207H416c-8.1%200-15-2.8-20.5-8.2-5.6-5.5-8.3-12.3-8.3-20.4%200-1.6.2-3.3.4-5l11.7-70.8h29L417%20529.5c-.2.9-.3%201.7-.3%202.6%200%204.2%201.4%207.6%204.3%2010.3s6.4%204%2010.6%204c7.8%200%2012.4-4%2013.7-12.1l12-74.5zm99.8%200-3%2016.9H542c-8%200-12.7%203.9-14.1%2011.8l35.8%2021.8q14.1%208.55%2014.1%2024.6c0%209.4-3.5%2017-10.4%2022.6-5.6%204.5-11.9%206.8-18.7%206.8h-62.3l2.8-17.8H535c8.2%200%2013.1-4.2%2014.5-12.6l-36.3-20.2c-9.3-5.2-13.9-13.2-13.9-23.9%200-8.6%202.7-15.7%208.2-21.3%205.4-5.6%2012.4-8.5%2020.9-8.5h58zm79.5%200-3%2016.9h-29.3l-8.6%2052.7c0%20.9-.1%201.7-.1%202.6%200%203.9%201.4%207.3%204.4%2010.1q4.35%204.2%2010.2%204.2h11.7l-2.8%2017.8h-23.7c-8.1%200-15-2.8-20.5-8.5-5.6-5.6-8.4-12.5-8.4-20.6%200-1.8.2-3.5.4-5.2l14.8-87.7h28.6l-2.9%2017.6h29.2zm90.5%208.3c-5.7-5.5-12.5-8.3-20.5-8.3h-28.2c-6.8%200-13%202.1-18.5%206.2-5.5%204.2-8.8%209.6-10%2016.3l-7.8%2047.5c-.3%201.7-.4%203.5-.4%205.2%200%208.1%202.8%2015%208.4%2020.6s12.4%208.5%2020.5%208.5h27.8c6.9%200%2013.2-2.4%2018.8-7.2s8.9-10.6%2010.1-17.4l8-46.2c.3-1.6.5-3.3.5-5.2-.1-7.8-3-14.5-8.7-20m-12.3%2025.2-6.9%2040.6c-1.4%208.4-6.3%2012.6-14.4%2012.6-4.1%200-7.5-1.3-10.3-3.9s-3.8-5.8-3.8-9.9c0-.9.3-3%20.3-3l6.7-40.6c1.3-8%205.8-12%2013.4-12%204.5%200%2010.3.7%2013.5%203.8%203.1%203.2%202.2%207.9%201.5%2012.4m101-33.5-2.9%2016.9h-17q-12.45%200-14.4%2012.3L799%20564.3h-28.8l13.2-81.4c1-6.7%204.3-12.3%209.9-16.6s11.8-6.5%2018.6-6.5z%22%20style=%22fill:%23fff%22/%3E%3C/svg%3E";
-// Unraid: the mark of the Dashboard Icons collection (images/unraid.svg), embedded like the others; both Unraid
-// integrations show it.
+
 BRAND_LOGOS.unraid = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20xml:space=%22preserve%22%20viewBox=%220%20108.3%20512%20295.4%22%3E%3ClinearGradient%20id=%22a%22%20x1=%2291.058%22%20x2=%22420.942%22%20y1=%2293.45%22%20y2=%22423.333%22%20gradientTransform=%22matrix%281%200%200%20-1%200%20514.2%29%22%20gradientUnits=%22userSpaceOnUse%22%3E%3Cstop%20offset=%220%22%20style=%22stop-color:%23e32929%22/%3E%3Cstop%20offset=%221%22%20style=%22stop-color:%23ff8d30%22/%3E%3C/linearGradient%3E%3Cpath%20d=%22M243.3%20181.9h24.9v147.8h-24.9zM24.9%20329.7H0V181.9h24.9zm96.8%2017.6h24.9v56.4h-24.9zM60.6%20284h24.9v91.3H60.6zm121.7%200h24.9v91.3h-24.9zm304.8-102.1H512v147.8h-24.9zm-96.8-17.2h-24.9v-56.4h24.9zm61.1%2062.9h-24.9v-91h24.9zm-122.1%200h-24.9v-91h24.9z%22%20style=%22fill:url%28%23a%29%22/%3E%3C/svg%3E";
+
 BRAND_LOGOS.unraid_agent = BRAND_LOGOS.unraid;
+
 const UGREEN_LOGO = `<svg viewBox="31.54 11.44 86.93 129.63"><defs><linearGradient id="ug-logo" x1="75" y1="10.18" x2="75" y2="137.54" gradientUnits="userSpaceOnUse">
   <stop offset="0" stop-color="#02f2a6"/><stop offset="1" stop-color="#001509"/></linearGradient></defs>
   <path fill="url(#ug-logo)" d="M36.21,56.43c8.12,16.43,15.61,13.88,24.28,29.62V39.6c0-15.55-12.96-28.15-28.95-28.15v26.39c.26,5.25,.53,10.23,4.67,18.6Zm24.28,78.24v-24.2c.16-12.01-7.13-26.61-16.7-33.75-3.94-3.35-8-6.82-12.25-14.49v37.98c0,19.49,13.67,36.08,32.41,40.86-2.09-1.4-3.45-3.74-3.45-6.39ZM118.46,37.83V11.44c-15.99,0-28.95,12.6-28.95,28.15v46.45c4.25-7.68,8.31-11.15,12.26-14.5,9.57-7.12,16.86-21.77,16.7-33.72Zm-32.41,103.22c18.74-4.77,32.41-21.37,32.41-40.86,0,0,0-37.98,0-37.98-4.25,7.67-8.31,11.14-12.25,14.49-9.61,7.16-16.85,21.76-16.7,33.75v24.2c0,2.65-1.37,4.99-3.45,6.39Z"/></svg>`;
+
 const brandBadge = (brand) =>
   `<span class="badge">${
     BRAND_LOGOS[brand] ? `<img src="${BRAND_LOGOS[brand]}" alt="">` : UGREEN_LOGO
   }</span>`;
+
 const headerIcon = (cls, brand) =>
   `<span class="logo ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${NAS_ICON}"/></svg>${brand ? brandBadge(brand) : ""}</span>`;
 
-// ---------------------------------------------------------------------------
-// Illustrated header: the NAS drawing of the card, big, on a server-room wall, a concrete strip at the bottom.
-// ---------------------------------------------------------------------------
-
-// Night picture: forced by illustration_theme, else Home Assistant's dark mode alone (a light theme keeps the day
-// picture after sunset).
 const nasIsNight = (hass, config) => {
   const theme = config?.illustration_theme;
   if (theme === "night") return true;
   if (theme === "day") return false;
   return !!hass?.themes?.darkMode;
 };
-// The scene is 200 × 80; the NAS stands on the strip at its right, as big as its box allows (a tower up to 52 high,
-// a flat or rackmount model up to 140 wide).
+
 const NAS_ART_BOX = { right: 194, w: 140, h: 52 };
-// The card's drawing inlined in the scene, so its drive LEDs take the status colour: its ids get the card's suffix
-// (several cards on a page never share a gradient), its green LEDs the class the stylesheet colours and blinks.
+
 const nasArt = (svg, uid) => {
   const [, , vw, vh] = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? "0 0 100 100").split(/\s+/).map(Number);
   const k = Math.min(NAS_ART_BOX.w / vw, NAS_ART_BOX.h / vh);
@@ -3084,13 +2912,12 @@ const nasArt = (svg, uid) => {
     .replace(/^<svg\b[^>]*?viewBox="([^"]+)"[^>]*>/, (_m, vb) => `<svg class="nas-art" viewBox="${vb}" x="${NAS_ART_BOX.right - w}" y="${80 - h}" width="${w}" height="${h}">`);
   return { body, x: NAS_ART_BOX.right - w, y: 80 - h, w };
 };
-// A picture given as a URL keeps its own file, fitted in the same box.
+
 const nasArtImage = (href) => ({
   body: `<image class="nas-art" href="${esc(href)}" x="${NAS_ART_BOX.right - NAS_ART_BOX.w}" y="${80 - NAS_ART_BOX.h}" width="${NAS_ART_BOX.w}" height="${NAS_ART_BOX.h}" preserveAspectRatio="xMaxYMax meet"/>`,
   x: NAS_ART_BOX.right - NAS_ART_BOX.w / 2, y: 80 - NAS_ART_BOX.h, w: NAS_ART_BOX.w / 2,
 });
-// The wall's network: a data cable coming down from the cable tray into a small switch, then along the wall to the
-// NAS (flowing while it is online), the switch's LEDs and an alert mark at the NAS's top left corner (clear of the zoom button) in the status colour.
+
 const nasScene = (uid, art, state) => {
   const end = art ? Math.max(60, art.x + 6) : 120;
   const alert = art && (state === "warn" || state === "crit")
@@ -3099,13 +2926,8 @@ const nasScene = (uid, art, state) => {
   return `<svg class="scene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><defs><radialGradient id="nas-glow-${uid}"><stop offset="0" class="glow-c glow-in"/><stop offset="1" class="glow-c" stop-opacity="0"/></radialGradient></defs><ellipse cx="${art ? (art.x + art.w / 2).toFixed(1) : 150}" cy="50" rx="62" ry="34" fill="url(#nas-glow-${uid})"/><path class="wire" d="M10 8 V40"/><path class="flow" d="M10 8 V40"/><path class="wire" d="M29 36 V75 H${end.toFixed(1)}"/><path class="flow" d="M29 36 V75 H${end.toFixed(1)}"/><rect class="box" x="18" y="20" width="22" height="16" rx="2"/><circle class="led" cx="24" cy="28" r="1.4"/><circle class="led" cx="29" cy="28" r="1.4"/><circle class="led" cx="34" cy="28" r="1.4"/>${art ? `<g class="device">${art.body}</g>` : ""}${alert}</svg>`;
 };
 
-// ---------------------------------------------------------------------------
-// Entity discovery
-// ---------------------------------------------------------------------------
-
-// Entity ids end with the sensor key, optionally followed by "_<n>" when Home Assistant
-// had to de-duplicate the id (e.g. sensor.ugreen_nas_cpu_usage_2).
 const SFX = "(?:_\\d+)?$";
+
 const SCALARS = {
   name: "nas_name",
   model: "nas_model",
@@ -3126,26 +2948,29 @@ const SCALARS = {
   cpu_fan: "cpu_fan",
   update: "update_available", // "Update Available" (v2026.10.1): "True" while a newer UGOS is out.
 };
+
 const SCALAR_RE = Object.entries(SCALARS).map(([k, key]) => [k, new RegExp(`(?:^|_)${key}${SFX}`)]);
-// "Power Action: Reboot" button (integration v2026.05.1 and later). Buttons carry no UGNAS_device_id.
+
 const RE_REBOOT = new RegExp(`(?:^|_)power_action_reboot${SFX}`);
-// "Power Action: Shutdown" button, found the same way (juju35/ha-nas-card#89).
+
 const RE_SHUTDOWN = new RegExp(`(?:^|_)power_action_shutdown${SFX}`);
-// "Power Action: Wake Up" (UGREEN integration v2026.05.1+); works even when the NAS is off.
+
 const RE_WAKE = new RegExp(`(?:^|_)power_action_wake_up${SFX}`);
+
 const RE_FAN = new RegExp(`(?:^|_)device_fan_(\\d+)${SFX}`);
+
 const RE_POOL = new RegExp(`(?:^|_)pool_(\\d+)_(label|level|status|total_size|used_size|disk_count)${SFX}`);
+
 const RE_VOLUME = new RegExp(
   `(?:^|_)pool_(\\d+)_volume_(\\d+)_(label|status|health|total_size_raw|used_size_raw|available_size_raw|total_size|used_size|filesystem)${SFX}`
 );
+
 const RE_DISK = new RegExp(
   `(?:^|_)pool_(\\d+)_disk_(\\d+)_(label|model|temperature|status|power_on_hours|size|type|slot)${SFX}`
 );
 
 const _cache = new Map();
 
-/** List the NAS of every supported integration: UGREEN (UGNAS_device_id values) first, then the
- * NAS devices of the registry integrations (Synology DSM, QNAP). */
 const listNas = (hass) => {
   const ids = new Map();
   // The editor renders on every hass change: go through the registry-backed candidates
@@ -3166,13 +2991,10 @@ const listNas = (hass) => {
   return list;
 };
 
-// Candidate entity ids: the entities of the integration in the entity registry (plus entries whose
-// platform is unknown), cached on the registry object (replaced only when it changes), not on
-// hass.states, replaced on every state change. The cached list may be empty: on an install without
-// the UGREEN integration (Synology/QNAP only) no state is a candidate, instead of scanning every
-// state on each state change. Only without a usable registry is every state a candidate.
 const UGNAS_PLATFORM = "ugreen";
+
 let _registry = { entities: null, ids: [] };
+
 const candidateIds = (hass) => {
   if (hass.entities && _registry.entities !== hass.entities) {
     const entries = Object.entries(hass.entities);
@@ -3185,10 +3007,6 @@ const candidateIds = (hass) => {
   return hass.entities && _registry.ids ? _registry.ids : Object.keys(hass.states);
 };
 
-// Entity ids carrying UGNAS_device_id right now, re-read from the states on each call. HA leaves the
-// attribute out while an entity is unavailable or restored at startup, so the list follows the attribute
-// as it goes and comes back, and a result computed while an entity was missing is never reused once it
-// is back.
 const ugnasIds = (hass) => {
   const states = hass.states;
   return candidateIds(hass)
@@ -3196,11 +3014,6 @@ const ugnasIds = (hass) => {
     .sort();
 };
 
-/**
- * Map the entities of one UGREEN NAS to a structured object of entity ids. The result is cached on
- * the list of UGREEN NAS entity ids that currently carry the attribute, so the regex matching only
- * runs again when that list changes. An empty result (no NAS found) is not cached.
- */
 const discoverUgreen = (hass, nasId) => {
   const all = ugnasIds(hass);
   const reboots = rebootIds(hass);
@@ -3256,16 +3069,13 @@ const discoverUgreen = (hass, nasId) => {
   return offlineUgreen(hass, nasId) || nas;
 };
 
-// UGREEN power buttons among the integration's entities: reboot (RE_REBOOT), shutdown (RE_SHUTDOWN).
 const buttonIds = (hass, re) =>
   candidateIds(hass)
     .filter((id) => id.startsWith("button.") && hass.states[id] && re.test(id.slice(7)))
     .sort();
+
 const rebootIds = (hass) => buttonIds(hass, RE_REBOOT);
 
-// The reboot (or shutdown) button of one UGREEN NAS. Buttons carry no UGNAS_device_id: the button is the one on the NAS's
-// device in the registry, else the one named after the NAS's entity prefix (UGNAS_device_id is that prefix),
-// else the only one of a single-NAS install.
 const ugreenReboot = (hass, nas, all, reboots) => {
   if (!reboots.length) return undefined;
   const root = (id) => rootDevice(hass, hass.entities?.[id]?.device_id, hass.entities?.[id]?.platform)?.id;
@@ -3280,16 +3090,12 @@ const ugreenReboot = (hass, nas, all, reboots) => {
   return single && reboots.length === 1 && !(nasRoot && root(reboots[0])) ? reboots[0] : undefined;
 };
 
-// Last mapping found for each UGREEN NAS (and for the default NAS under ""). When the integration's
-// coordinator fails (NAS rebooting or unreachable), every entity turns unavailable and Home Assistant
-// drops UGNAS_device_id from it, so nothing carries the NAS id any more: the last mapping is served
-// again, the card then shows its values as unavailable instead of a setup warning. Only while the
-// mapped entities still in the states are all UGREEN candidates of the registry and none of them
-// carries the attribute (a NAS id found elsewhere, or a removed integration, is not served from here).
 const _lastGood = new Map();
-// Last known text of the name and label entities, by entity id (see NasCard._text).
+
 const _lastText = new Map();
+
 const NO_VALUE = new Set(["unavailable", "unknown"]);
+
 const mappedIds = (nas) => {
   const ids = [...Object.values(nas.scalars), ...Object.values(nas.fans)];
   for (const pool of Object.values(nas.pools)) {
@@ -3298,6 +3104,7 @@ const mappedIds = (nas) => {
   }
   return ids;
 };
+
 const offlineUgreen = (hass, nasId) => {
   const nas = _lastGood.get(nasId || "");
   if (!nas) return null;
@@ -3307,24 +3114,12 @@ const offlineUgreen = (hass, nasId) => {
   return offline ? nas : null;
 };
 
-// ---------------------------------------------------------------------------
-// Entity discovery — registry integrations (Synology DSM, QNAP)
-// ---------------------------------------------------------------------------
-//
-// These integrations tag no attribute on their states: their entities are found through the entity
-// registry (platform), typed by their language-independent translation_key, and grouped per NAS
-// through the device registry. Synology attaches volumes and disks to child devices of the NAS;
-// QNAP keeps everything on one device and tells volumes and drives apart in the entity names.
-
 const REGISTRY_PLATFORMS = { synology: "synology_dsm", qnap: "qnap", asustor: "asustor", unraid: "unraid", unraid_agent: "unraid_management_agent" };
-// Unraid through its two integrations: "Unraid" (GraphQL API, domain unraid) and "Unraid Management Agent" (the
-// agent plugin, domain unraid_management_agent). Both keep the server on one device and tell the disks and network
-// interfaces apart in the entity names (the agent also in a disk_name attribute).
+
 const UNRAID_BRANDS = new Set(["unraid", "unraid_agent"]);
-// Brands whose volumes, disks and network interfaces are child devices of the NAS device.
+
 const CHILD_DEVICE_BRANDS = new Set(["synology", "asustor"]);
 
-// NAS-level translation_key → scalar slot.
 const SYNO_SCALARS = {
   cpu_total_load: "cpu_usage",
   memory_real_usage: "ram_usage",
@@ -3334,6 +3129,7 @@ const SYNO_SCALARS = {
   network_up: "lan_up",
   network_down: "lan_down",
 };
+
 const QNAP_SCALARS = {
   cpu_usage: "cpu_usage",
   cpu_temp: "cpu_temp",
@@ -3344,8 +3140,7 @@ const QNAP_SCALARS = {
   status: "server_status",
   uptime: "boot",
 };
-// ASUSTOR (ha-asustor, SNMP): fan_speed / fan_speed_n and cpu_temperature(_n) / system_temperature(_n) are handled by
-// their prefix (the "_n" variants exist when the NAS has several fans or sensors); the update entity is its "adm" one.
+
 const ASUSTOR_SCALARS = {
   cpu_usage: "cpu_usage",
   memory_usage: "ram_usage",
@@ -3354,9 +3149,9 @@ const ASUSTOR_SCALARS = {
   uptime: "runtime",
   cpu_model: "cpu_model",
 };
+
 const ASUSTOR_TEMPS = { cpu_temperature: "cpu_temp", system_temperature: "sys_temp" };
-// Unraid (both integrations): server translation_key → scalar slot. The array state (GraphQL) or the agent's system
-// status is the server status; the agent's buttons and Unraid OS update are the power buttons and the update.
+
 const UNRAID_SCALARS = {
   cpu_usage: "cpu_usage",
   cpu_temperature: "cpu_temp",
@@ -3371,17 +3166,17 @@ const UNRAID_SCALARS = {
   system_shutdown: "shutdown",
   unraid_os: "update",
 };
-// Unraid disks and network interfaces: the entities of one disk or interface are joined on its name.
+
 const UNRAID_DISK_KEYS = { disk_usage: "usage", disk_temperature: "temperature", disk_health: "smart" };
+
 const UNRAID_RATES = { network_interface_rx: "lan_down", network_interface_tx: "lan_up", network_rx: "lan_down", network_tx: "lan_up" };
-// Size attributes of the Unraid array and disk sensors ("3.6 TB", binary units), by integration.
+
 const UNRAID_SIZE_ATTRS = {
   total: ["total", "total_capacity", "total_size"],
   used: ["used", "used_space", "used_size"],
   free: ["free", "free_space", "free_size"],
 };
 
-// Volume and disk translation_key → per-device slot (Synology prefixes volume_/disk_, QNAP volume_/drive_).
 const VOLUME_KEYS = {
   volume_percentage_used: "used_pct",
   volume_size_used: "used_size",
@@ -3396,6 +3191,7 @@ const VOLUME_KEYS = {
   volume_raid_level: "level",
   volume_filesystem: "filesystem",
 };
+
 const DISK_KEYS = {
   disk_temp: "temperature",
   disk_status: "status",
@@ -3409,22 +3205,19 @@ const DISK_KEYS = {
   disk_health: "smart",
   disk_size: "size",
 };
-// ASUSTOR: translation_key of the rates of a network interface (a child device) → network tile.
+
 const ASUSTOR_RATES = { if_receive_rate: "lan_down", if_transmit_rate: "lan_up" };
-// Default object id of Synology's translation-key-less temperature sensors ("…_temperature", or
-// "…_temp" in older installs), de-duplicated or not.
+
 const TEMP_ID_RE = /_temp(?:erature)?(?:_\d+)?$/;
 
-// Registry lookups are cached on the registry objects, which Home Assistant replaces whenever an
-// entity or a device changes (the states are read again on every discovery through the mapped ids).
 let _registries = { entities: null, devices: null, cache: new Map() };
+
 const registryCache = (hass) => {
   if (_registries.entities !== hass.entities || _registries.devices !== hass.devices)
     _registries = { entities: hass.entities, devices: hass.devices, cache: new Map() };
   return _registries.cache;
 };
 
-// Devices hosting entities of one platform (cached with the registries).
 const platformDevices = (hass, platform) => {
   const cache = registryCache(hass);
   const key = `devices\n${platform}`;
@@ -3436,11 +3229,6 @@ const platformDevices = (hass, platform) => {
   return cache.get(key);
 };
 
-// Root device of the NAS: up the via_device chain while the parent belongs to the same integration.
-// Other integrations link devices too (#74: FRITZ!Box Tools puts network clients, the NAS merged in
-// by its MAC address, behind the mesh repeater they go through; the merged NAS device then carries
-// the FRITZ!Box config entry as well). A parent hosting no entity of the platform is another
-// integration's device and ends the chain.
 const rootDevice = (hass, id, platform) => {
   let d = hass.devices?.[id];
   for (let i = 0; d?.via_device_id && i < 4; i++) {
@@ -3451,25 +3239,23 @@ const rootDevice = (hass, id, platform) => {
   return d;
 };
 
-// Home Assistant device id (registry key), never shown as a label.
 const DEVICE_ID_RE = /^[0-9a-f]{32}$/;
 
 const naturalOrder = (a, b) => a.localeCompare(b, "en", { numeric: true });
 
-// `nas` option of a Synology DSM or QNAP NAS: the name of its device (as shown in Home Assistant,
-// renamed or not), readable in the YAML; the device id only when another NAS has the same name.
-// Device ids written by earlier versions are still read.
 const deviceName = (d) => String(d?.name_by_user || d?.name || "").trim();
+
 const sameName = (a, b) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
+
 const allRegistryRoots = (hass) => Object.keys(REGISTRY_PLATFORMS).flatMap((b) => [...registryRoots(hass, b).keys()]);
+
 const registryNasValue = (hass, rootId) => {
   const name = deviceName(hass.devices[rootId]);
   if (!name) return rootId;
   const twins = allRegistryRoots(hass).filter((id) => sameName(deviceName(hass.devices[id]), name));
   return twins.length === 1 ? name : rootId;
 };
-// `nas` value of a discovered NAS (UGREEN: its UGNAS_device_id).
-const nasValue = (hass, nas) => (nas.nasId && nas.brand !== "ugreen" ? registryNasValue(hass, nas.nasId) : nas.nasId);
+
 const resolveRoot = (hass, byRoot, nas) => {
   if (byRoot.has(nas)) return nas;
   const want = String(nas).trim();
@@ -3477,7 +3263,6 @@ const resolveRoot = (hass, byRoot, nas) => {
   return named.length === 1 ? named[0] : null;
 };
 
-/** The NAS of one registry integration: root device id → sorted entity ids (NAS and child devices). */
 const registryRoots = (hass, brand) => {
   const cache = registryCache(hass);
   const key = `roots\n${brand}`;
@@ -3499,9 +3284,6 @@ const registryRoots = (hass, brand) => {
   return byRoot;
 };
 
-// The specific volume or drive of a QNAP entity only shows in its name, where the integration
-// inserts it ({monitor_device}): the words an entity does not share with the others of its
-// translation_key group are that insert, whatever the language.
 const monitorOf = (names, i) => {
   if (names.length < 2) return "";
   const words = names.map((n) => String(n || "").split(/\s+/));
@@ -3512,17 +3294,15 @@ const monitorOf = (names, i) => {
   while (b < w.length - a && words.every((o) => o[o.length - 1 - b] === w[w.length - 1 - b])) b++;
   return w.slice(a, w.length - b).join(" ");
 };
-// Trailing parenthesized insert of an entity name (QNAP volume names), doubling as the label.
+
 const parenOf = (name) => (String(name || "").match(/\(([^()]*)\)[^()]*$/) || [])[1] ?? null;
-// Trailing parenthesized part of a device name ("hostname (Volume 1)" → "Volume 1").
-// Without that part, the device name itself, never the device id (#74).
+
 const deviceLabel = (name) => (String(name || "").match(/\(([^()]*)\)\s*$/) || [])[1] ?? (String(name || "").trim() || undefined);
 
 const set = (obj, k, id) => {
   if (!(k in obj)) obj[k] = id;
 };
 
-/** Map the entities of one Synology DSM or QNAP NAS to the structure the cards render. */
 const discoverRegistry = (hass, brand, nasId) => {
   const cache = registryCache(hass);
   const key = `${brand}\n${nasId || ""}`;
@@ -3654,9 +3434,6 @@ const discoverRegistry = (hass, brand, nasId) => {
   return nas;
 };
 
-/** Map the entities of one NAS, whatever its integration: the UGREEN integration first (its
- * entities carry the attribute), then the registry integrations; a configured nas picks
- * whichever integration knows it. */
 const discover = (hass, nasId) => {
   const ugreen = discoverUgreen(hass, nasId);
   if (ugreen.nasId) return ugreen;
@@ -3667,7 +3444,6 @@ const discover = (hass, nasId) => {
   return ugreen;
 };
 
-/** Compute used/total bytes of a volume from the raw sensors (fallback to the human ones). */
 const volumeUsage = (hass, vol) => {
   const st = (k) => vol[k] && hass.states[vol[k]];
   let total = toBytes(st("total_size_raw")) ?? toBytes(st("total_size"));
@@ -3697,23 +3473,17 @@ const volumeUsage = (hass, vol) => {
   return { total, used, pct };
 };
 
-// Same values, compared by identity: used to skip a render when nothing the card shows has changed.
 const sameSig = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
 
-// Patch the shadow DOM in place from the new HTML: nodes whose tag is unchanged are kept, so keyboard
-// focus, hover, embedded pictures and CSS transitions survive an update, and only the changed text and
-// attributes are written. Rows of a list carry a data-key (their entity or row id) and are matched by it,
-// wherever they moved, so a focused row keeps its own data when the list is reordered (a node matched by
-// position would be rewritten with the row taking its place, and Enter would act on that row). Nodes
-// without a data-key are matched by position.
 const patchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
+
 const sameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
-// Moves a kept node. moveBefore (where supported) keeps its focus; insertBefore drops it, which is safe:
-// Enter then does nothing rather than act on another row.
+
 const place = (parent, node, ref) => {
   if (node === ref) return;
   try {
@@ -3723,6 +3493,7 @@ const place = (parent, node, ref) => {
   }
   parent.insertBefore(node, ref);
 };
+
 const patchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -3750,7 +3521,7 @@ const patchChildren = (cur, next) => {
   });
   while (cur.childNodes.length > fresh.length) cur.removeChild(cur.lastChild);
 };
-// The whole width of an element's text, in fractional pixels, even when it is cut with an ellipsis.
+
 const textWidth = (el) => {
   const range = document.createRange();
   range.selectNodeContents(el);
@@ -3758,6 +3529,7 @@ const textWidth = (el) => {
   // else a text that fits would read up to a pixel too wide.
   return Math.max(range.getBoundingClientRect().width, el.scrollWidth > el.clientWidth ? el.scrollWidth : el.getBoundingClientRect().width);
 };
+
 const morph = (root, html) => {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
@@ -3769,17 +3541,13 @@ const fireMoreInfo = (node, entityId) => {
   node.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
 };
 
-// ---------------------------------------------------------------------------
-// Shared styles
-// ---------------------------------------------------------------------------
-
 let _nasUid = 0;
 
 const BASE_STYLE = `
   :host { --nas-accent: #00b46e; --nas-ok: var(--success-color, #43a047); --nas-warn: var(--warning-color, #ffa600); --nas-crit: var(--error-color, #db4437);
           --nas-na: var(--disabled-text-color, #9e9e9e); }
   /* The card is the container of the width queries below (narrow header, volume rows, mini card footer). */
-  ha-card { overflow: hidden; position: relative; container-type: inline-size; container-name: nas-card; }
+  article { overflow: hidden; position: relative; container-type: inline-size; container-name: nas-card; }
   /* A size container has no width of its own content: in a parent that sizes to its content (inline-block,
      grid auto column: button-card, layout-card) the card would fall to a few pixels. This empty, zero-height
      grid gives the card a natural (max-content) width of 400 px without any minimum (its min-content width
@@ -3857,10 +3625,6 @@ const BASE_STYLE = `
   .chip.upd .icon { width: 14px; height: 14px; color: inherit; }
 `;
 
-// The illustrated header (illustration: true, the default), 90 px on both cards: the title over the server-room
-// wall at the left, the scene (200 × 80, the NAS at its right) drawn at the banner's height to the right edge,
-// the concrete strip edge to edge at the bottom. Day and night walls; the status colours the icon, the drive LEDs,
-// the switch LEDs and the glow.
 const BANNER_STYLE = `
   .header.banner { display: block; position: relative; height: 90px; padding: 0; overflow: hidden; --g: 10px;
                   /* The NAS art gives way first, so that the title and the whole status pill fit beside it. */
@@ -3932,7 +3696,6 @@ const BANNER_STYLE = `
   @container (max-width: 300px) { .banner .scene, .banner > .nas-link { display: none; } .banner .head { right: 0; } .banner:has(> .zoom) .head { padding-right: 34px; } }
 `;
 
-// In-card confirmation popup, at the top of the card so it stays in view when the card is long.
 const DIALOG_STYLE = `
   .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
               padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
@@ -3954,22 +3717,19 @@ const DIALOG_STYLE = `
   .modal button.danger:hover { background: color-mix(in srgb, var(--nas-crit) 8%, transparent); }
   .modal button.act:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
 `;
-// A click inside a dialog (more-info opened from the card, say) is not a click outside the card.
-// After the confirmation popup closes, clicks on the card are ignored for this long: the second click of a double
-// click on its button would otherwise land on what lies under it (the reboot button, which would open it again).
+
 const CONFIRM_GUARD_MS = 400;
 
 const inDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
 
-// Sparkline of a series (24 h of rates, CPU or RAM): points placed by their time over the last 24 hours, scaled from
-// 0 to `max` (100 for a percentage, values above it clamped), else to the series' peak; the line breaks where points are more than two periods apart (recorder off, NAS down). Nothing
-// under two points.
 const HIST_REFRESH = 5 * 60000;
+
 const HIST_PERIOD = 5 * 60000;
+
 const HIST_WINDOW = 864e5;
-// While the first history answer is on its way: the sparkline's box without a curve, so the card has its final height
-// from the first render and does not grow (moving the page under it) when the statistics arrive.
+
 const HIST_WAIT = Object.freeze([]);
+
 function spark(points, now = Date.now(), max = 0) {
   if (points === HIST_WAIT) return `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>`;
   if (!points || points.length < 2) return "";
@@ -3991,18 +3751,11 @@ function spark(points, now = Date.now(), max = 0) {
     .join("")}"/></svg>`;
 }
 
-// Points of a recorder statistics series: { t, v }, t at the end of the 5-minute period (start in ms, or an ISO
-// string on older Home Assistant versions), without the periods that have no mean.
 const histPoints = (rows) =>
   (rows || [])
     .map((p) => ({ t: (typeof p.start === "number" ? p.start : Date.parse(p.start)) + HIST_PERIOD, v: p.mean }))
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. The handler runs when the press and the release are both outside the card (a slider dragged out of the
-// card does not count, and a scroll cancels the pointer); keyboard clicks (no click count) still go through the click
-// event. The handler keeps its own checks (dialogs opened from the card…). `tap(ev)` is for the tests.
 const watchOutside = (card, handler) => {
   let downOutside = false;
   const outside = (ev) => !ev.composedPath().includes(card);
@@ -4034,7 +3787,6 @@ const watchOutside = (card, handler) => {
   };
 };
 
-// show_wake: false always overrides legacy MAC/target settings.
 const wakeEnabled = (config) =>
   config?.show_wake === true || (config?.show_wake !== false && Boolean(config?.wake_entity || config?.wake_mac));
 
@@ -4381,7 +4133,7 @@ class NasBase extends HTMLElement {
     return this._hass;
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     // show_title / show_subtitle: the header's title / subtitle, hidden by the stylesheet
@@ -4501,9 +4253,9 @@ class NasBase extends HTMLElement {
   // that line either, or the banner has no room for the three lines above its strip, the pill keeps its dot only
   // (.titles.dot-only, back beside the title when the dot fits there). Measured after render, in every language.
   _fitPill() {
-    // Home Assistant's <ha-card> (a Lit element) shows its content only from its first update, a microtask after it
+    // Home Assistant's <article> (a Lit element) shows its content only from its first update, a microtask after it
     // is connected: measured before, everything is 0 px wide and the pill lands on the wrong line. Fitted then.
-    const haCard = this.shadowRoot?.querySelector?.("ha-card");
+    const haCard = this.shadowRoot?.querySelector?.("article");
     if (haCard && haCard.hasUpdated === false) {
       this._pillWait ??= (haCard.updateComplete?.then ? haCard.updateComplete : new Promise((r) => requestAnimationFrame(r))).then(() => {
         this._pillWait = null;
@@ -4635,15 +4387,11 @@ class NasBase extends HTMLElement {
   }
 
   _noNas() {
-    return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(
+    return `<style>${BASE_STYLE}</style><article><div class="warning">${esc(
       this._config.nas ? `${this._t("unknown_nas")}: ${this._config.nas}` : this._t("no_nas")
-    )}</div></ha-card>`;
+    )}</div></article>`;
   }
 }
-
-// ---------------------------------------------------------------------------
-// Full card
-// ---------------------------------------------------------------------------
 
 const ring = (pct, cls) => {
   const r = 26;
@@ -4742,14 +4490,11 @@ const FULL_STYLE = `
   }
 `;
 
-// An IPv4 or IPv6 address, or a dotted host name ("nas.home.lan"): what a Ping sensor's device or attribute is
-// recognised as an address by. A plain name ("My NAS") is not one.
 const HOST_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[\da-f]*:[\da-f:]+|(?=[a-z\d-]*[a-z])[a-z\d-]+(?:\.[a-z\d-]+)+)$/i;
 
-// RAID states (not crit) that still mean the volume lost its redundancy or is abnormal: the health shield turns red.
 const RAID_ALERT_KEYS = new Set(["raid_rebuilding", "raid_repairing", "status_problem"]);
 
-class NasCard extends NasBase {
+class NasView extends NasBase {
   constructor() {
     super();
     // Information section (#122): folded by default, unfolded by its toggle, folded again by a click outside the card
@@ -4783,24 +4528,8 @@ class NasCard extends NasBase {
     this._update(this._sig);
   }
 
-  static getConfigElement() {
-    return document.createElement("nas-card-editor");
-  }
-
-  static getStubConfig(hass) {
-    // The NAS this card shows without nas (the first of the editor's list).
-    const nas = hass ? nasValue(hass, discover(hass, "")) : null;
-    return nas ? { nas } : {};
-  }
-
-  getCardSize() {
-    return 8;
-  }
-
   // 9 columns: 234 px on a phone (narrower, the gauges and the tiles no longer fit).
-  getGridOptions() {
-    return { columns: 12, min_columns: 9 };
-  }
+
 
   _render() {
     const nas = discover(this._hass, this._config.nas);
@@ -4817,10 +4546,10 @@ class NasCard extends NasBase {
     if (c.show_disks !== false) parts.push(this._disks(nas));
     if (c.show_fans !== false) parts.push(this._fans(nas));
     return `<style>${BASE_STYLE}${FULL_STYLE}${NET_STYLE}${this._config.illustration === false ? "" : BANNER_STYLE}</style>
-      <ha-card>
+      <article>
         ${this._header(nas)}
         <div class="content">${parts.filter(Boolean).join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 
   _gauge(id, label, icon, value, display, cls, hist = null) {
@@ -5167,11 +4896,6 @@ class NasCard extends NasBase {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Mini card
-// ---------------------------------------------------------------------------
-
-// Download / upload tiles with their 24 h curve: the network section of the full card, the rates row of the mini card.
 const NET_STYLE = `
   .net { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .tile { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px;
@@ -5191,474 +4915,6 @@ const NET_STYLE = `
   @container (max-width: 260px) { .net { grid-template-columns: minmax(0, 1fr); } }
 `;
 
-const MINI_STYLE = `
-  .nas { height: 44px; width: auto; flex: none; max-width: 35%; object-fit: contain; }
-  .nas-link { max-width: 35%; }
-  /* The status shows in the footer. */
-  .trow > .chip { display: none; }
-  .name { font-size: 16px; }
-  .content { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  /* One label column for all the rows, as wide as the longest label (subgrid); without subgrid, the fixed columns. */
-  .metrics { display: grid; grid-template-columns: 18px minmax(64px, max-content) minmax(0, 1fr) 56px; gap: 8px; }
-  .metric { grid-column: 1 / -1; display: grid; grid-template-columns: 18px 64px 1fr 56px; grid-template-columns: subgrid;
-            align-items: center; gap: 8px; font-size: 13px; }
-  .metric > span:first-of-type { white-space: nowrap; }
-  .metric .icon { color: var(--secondary-text-color); }
-  .metric .v { text-align: right; font-weight: 500; }
-  /* 24 h curve of the CPU and RAM rows, behind the bar only: it never crosses the label or the value. */
-  .metric { position: relative; isolation: isolate; }
-  .metric .spark { position: absolute; grid-area: 1 / 3 / 2 / 4; inset: -3px 0; width: 100%; height: calc(100% + 6px); z-index: -1; pointer-events: none; }
-  /* The items wrap rather than truncate the status when they do not fit on one line. */
-  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; }
-  .foot span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
-  .foot > span { flex: none; }
-  .foot > [data-key="status"] { flex: 0 1 auto; min-width: 0; overflow: hidden; }
-  .foot > [data-key="network"] { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; column-gap: 8px; }
-  .foot .txt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .foot .icon { width: 14px; height: 14px; }
-  .foot > .raid { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 500; color: color-mix(in srgb, var(--c) 40%, var(--primary-text-color, #212121)); }
-  .foot > .upd { flex: 0 1 auto; min-width: 0; overflow: hidden; color: color-mix(in srgb, var(--c) 40%, var(--primary-text-color, #212121)); font-weight: 500; }
-  /* Narrow mini card: the uptime goes first, then the picture. */
-  @container (max-width: 340px) { .foot [data-key="uptime"] { display: none; } }
-  @container (max-width: 220px) { .nas-link { display: none; } .header > .nas { display: none; } }
-  /* Very narrow mini card (6 columns on a phone, about 156 px): icon, bar and value; the label stays for screen
-     readers (and in the row's title). */
-  @container (max-width: 200px) {
-    .metrics { grid-template-columns: 18px minmax(0, 1fr) auto; }
-    .metric { grid-template-columns: 18px minmax(0, 1fr) auto; grid-template-columns: subgrid; position: relative; }
-    .metric > span:first-of-type { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .metric .spark { grid-area: 1 / 2 / 2 / 3; }
-  }
-`;
-
-// The mini card extends the full card: its zoom button (top right, `zoom: false` removes it) switches it to the
-// full card's content, same configuration, and back; a click anywhere outside the card brings it back too.
-class NasMiniCard extends NasCard {
-  static getConfigElement() {
-    return document.createElement("nas-mini-card-editor");
-  }
-
-  constructor() {
-    super();
-    this._zoomed = false;
-    this.shadowRoot.addEventListener("click", (ev) => this._zoomClick(ev));
-    // A click outside the card, and not in a dialog opened from it, brings it back to the compact view.
-    this._onOutside = (ev) => {
-      // The click that closed the reboot confirmation popup only closes the popup.
-      if (this._dialogClosedBy === ev) return;
-      if (this._zoomed && !ev.composedPath().includes(this) && !inDialog(ev)) this._setZoom(false);
-    };
-  }
-
-  connectedCallback() {
-    super.connectedCallback();
-    (this._onOutsideWatch ??= watchOutside(this, (ev) => this._onOutside(ev))).on();
-    // Back on the page after leaving it: rendered again in its default state.
-    this._update?.();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._onOutsideWatch?.off();
-    // Left (another dashboard view, a conditional card hidden): back to the default state, so that the card does
-    // not come back unfolded or with its popup open.
-    this._zoomed = false;
-  }
-
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 3;
-  }
-
-  getGridOptions() {
-    return this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 };
-  }
-
-  _setZoom(zoomed) {
-    this._zoomed = zoomed;
-    // Folded back to the compact view: the Information section of the zoomed view folds too.
-    if (!zoomed) this._infoOpen = false;
-    // The reboot button is only on the zoomed view: folding drops its popup.
-    if (!zoomed && this._dialog) {
-      this._dialog = null;
-      window.removeEventListener("keydown", this._onKey);
-    }
-    this._update(this._sig);
-  }
-
-  // A click on the zoom button: never a tap on anything else of the card.
-  _zoomClick(ev) {
-    if (!ev.target?.closest?.(".zoom")) return;
-    ev.stopPropagation();
-    this._setZoom(!this._zoomed);
-    // Keyboard use (Enter / Space: no click count) keeps the focus on the button, without scrolling the page.
-    if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-  }
-
-  _compactHeader() {
-    return !this._zoomed;
-  }
-
-  _zoomButton() {
-    if (this._config.zoom === false) return "";
-    const z = this._zoomed;
-    return `<button class="zoom" title="${esc(this._t(z ? "zoom_out" : "zoom_in"))}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
-  }
-
-  _metric(id, icon, label, pct, display, cls, hist = null) {
-    // Rows without an entity (the aggregated storage row) open no more-info: not focusable.
-    const act = id ? ` role="button" tabindex="0" data-entity="${id}"` : "";
-    // The title gives the label back on a very narrow card, where only the icon shows.
-    // The CPU and RAM rows draw their last 24 hours behind them, on a 0–100 % scale.
-    return `<div class="metric ${id ? "clickable " : ""}${cls}"${act} title="${esc(label)}">${id ? spark(hist?.[id], Date.now(), 100) : ""}
-      ${svgIcon(icon)}<span>${label}</span>
-      <div class="bar"><div style="width:${pct === null ? 0 : Math.max(0, Math.min(100, pct))}%"></div></div>
-      <span class="v">${display}</span>
-    </div>`;
-  }
-
-  _render() {
-    if (this._zoomed) return super._render();
-    const nas = discover(this._hass, this._config.nas);
-    if (!nas.nasId) return this._noNas();
-    const c = this._config;
-    const sc = nas.scalars;
-    const status = this._s(sc.server_status);
-    const { cpu, ram, tempId, temp, tempText } = this._vitals(sc);
-    // With their 24 h curves, the rates get the full card's tiles above the footer; without, they stay in the footer.
-    const netTiles = c.show_network !== false && c.show_history !== false && (sc.lan_down || sc.lan_up);
-    // One statistics query: the CPU and RAM rows (always shown on the compact view) and the rates' tiles.
-    const hist = this._histFor(sc, true, netTiles);
-    const rows = [];
-    rows.push(this._metric(sc.cpu_usage, ICONS.cpu, this._t("cpu"), cpu, cpu === null ? "—" : `${Math.round(cpu)}%`, this._level("cpu", cpu), hist));
-    rows.push(this._metric(sc.ram_usage, ICONS.ram, this._t("ram"), ram, ram === null ? "—" : `${Math.round(ram)}%`, this._level("ram", ram), hist));
-    if (c.show_storage !== false) {
-      let used = 0;
-      let total = 0;
-      const pcts = [];
-      for (const pool of Object.values(nas.pools))
-        for (const vol of Object.values(pool.volumes)) {
-          const u = volumeUsage(this._hass, vol);
-          // A volume whose used space is unknown is left out of both totals.
-          if (u.total && u.used !== null) {
-            total += u.total;
-            used += u.used;
-          } else if (u.pct !== null) pcts.push(u.pct);
-        }
-      // Sizes when they are known; the mean of the percentages when only those are (QNAP).
-      const pct = total ? (used / total) * 100 : pcts.length ? pcts.reduce((a, b) => a + b, 0) / pcts.length : null;
-      if (pct !== null)
-        rows.push(this._metric("", ICONS.database, this._t("storage"), pct, `${pct.toFixed(0)}%`, this._level("volume", pct)));
-    }
-    // Temperature after the storage, as on the System Monitor mini card.
-    rows.push(
-      this._metric(tempId, ICONS.temp, this._t("temperature"), temp, tempText, this._level("temperature", temp))
-    );
-    const foot = [];
-    if (status) {
-      // The full text in title and aria-label too: on a narrow card, the visible one may be truncated.
-      const text = esc(this._statusText(status, nas.brand));
-      foot.push(
-        `<span class="clickable ${this._statusClass(nas, status)}" role="button" tabindex="0" data-key="status" data-entity="${status.entity_id}" title="${text}" aria-label="${text}"><span class="dot"></span>&nbsp;<span class="txt">${text}</span></span>`
-      );
-    }
-    // A RAID that is not healthy (degraded, rebuilding…): the worst one, in its colour, opening its entity.
-    const worst = this._worstRaid(nas);
-    if (worst) {
-      const r = worst;
-      const text = esc(`${r.level || "RAID"} · ${this._raidText(r.rs)}`);
-      foot.push(
-        `<span class="clickable raid ${r.rs.cls}" role="button" tabindex="0" data-key="raid" data-entity="${r.id}" title="${text}" aria-label="${text}"><span class="dot"></span>&nbsp;<span class="txt">${text}</span></span>`
-      );
-    }
-    if (c.show_network !== false && !netTiles && (sc.lan_down || sc.lan_up))
-      // Each rate stays on one line; on a very narrow card, the upload rate goes under the download rate.
-      foot.push(
-        `<span class="clickable" role="button" tabindex="0" data-key="network" data-entity="${sc.lan_down || sc.lan_up}"><span class="rate">${svgIcon(ICONS.down)}${fmtRate(toBps(this._s(sc.lan_down)), this._loc())}</span><span class="rate">${svgIcon(
-          ICONS.up
-        )}${fmtRate(toBps(this._s(sc.lan_up)), this._loc())}</span></span>`
-      );
-    const runtime = durationSeconds(this._s(sc.runtime)) ?? bootAge(this._s(sc.boot));
-    const upd = this._updateInfo(nas);
-    if (upd) {
-      const text = esc(`${upd.text}${upd.version ? ` · ${upd.version}` : ""}`);
-      foot.push(
-        `<span class="clickable upd" role="button" tabindex="0" data-key="update" data-entity="${upd.id}" title="${text}" aria-label="${text}">${svgIcon(ICONS.update)}<span class="txt">${esc(
-          upd.version || upd.text
-        )}</span></span>`
-      );
-    }
-    if (runtime !== null) foot.push(`<span data-key="uptime">${svgIcon(ICONS.timer)}${fmtUptime(runtime, this._hass, this._config)}</span>`);
-    return `<style>${BASE_STYLE}${MINI_STYLE}${NET_STYLE}${this._config.illustration === false ? "" : BANNER_STYLE}</style>
-      <ha-card>
-        ${this._header(nas)}
-        <div class="content">
-          <div class="metrics">${rows.join("")}</div>
-          ${netTiles ? this._netTiles(sc, hist) : ""}
-          ${foot.length ? `<div class="foot">${foot.join("")}</div>` : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-// The thresholds the YAML needs: values left empty or at their default are dropped (undefined when none is left).
-const pruneThresholds = (set) => {
-  const out = {};
-  for (const [m, [w, c]] of Object.entries(THRESHOLDS)) {
-    const [warning, critical] = thresholds({ thresholds: set }, m);
-    const kept = { ...(warning !== w && { warning }), ...(critical !== c && { critical }) };
-    if (Object.keys(kept).length) out[m] = kept;
-  }
-  return Object.keys(out).length ? out : undefined;
-};
-
-class NasEditorBase extends HTMLElement {
-  static get toggles() {
-    return [];
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  // Boolean options, all on by default.
-  _toggles() {
-    return ["illustration", "show_title", "show_subtitle", "show_image", ...this.constructor.toggles];
-  }
-
-  _wakeTargetOptions() {
-    const options = [{ value: "", label: t(this._hass, this._config, "wake_target_auto") }];
-    const states = this._hass?.states || {};
-    for (const [id, entity] of Object.entries(this._hass?.entities || {})) {
-      if (!this._usableEditorWakeTarget(id, entity, states)) continue;
-      options.push({ value: id, label: states[id]?.attributes?.friendly_name || id });
-    }
-    return [options[0], ...options.slice(1).sort((a, b) => a.label.localeCompare(b.label))];
-  }
-
-  _usableEditorWakeTarget(id, entity, states) {
-    if (!/^(button|switch)\./.test(id) || !states[id] || states[id].state === "unavailable") return false;
-    if (entity?.platform === "wake_on_lan") return true;
-    if (id.startsWith("button.") && entity?.platform === "fritz")
-      return /(?:^|_)wake_on_lan$/.test(entity.translation_key || id.slice(7));
-    if (id.startsWith("button.") && entity?.platform === "ugreen")
-      return /(?:^|_)power_action_wake_up(?:_\d+)?$/.test(id.slice(7));
-    return false;
-  }
-
-  _schema() {
-    const nasOptions = this._hass ? listNas(this._hass) : [];
-    const tr = (k) => t(this._hass, this._config, k);
-    return [
-      {
-        name: "nas",
-        selector: { select: { mode: "dropdown", custom_value: true, options: nasOptions } },
-      },
-      { name: "title", selector: { text: {} } },
-      {
-        name: "image",
-        selector: {
-          select: {
-            mode: "dropdown",
-            custom_value: true,
-            options: [
-              { value: "", label: tr("image_auto") },
-              ...modelOptions(),
-            ],
-          },
-        },
-      },
-      { name: "url", selector: { text: { type: "url" } } },
-      { name: "brand_url", selector: { text: { type: "url" } } },
-      { name: "show_wake", selector: { boolean: {} } },
-      ...(wakeEnabled(this._config) ? [
-        { name: "wake_entity", selector: { select: { mode: "dropdown", custom_value: true, options: this._wakeTargetOptions() } } },
-        { name: "wake_mac", selector: { text: {} } },
-        { name: "wake_broadcast", selector: { text: {} } },
-      ] : []),
-      { name: "online_entity", selector: { entity: { filter: { domain: "binary_sensor" } } } },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "illustration", selector: { boolean: {} } },
-          { name: "show_title", selector: { boolean: {} } },
-          { name: "show_subtitle", selector: { boolean: {} } },
-          { name: "show_image", selector: { boolean: {} } },
-          ...this.constructor.toggles.map((name) => ({ name, selector: { boolean: {} } })),
-        ],
-      },
-      ...(this._config?.illustration === false
-        ? []
-        : [
-            {
-              name: "illustration_theme",
-              selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } },
-            },
-          ]),
-      this._thresholdsSchema(),
-      {
-        name: "language",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: [
-              { value: "", label: tr("lang_auto") },
-              { value: "en", label: "English" },
-              { value: "fr", label: "Français" },
-              { value: "de", label: "Deutsch" },
-              { value: "es", label: "Español" },
-              { value: "sr", label: "Српски" },
-              { value: "sr-Latn", label: "Srpski (latinica)" },
-              { value: "it", label: "Italiano" },
-              { value: "nl", label: "Nederlands" },
-              { value: "pt", label: "Português (Portugal)" },
-              { value: "pl", label: "Polski" },
-              { value: "ro", label: "Română" },
-              { value: "da", label: "Dansk" },
-              { value: "sv", label: "Svenska" },
-              { value: "bg", label: "Български" },
-              { value: "ru", label: "Русский" },
-              { value: "uk", label: "Українська" },
-              { value: "hu", label: "Magyar" },
-              { value: "sk", label: "Slovenčina" },
-              { value: "cs", label: "Čeština" },
-              { value: "sl", label: "Slovenščina" },
-              { value: "lv", label: "Latviešu" },
-              { value: "el", label: "Ελληνικά" },
-            ],
-          },
-        },
-      },
-    ];
-  }
-
-  // Alert thresholds, folded: an orange and a red value per reading (% or °C), prefilled with the defaults.
-  _thresholdsSchema() {
-    const tr = (k) => t(this._hass, this._config, k);
-    const names = {
-      cpu: tr("cpu"),
-      ram: tr("ram"),
-      temperature: tr("temperature"),
-      disk_temperature: `${tr("disks")} · ${tr("temperature")}`,
-      volume: tr("volumes"),
-    };
-    return {
-      type: "expandable",
-      name: "thresholds",
-      title: tr("thresholds"),
-      schema: Object.keys(THRESHOLDS).map((m) => {
-        const unit = m.includes("temperature") ? "°C" : "%";
-        const field = (name) => ({
-          name,
-          label: `${names[m]} · ${tr(`threshold_${name}`)}`,
-          selector: { number: { min: 0, max: unit === "%" ? 100 : 150, step: 1, mode: "box", unit_of_measurement: unit } },
-        });
-        return { type: "grid", name: m, schema: [field("warning"), field("critical")] };
-      }),
-    };
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => s.label ?? t(this._hass, this._config, s.name);
-      this._form.computeHelper = (s) => STRINGS[lang(this._hass, this._config)][`${s.name}_helper`] ?? STRINGS.en[`${s.name}_helper`];
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value };
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: drop empty values and toggles left at their default (true).
-          if (v === "" || v === undefined || v === null || (this._toggles().includes(k) && v === true)) delete config[k];
-          else if (k === "illustration_theme" && v === "auto") delete config[k];
-        }
-        const th = pruneThresholds(config.thresholds);
-        if (th) config.thresholds = th;
-        else delete config.thresholds;
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    const data = { ...this._config };
-    if (data.show_wake === undefined) data.show_wake = Boolean(data.wake_mac || data.wake_entity);
-    for (const name of this._toggles()) if (data[name] === undefined) data[name] = true;
-    if (!data.illustration_theme) data.illustration_theme = "auto";
-    data.thresholds = Object.fromEntries(
-      Object.keys(THRESHOLDS).map((m) => {
-        const [warning, critical] = thresholds(this._config, m);
-        return [m, { warning, critical }];
-      })
-    );
-    // Without nas (hand-written YAML), show the NAS the card shows: saving the form then keeps it.
-    // Registry NAS by their name in the form (a device id from earlier versions becomes the name on save).
-    if (this._hass) data.nas = nasValue(this._hass, discover(this._hass, data.nas || "")) || data.nas || undefined;
-    this._form.hass = this._hass;
-    this._form.data = data;
-    this._form.schema = this._schema();
-  }
-}
-
-class NasCardEditor extends NasEditorBase {
-  static get toggles() {
-    return ["show_system", "show_network", "show_history", "show_volumes", "show_disks", "show_fans", "show_info", "show_shutdown"];
-  }
-}
-
-class NasMiniCardEditor extends NasEditorBase {
-  static get toggles() {
-    // The compact view's own toggles, then the full card's sections, shown by the zoomed view.
-    return ["show_storage", "show_system", "show_network", "show_history", "show_volumes", "show_disks", "show_fans", "show_info", "show_shutdown", "zoom"];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-define("nas-card", NasCard);
-define("nas-mini-card", NasMiniCard);
-define("nas-card-editor", NasCardEditor);
-define("nas-mini-card-editor", NasMiniCardEditor);
-// `custom:ugreen-nas-card` / `custom:ugreen-nas-mini-card`: the former types, kept so that existing
-// dashboards keep working (a custom element class registers only once, so they are empty subclasses).
-define("ugreen-nas-card", class extends NasCard {});
-define("ugreen-nas-mini-card", class extends NasMiniCard {});
-
-localCards = localCards || [];
-for (const card of [
-  {
-    type: "nas-card",
-    name: "NAS Card",
-    description: "Monitor a UGREEN, Synology or QNAP NAS: CPU, RAM, temperatures, volumes, disks, network and fans.",
-  },
-  {
-    type: "nas-mini-card",
-    name: "NAS Mini Card",
-    description: "Compact NAS overview (UGREEN, Synology, QNAP): CPU, RAM, temperature, storage and network.",
-  },
-]) {
-  if (!localCards.some((c) => c.type === card.type))
-    localCards.push({ ...card, preview: true, documentationURL: "https://github.com/juju35/ha-nas-card" });
-}
-
-console.info(
-  `%c NAS-CARD %c v${VERSION} `,
-  "color: white; background: #00b46e; font-weight: 700;",
-  "color: #00b46e; background: white; font-weight: 700;"
-);
-
 export const instances = listNas;
+
+export { NasView as View };
