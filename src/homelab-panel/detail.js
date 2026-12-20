@@ -236,7 +236,7 @@ const HOMELAB_ARCANE_KEYS = {
 };
 // Arcane's switches (start / stop) have no translation key: one per container and per compose project
 const HOMELAB_ARCANE_SWITCH_MODELS = ["Container", "Compose project"];
-const HOMELAB_DOCKER_SOURCES = {
+export const HOMELAB_DOCKER_SOURCES = {
   dockhand: { env: "Environment", key: (e) => e.translation_key || `_${e.entity_id.split(".")[0]}` },
   portainer: { env: "Endpoint", key: (e, d) => HOMELAB_PORTAINER_KEYS[d?.model]?.[e.translation_key] },
   arcane: {

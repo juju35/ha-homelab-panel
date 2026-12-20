@@ -1,6 +1,6 @@
 {
   "files": {
-    "includes": ["**/*.js", "**/*.mjs", "!**/dist", "!**/vendor", "!**/node_modules", "!**/*.min.js", "!custom_components/homelab_panel/frontend/homelab-panel.js"]
+    "includes": ["**/*.js", "**/*.mjs", "!**/dist", "!**/vendor", "!custom_components/homelab_panel/frontend/modules", "!scripts/fixtures", "!**/node_modules", "!**/*.min.js", "!custom_components/homelab_panel/frontend/homelab-panel.js"]
   },
   "linter": {
     "enabled": true,

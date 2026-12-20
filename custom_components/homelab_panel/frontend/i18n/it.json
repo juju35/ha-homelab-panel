@@ -1,6 +1,13 @@
 {
   "title": "Homelab",
   "tab_overview": "Panoramica",
+  "tab_uptime": "Disponibilità",
+  "tab_apps": "Applicazioni",
+  "tab_network": "Rete",
+  "view_summary": "Riepilogo",
+  "view_detail": "Dettagli",
+  "card_customize": "Personalizza questa scheda",
+  "card_reset": "Ripristina su questo dispositivo",
   "tab_hosts": "Host",
   "tab_containers": "Container",
   "tab_storage": "Archiviazione",

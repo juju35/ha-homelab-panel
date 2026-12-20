@@ -1,6 +1,13 @@
 {
   "title": "Homelab",
   "tab_overview": "Resumen",
+  "tab_uptime": "Disponibilidad",
+  "tab_apps": "Aplicaciones",
+  "tab_network": "Red",
+  "view_summary": "Resumen",
+  "view_detail": "Detalles",
+  "card_customize": "Personalizar esta tarjeta",
+  "card_reset": "Restablecer en este dispositivo",
   "tab_hosts": "Hosts",
   "tab_containers": "Contenedores",
   "tab_storage": "Almacenamiento",

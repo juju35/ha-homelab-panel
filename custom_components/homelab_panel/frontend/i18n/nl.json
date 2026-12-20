@@ -1,6 +1,13 @@
 {
   "title": "Homelab",
   "tab_overview": "Overzicht",
+  "tab_uptime": "Beschikbaarheid",
+  "tab_apps": "Toepassingen",
+  "tab_network": "Netwerk",
+  "view_summary": "Overzicht",
+  "view_detail": "Details",
+  "card_customize": "Deze kaart aanpassen",
+  "card_reset": "Op dit apparaat herstellen",
   "tab_hosts": "Hosts",
   "tab_containers": "Containers",
   "tab_storage": "Opslag",

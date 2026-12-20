@@ -1,6 +1,13 @@
 {
   "title": "Homelab",
   "tab_overview": "Обзор",
+  "tab_uptime": "Доступность",
+  "tab_apps": "Приложения",
+  "tab_network": "Сеть",
+  "view_summary": "Сводка",
+  "view_detail": "Подробности",
+  "card_customize": "Настроить карточку",
+  "card_reset": "Сбросить на этом устройстве",
   "tab_hosts": "Хосты",
   "tab_containers": "Контейнеры",
   "tab_storage": "Хранилище",

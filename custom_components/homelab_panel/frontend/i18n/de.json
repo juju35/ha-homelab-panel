@@ -1,6 +1,13 @@
 {
   "title": "Homelab",
   "tab_overview": "Übersicht",
+  "tab_uptime": "Verfügbarkeit",
+  "tab_apps": "Anwendungen",
+  "tab_network": "Netzwerk",
+  "view_summary": "Übersicht",
+  "view_detail": "Details",
+  "card_customize": "Karte anpassen",
+  "card_reset": "Auf diesem Gerät zurücksetzen",
   "tab_hosts": "Hosts",
   "tab_containers": "Container",
   "tab_storage": "Speicher",

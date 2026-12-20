@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 - 2026-12-20
+
+### Features
+- Open detailed Proxmox, Docker, NAS, availability and backup views, with a switch back to the original summaries.
+- Inspect proxy rules, certificate and domain expiry, and UPS outages on dedicated tabs.
+- Discover media servers, Immich, download clients, routers, DNS filtering and internet speed tests. Show the System Hub system card when registered.
+- Load each embedded module on demand and save visual editor changes per browser and user.
+
 ## 1.6.4 - 2026-12-20
 
 ### Fixes

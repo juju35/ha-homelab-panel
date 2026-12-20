@@ -60,6 +60,9 @@ async def test_panel(hass: HomeAssistant, hass_client):
     resp = await client.get(PANEL_URL)
     assert resp.status == 200
     assert f'HOMELAB_PANEL_VERSION = "{VERSION}"' in await resp.text()
+    for module in ("proxmox-panel", "proxmox-common", "docker", "reverse-proxy", "ups", "nas", "uptime"):
+        resp = await client.get(f"/homelab_panel/modules/{module}.js")
+        assert resp.status == 200 and "javascript" in resp.content_type
     resp = await client.get(f"{I18N_URL}/fr.json")
     assert resp.status == 200
     assert (await resp.json())["tab_hosts"] == "Hôtes"
@@ -85,7 +88,15 @@ async def test_administrators_only(hass: HomeAssistant, hass_ws_client, hass_adm
     hass_admin_user.groups = []  # no longer an administrator
     client = await hass_ws_client(hass)
     extra = {"update_device": {"item_id": "x"}, "add_device": {"device_id": "x", "kind": "nas"}}
-    for command in ("inventory", "settings", "update_settings", "update_device", "add_device"):
+    for command in (
+        "inventory",
+        "settings",
+        "update_settings",
+        "update_device",
+        "add_device",
+        "pve/inventory",
+        "pve/update_settings",
+    ):
         await client.send_json_auto_id({"type": f"{DOMAIN}/{command}", **extra.get(command, {})})
         res = await client.receive_json()
         assert not res["success"] and res["error"]["code"] == "unauthorized", command
@@ -201,3 +212,18 @@ async def test_devices_chosen_by_hand(hass: HomeAssistant, hass_ws_client):
     await call({"type": f"{DOMAIN}/update_device", "item_id": tower.id, "hidden": True})
     await call({"type": f"{DOMAIN}/update_settings", "show_stopped": False})
     assert entry.options["devices"] == {tower.id: {"hidden": True}}
+
+
+async def test_proxmox_settings_are_isolated(hass: HomeAssistant, hass_ws_client):
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/pve/inventory"})
+    result = await client.receive_json()
+    assert result["success"] and result["result"]["node"] == []
+    await client.send_json_auto_id({"type": f"{DOMAIN}/pve/update_settings", "show_stopped": False})
+    assert (await client.receive_json())["success"]
+    assert entry.options["pve"]["show_stopped"] is False
+    assert entry.options["sources"] == DEFAULTS["sources"]
+    await client.send_json_auto_id({"type": f"{DOMAIN}/update_settings", "cert_warning_days": 21})
+    assert (await client.receive_json())["success"]
+    assert entry.options["pve"]["show_stopped"] is False
