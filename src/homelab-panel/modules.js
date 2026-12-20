@@ -31,24 +31,17 @@ export const homelabModules = (hass, model, settings, box) => {
   };
 };
 
-// Shared typography and separators within the isolated views.
+// The card look (background, radius, shadow) of the isolated views.
 let sectionSheet;
 function styleSection(view) {
   const root = view.shadowRoot;
   if (!root || !("adoptedStyleSheets" in root)) return;
   if (!sectionSheet) {
     sectionSheet = new CSSStyleSheet();
+    // The view draws its own card: the panel gives it the card background, radius and shadow of the charter.
     sectionSheet.replaceSync(`
-      article { color:var(--hl-text); }
-      article .header { padding-inline:0; }
-      article .content { padding-inline:0; }
-      article :is(.item,.tile,.count-tile,.dtile,.stat,.ctrl,.disk,.speed,.cn,.ps,.box,.node) {
-        background:transparent; box-shadow:none; border-radius:0; border-block-end:1px solid var(--hl-line);
-      }
-      article :is(.item,.disk,.ps,.ctrl,.cn,.tile,.count-tile)[role=button]:hover {
-        background:var(--hl-accent-soft);
-      }
-      article :is(.header .name,.header .title) { font-size:18px; font-weight:650; }
+      article { background:var(--ha-card-background,var(--card-background-color,#fff)); color:var(--primary-text-color);
+        border-radius:var(--ha-card-border-radius,16px); box-shadow:var(--ha-card-box-shadow,none); }
     `);
   }
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, sectionSheet];
