@@ -1,60 +1,14 @@
 // Renders the sidebar panel with mock homelab data and saves the README screenshots.
 // Usage: npm run screenshots (CHROMIUM_PATH=/path/to/chrome to use an installed browser)
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import {browser,makePage} from "./preview-browser.mjs";
 import { devices, entities, historyOf, inventory, NOW, states } from "./mock-states.mjs";
 import { shots } from "./screenshot-shots.mjs";
 import { writeIfChanged } from "./screenshot-write.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const frontend = `${root}custom_components/homelab_panel/frontend/`;
-// The panel is an ES module: the page is served from a fake origin whose /homelab_panel/ files come from the repository.
-const ORIGIN = "http://ha.test";
-
-const THEMES = {
-  light: {
-    "--primary-background-color": "#e8eaed",
-    "--card-background-color": "#ffffff",
-    "--primary-text-color": "#212121",
-    "--secondary-text-color": "#5f6368",
-  },
-  dark: {
-    "--primary-background-color": "#111418",
-    "--card-background-color": "#1c1f24",
-    "--primary-text-color": "#e6e6e6",
-    "--secondary-text-color": "#a3a8b0",
-  },
-};
-
-const pageHtml = (theme, width) => `<!doctype html><html><head><meta charset="utf-8">
-<style>
-  :root { ${Object.entries(THEMES[theme]).map(([k, v]) => `${k}:${v};`).join("")} }
-  body { margin: 0; background: var(--primary-background-color); color: var(--primary-text-color);
-         font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif; width: ${width}px; }
-</style></head><body><div id="root"></div></body></html>`;
-
-// --disable-partial-raster: a repaint redraws whole tiles. With partial raster, only the changed area of a tile is
-// redrawn over its previous content, so an anti-aliased edge depended on the frames drawn before (CI timing) and the
-// same capture came out with different pixels from one run to the next.
-const browser = await chromium.launch({
-  args: ["--disable-partial-raster"],
-  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
-});
-
 async function open(s) {
-  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: s.width, height: 1400 } });
-  await page.clock.setFixedTime(NOW);
-  page.on("pageerror", (err) => console.error(`${s.file}: ${err.message}`));
-  await page.route(`${ORIGIN}/**`, (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path.startsWith("/homelab_panel/") && path.endsWith(".js"))
-      return route.fulfill({ contentType: "text/javascript", body: readFileSync(`${frontend}${path.slice(15)}`, "utf8") });
-    if (path.startsWith("/homelab_panel/i18n/")) return route.fulfill({ status: 404, body: "" });
-    return route.fulfill({ contentType: "text/html", body: pageHtml(s.theme, s.width) });
-  });
-  await page.goto(`${ORIGIN}/`);
-  await page.addScriptTag({ url: "/homelab_panel/homelab-panel.js", type: "module" });
+  const page=await makePage(s,NOW,2);
   await page.evaluate(
     async ({ s, states, inventory, entities, devices, history }) => {
       const hass = {
@@ -73,6 +27,7 @@ async function open(s) {
       el.panel = { url_path: "homelab", config: { version: "test" } };
       el.route = { path: `/${s.tab}` };
       document.getElementById("root").appendChild(el);
+      el._summary = s.tab;
       el.hass = hass;
       if (s.dev)
         setTimeout(() => {

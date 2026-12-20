@@ -1,5 +1,6 @@
 // The <homelab-panel> element: loads the inventory (homelab_panel/inventory), renders the header and the active tab
 // from the states, and handles the buttons (tabs, filters, actions with their confirmation, settings).
+import { homelabModules, homelabMount } from "./modules.js";
 import { HOMELAB_TABS, homelabEsc, homelabLang, homelabLoadStrings, homelabPill, homelabT, HOMELAB_EN } from "./core.js";
 import { homelabRouter } from "./router.js";
 import { homelabAlertKey, homelabModel } from "./model.js";
@@ -67,6 +68,10 @@ export class HomelabPanel extends HTMLElement {
     haPanelContrast(this, hass);
     const first = !this._hass;
     this._hass = hass;
+    if (this._live) {
+      const current = this._moduleHass();
+      for (const card of this.shadowRoot.querySelectorAll("[data-live-card]")) card.hass = current;
+    }
     const lang = this._lang();
     if (lang !== this._loadedLang) {
       this._loadedLang = lang;
@@ -78,6 +83,23 @@ export class HomelabPanel extends HTMLElement {
     if (first) this._load();
     else this._render();
     this._menu();
+  }
+
+  _moduleHass() {
+    const hass = this._hass;
+    const devices = this._inv?.devices || [];
+    if (!devices.some(d=>d.hidden)) return hass;
+    if (this._filtered?.inventory !== this._inv || this._filtered?.registry !== hass.entities) {
+      const hidden = new Set(devices.filter(d=>d.hidden).map(d=>d.id));
+      for (const d of devices) if (hidden.has(d.parent)) hidden.add(d.id);
+      const skip = new Set(Object.keys(hass.entities).filter(id=>hidden.has("entity:"+id) || hidden.has(hass.entities[id]?.device_id)));
+      const entities = Object.fromEntries(Object.entries(hass.entities).filter(([id])=>!skip.has(id)));
+      this._filtered = {inventory:this._inv,registry:hass.entities,entities,skip};
+    }
+    const {entities,skip} = this._filtered;
+    const states = {...hass.states};
+    for (const id of skip) delete states[id];
+    return Object.create(hass,{entities:{value:entities},states:{value:states}});
   }
 
   get hass() {
@@ -144,6 +166,10 @@ export class HomelabPanel extends HTMLElement {
 
   _render(force = false) {
     if (!this._hass) return;
+    const updateOnly = !force && this._live && this._registry === this._hass.entities && this._dark === this._hass.themes?.darkMode;
+    if (this._registry !== this._hass.entities) force = true;
+    this._registry = this._hass.entities;
+    this._dark = this._hass.themes?.darkMode;
     if (!force) {
       // Never re-render under an input being typed in (Settings)
       if (this.shadowRoot.activeElement?.tagName === "INPUT") return;
@@ -189,14 +215,21 @@ export class HomelabPanel extends HTMLElement {
       containers: m.containers.length,
       storage: m.nas.length,
       services: m.services.length || m.proxies.length || m.certificates.length,
-      backups: m.backups.length || m.hosts.some((h) => h.entities.last_backup) || !!bkSources?.length,
+      backups: (!this._settings?.sources || this._settings.sources.includes("backups")) && (m.backups.length || m.hosts.some((h) => h.entities.last_backup) || !!bkSources?.length),
     };
-    const shownTabs = HOMELAB_TABS.filter((k) => !this._inv?.configured || !(k in has) || has[k]);
+    const views = homelabModules(this._hass,m,this._settings,box);
+    for (const [k,v] of Object.entries(views)) if (k !== "backups") has[k] = !!v?.length;
+    const shownTabs = HOMELAB_TABS.filter(k => !(k in has) || has[k]);
+    const labels = {hosts:"Proxmox", containers:"Docker", services:t("tab_uptime"),proxy:t("src_proxy"),certificates:t("src_certificates"),power:t("src_ups"),applications:t("tab_apps"),network:t("tab_network")};
     const tab = shownTabs.includes(this._tab) ? this._tab : "overview";
+    const detailed = views[tab]?.length && this._inv && !this._error && typeof document !== "undefined" && this._hass.entities;
+    this._live = !!detailed && this._summary !== tab;
+    const choice = detailed && ["hosts","storage","containers","services","backups"].includes(tab);
     let body;
     if (this._error === "denied") body = `<div class="card empty">${homelabEsc(t("denied"))}</div>`;
     else if (this._error) body = `<div class="card empty">${homelabEsc(t("error", { error: this._error }))}<br><br><button class="btn accent" data-retry>${t("retry")}</button></div>`;
     else if (!this._inv) body = `<div class="card empty">${t("loading")}</div>`;
+    else if (this._live) body = '<div class="hl-modules">'+views[tab].map(()=>'<div class="hl-slot">'+t("loading")+'</div>').join("")+'</div>';
     else if (!this._inv.configured && !box && !bkSources?.length && tab !== "settings") body = `<div class="card empty">${homelabEsc(t("nothing"))}</div>`;
     else
       body = {
@@ -213,7 +246,8 @@ export class HomelabPanel extends HTMLElement {
         services: () => homelabServices(m, ctx),
         backups: () => homelabBackupsRich(ctx, bkSources, this._bkStarted) ?? homelabBackups(m, ctx),
         settings: () => `${homelabSettings(this._inv, this._settings || {}, ctx)}<div style="height:14px"></div>${homelabDevicesCard(this._inv, this._dev, ctx)}`,
-      }[tab]();
+      }[tab]?.() || "";
+    if (choice) body = `<div class="hl-mode"><button class="btn" data-mode="${tab}">${t(this._live ? "view_summary" : "view_detail")}</button></div>${body}`;
     this._watch = tab === "overview" && this._hass.entities ? [...this._watchIds(m, ctx, envs, "storage"), ...this._watchIds(m, ctx, envs, "containers"), ...(bkSources || []).flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean)] : tab === "storage" || tab === "containers" ? this._watchIds(m, ctx, envs, tab) : tab === "backups" && bkSources ? bkSources.flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean) : [];
     this._watch.push(...(box?.watch || []), ...(bkSources || []).flatMap((src) => src.watch || []));
     // The open UPS card shows its device's other sensors: they render it again too (#43)
@@ -222,16 +256,25 @@ export class HomelabPanel extends HTMLElement {
       this._watch.push(...Object.values(this._hass.entities || {}).filter((e) => e?.device_id === device).map((e) => e.entity_id));
     }
     if (tab === "overview" && this._hass.entities) this._loadHistory(homelabOverviewHistoryIds(m, ctx, envs));
-    if (tab === "storage" || tab === "containers") this._loadHistory(homelabHistoryIds(tab === "storage" ? m : { nas: [] }, ctx, tab === "containers" ? envs : []));
+    if (!this._live && (tab === "storage" || tab === "containers")) this._loadHistory(homelabHistoryIds(tab === "storage" ? m : { nas: [] }, ctx, tab === "containers" ? envs : []));
     const alerts = m.alerts.length;
     const pill = this._inv ? homelabPill(alerts ? t("pill_alerts", { n: alerts }) : t("pill_ok"), alerts ? (m.alerts.some((a) => ["host", "service", "ups"].includes(a.kind)) ? "crit" : "warn") : "ok") : "";
+    if (updateOnly && this._live) {
+      const status = this.shadowRoot.querySelector(".htext .htitle + *");
+      if (status) status.outerHTML = pill;
+      return;
+    }
     const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", m.ups.length && "UPS", m.services.length && "Uptime Kuma"].filter(Boolean).join(" · ");
     const scene = homelabScene({ width: this.clientWidth || 1216, nas: m.nas.map((n) => ({ model: n.model, brand: n.brand })), ups: m.ups.length > 0 || !this._inv?.configured, rack: m.hosts.length > 0 || !this._inv?.configured, night });
-    const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(t(`tab_${k}`))}</button>`).join("");
+    const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(labels[k] || t(`tab_${k}`))}</button>`).join("");
     const focus = this.shadowRoot.activeElement?.dataset?.ct;
     const caret = focus ? this.shadowRoot.activeElement.selectionStart : null;
     const folded = Boolean(this.hasAttribute?.("pf-folded"));
     this.shadowRoot.innerHTML = `<style>${HOMELAB_STYLE}</style><div class="wrap${night ? " night" : ""}"><header class="banner">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    if (this._live) this.shadowRoot.querySelectorAll(".hl-slot").forEach((el,i) => { void homelabMount(el,views[tab][i],this); });
+    const nav = this.shadowRoot.querySelector(".tabs");
+    const selected = nav?.querySelector(".on");
+    if (selected && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = selected.offsetLeft - (nav.clientWidth-selected.offsetWidth)/2;
     this._attachFold(folded);
     this._menu();
     // The search field keeps its focus and caret across the render its typing asked for
@@ -270,6 +313,7 @@ export class HomelabPanel extends HTMLElement {
         containers: "mdi:docker",
         storage: "mdi:nas",
         services: "mdi:web-check",
+        proxy:"mdi:transit-connection-variant", certificates:"mdi:certificate", power:"mdi:power-plug", applications:"mdi:apps", network:"mdi:lan",
         backups: "mdi:backup-restore",
         settings: "mdi:cog",
       },
@@ -357,7 +401,7 @@ export class HomelabPanel extends HTMLElement {
           .map((p) => ({ t: (p.lu ?? p.last_updated_ts ?? Date.parse(p.last_updated || p.last_changed || "") / 1000) * 1000, v: Number.parseFloat(p.s ?? p.state) }))
           .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
       this._hist = hist;
-      this._render(true);
+      if (!this._live) this._render(true);
     } catch (_) {
       // No history (recorder off): the tiles stay without their curve
     }
@@ -421,9 +465,11 @@ export class HomelabPanel extends HTMLElement {
   }
 
   _onClick(ev) {
+    if (ev.target?.closest?.(".hl-slot")) return;
     const el = ev.composedPath().find((n) => n?.dataset && Object.keys(n.dataset).length);
     if (!el) return;
     const d = el.dataset;
+    if (d.mode) { this._summary = this._live ? d.mode : null; this._render(true); return; }
     if (d.policy) return this._save({ backup_source: d.policy });
     if (d.detail !== undefined || d.detailClose !== undefined) {
       // A tile's card under the plan: one at a time, the same tile or ✕ closes it; opened, it is scrolled into view (#44)
@@ -513,6 +559,7 @@ export class HomelabPanel extends HTMLElement {
   }
 
   _onInput(ev) {
+    if (ev.target?.closest?.(".hl-slot")) return;
     const el = ev.target;
     if (el?.dataset?.ct === "query") {
       this._ct = { ...this._ct, query: el.value };
@@ -521,6 +568,7 @@ export class HomelabPanel extends HTMLElement {
   }
 
   _onChange(ev) {
+    if (ev.target?.closest?.(".hl-slot")) return;
     const el = ev.target;
     const d = el?.dataset || {};
     if (d.setting) {

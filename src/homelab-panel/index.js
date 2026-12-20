@@ -14,6 +14,7 @@ import "./devices.js";
 import "./rich.js";
 import "./fold-css.js";
 import "./fold.js";
+import "./modules.js";
 import "./panel.js";
 // The assembled module's own exports (the other `export`s only join the modules)
 export { HOMELAB_EN, HOMELAB_LANGS, HOMELAB_PANEL_VERSION, homelabAgo, homelabBytes, homelabDuration, homelabEsc, homelabLang, homelabLoadStrings } from "./core.js";

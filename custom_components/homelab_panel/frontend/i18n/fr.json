@@ -1,6 +1,13 @@
 {
   "title": "Homelab",
   "tab_overview": "Vue d'ensemble",
+  "tab_uptime": "Disponibilité",
+  "tab_apps": "Applications",
+  "tab_network": "Réseau",
+  "view_summary": "Vue synthétique",
+  "view_detail": "Vue détaillée",
+  "card_customize": "Personnaliser cette carte",
+  "card_reset": "Réinitialiser sur cet appareil",
   "tab_hosts": "Hôtes",
   "tab_containers": "Conteneurs",
   "tab_storage": "Stockage",

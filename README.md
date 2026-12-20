@@ -32,6 +32,16 @@ Home Assistant integration that adds a **Homelab** panel to the sidebar: your Pr
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=juju35&repository=ha-homelab-panel&category=integration)
 
+## Version 2.0.0
+
+Open a tab to load its detailed view. **Summary** returns to the original host, container, storage, service or backup view. The overview keeps its own inventory, alert count and device mappings. The embedded cards discover their own readings, so their counts and thresholds can differ from the overview. **Customize this card** saves preferences for the current browser and Home Assistant user. Reset restores the card defaults. The Proxmox subtab settings are stored separately on the integration entry.
+
+Proxmox includes machine details, storage, snapshots and optional Extended Sensors. Availability includes history, Ping and Healthchecks.io. Reverse proxy, certificates and UPS have dedicated tabs. Applications and Network appear when compatible integrations are detected. The System Hub card requires its own registered resource. Actions and history depend on the entities, permissions and recorder data available. The battery test remains on the UPS tile in Overview.
+
+For a manual upgrade, back up your installation, unpack the release archive inside `config/custom_components/homelab_panel/`, restart Home Assistant and reload the browser. Existing options are preserved. No additional Lovelace resource is needed for the bundled modules. See `frontend/modules/NOTICE.txt` for their pinned versions. These are local snapshots and do not update when a standalone dashboard card is upgraded.
+
+Run `npm ci`, `npm test` and `npm run previews` with Chromium available to generate the French desktop and phone examples in `report/v2`. Set `CHROMIUM_PATH` to use an installed Chromium. The mock data comes from separate card projects and represents different example systems.
+
 ## Features
 
 - **Illustrated top bar**: a 90 px picture of your homelab — the Proxmox rack, one drawing per NAS (the UGREEN, Synology and QNAP models of the NAS card, a home-server tower for Unraid), the UPS, cables — by day with a light theme, by night with a dark one; the title with a status pill (All good, or how many alerts), the sources found, and a round **Refresh** button; pill tabs under it

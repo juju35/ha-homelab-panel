@@ -1,6 +1,13 @@
 {
   "title": "Homelab",
   "tab_overview": "Επισκόπηση",
+  "tab_uptime": "Διαθεσιμότητα",
+  "tab_apps": "Εφαρμογές",
+  "tab_network": "Δίκτυο",
+  "view_summary": "Σύνοψη",
+  "view_detail": "Λεπτομέρειες",
+  "card_customize": "Προσαρμογή κάρτας",
+  "card_reset": "Επαναφορά σε αυτήν τη συσκευή",
   "tab_hosts": "Hosts",
   "tab_containers": "Κοντέινερ",
   "tab_storage": "Αποθήκευση",

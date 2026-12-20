@@ -1,6 +1,13 @@
 {
   "title": "Homelab",
   "tab_overview": "Přehled",
+  "tab_uptime": "Dostupnost",
+  "tab_apps": "Aplikace",
+  "tab_network": "Síť",
+  "view_summary": "Přehled",
+  "view_detail": "Podrobnosti",
+  "card_customize": "Přizpůsobit kartu",
+  "card_reset": "Obnovit na tomto zařízení",
   "tab_hosts": "Hostitelé",
   "tab_containers": "Kontejnery",
   "tab_storage": "Úložiště",

@@ -1,6 +1,13 @@
 {
   "title": "Homelab",
   "tab_overview": "Översikt",
+  "tab_uptime": "Tillgänglighet",
+  "tab_apps": "Appar",
+  "tab_network": "Nätverk",
+  "view_summary": "Översikt",
+  "view_detail": "Detaljer",
+  "card_customize": "Anpassa kortet",
+  "card_reset": "Återställ på den här enheten",
   "tab_hosts": "Värdar",
   "tab_containers": "Containrar",
   "tab_storage": "Lagring",

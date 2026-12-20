@@ -13,6 +13,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, I18N_URL, INVENTORY_KEY, PANEL_PATH, PANEL_URL
 from .panel import async_register_commands, async_register_panel, inventory_options
+from .pve.panel import async_register_commands as register_pve
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 # The options the inventory was last read with
@@ -24,11 +25,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     base = Path(__file__).parent / "frontend"
     await hass.http.async_register_static_paths(
         [
+            StaticPathConfig("/homelab_panel/modules", str(base / "modules"), True),
             StaticPathConfig(PANEL_URL, str(base / "homelab-panel.js"), True),
             StaticPathConfig(I18N_URL, str(base / "i18n"), True),
         ]
     )
     async_register_commands(hass)
+    register_pve(hass)
     return True
 
 
