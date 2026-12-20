@@ -19,7 +19,7 @@ import { homelabBackups, homelabContainers, homelabHosts, homelabOverview, homel
 // edge). An adopted stylesheet, so it survives every render and comes after the panel's own styles.
 const HA_PANEL_CONTRAST_CSS = `:host { --ha-card-box-shadow:0 1px 3px rgba(31,35,40,.10), 0 12px 30px rgba(47,111,222,.16); --secondary-background-color:color-mix(in srgb, var(--primary-text-color, #1f2328) 7%, var(--card-background-color, #fff)); --hl-tile:var(--secondary-background-color); --hl-shadow:var(--ha-card-box-shadow); }
 :host(.contrast-dark) { --card-background-color:color-mix(in srgb, #fff 12%, var(--primary-background-color, #111)); --ha-card-background:var(--card-background-color); --secondary-background-color:color-mix(in srgb, #fff 19%, var(--primary-background-color, #111)); --ha-card-box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 26px rgba(0,0,0,.45); }
-.card { box-shadow:var(--ha-card-box-shadow); }`;
+.modal .card { box-shadow:var(--ha-card-box-shadow); }`;
 
 /** Applies the contrast stylesheet once the shadow root exists, and follows Home Assistant's dark mode. */
 function haPanelContrast(el, hass) {

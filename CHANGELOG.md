@@ -4,7 +4,7 @@
 
 ### Changes
 - Show detailed monitoring data directly in full-width panel sections. Remove embedded Lovelace cards, their editors and repeated illustrated headers.
-- Keep the card and tile backgrounds of every tab, the detailed views and Proxmox included. Open System Hub from Applications when available.
+- Use dividers between the sections of the overview, device lists and settings; tiles, rows, volumes and disks keep their backgrounds. Open System Hub from Applications when available.
 
 ## 2.0.0 - 2026-12-20
 

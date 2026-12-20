@@ -440,7 +440,7 @@ function proxmoxPanelFold(host, o) {
 // edge). An adopted stylesheet, so it survives every render and comes after the panel's own styles.
 const HA_PANEL_CONTRAST_CSS = `:host { --ha-card-box-shadow:0 1px 3px rgba(31,35,40,.10), 0 12px 30px rgba(47,111,222,.16); --secondary-background-color:color-mix(in srgb, var(--primary-text-color, #1f2328) 7%, var(--card-background-color, #fff)); }
 :host(.contrast-dark) { --card-background-color:color-mix(in srgb, #fff 12%, var(--primary-background-color, #111)); --ha-card-background:var(--card-background-color); --secondary-background-color:color-mix(in srgb, #fff 19%, var(--primary-background-color, #111)); --ha-card-box-shadow:inset 0 0 0 1px rgba(255,255,255,.08), 0 10px 26px rgba(0,0,0,.45); }
-.box { box-shadow:var(--ha-card-box-shadow); }`;
+.box { box-shadow:none; }`;
 
 /** Applies the contrast stylesheet once the shadow root exists, and follows Home Assistant's dark mode. */
 function haPanelContrast(el, hass) {
@@ -874,7 +874,7 @@ export class ProxmoxPanel extends HTMLElement {
     if (this._route && tabs.includes(this._route)) this._tab = this._route;
     else if (!tabs.includes(this._tab)) this._tab = "nodes";
     root.innerHTML = `
-      <style>${ProxmoxPanel.STYLE} .banner{display:none!important} main{padding:12px 0!important} .tabs{border-radius:14px;overflow-x:auto}</style>
+      <style>${ProxmoxPanel.STYLE} .banner{display:none!important} main{padding:12px 0!important} .tabs{background:transparent;border-radius:0;overflow-x:auto} main .box{border-radius:0;box-shadow:none;background:transparent;border:0;border-bottom:1px solid var(--divider-color,#8883);padding-inline:0}</style>
       <header class="banner idle"><div class="px-ground"></div><div class="scene"></div>
         <div class="htext"><ha-menu-button></ha-menu-button><div class="hinfo"></div></div><div class="hbtns"></div></header>
       <div class="tabs" role="tablist">${tabs
