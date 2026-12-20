@@ -1,94 +1,12 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
-const REVERSE_PROXY_CARD_VERSION = '2.6.1';
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-// Escapes a value interpolated into innerHTML, as text or inside a quoted attribute (as parcelEsc in ha-parcel).
 function rpEsc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 }
 
-// Only http(s) URLs become links: anything else (javascript:, data:…) is dropped.
 function rpSafeUrl(url) {
   const value = String(url || "").trim();
   return /^https?:\/\//i.test(value) ? value : "";
 }
 
-// Night picture: forced by `illustration_theme`, else Home Assistant's dark mode alone (a light theme keeps the day
-// picture after sunset).
 function rpIsNight(hass, config) {
   const theme = config?.illustration_theme;
   if (theme === "night") return true;
@@ -96,17 +14,12 @@ function rpIsNight(hass, config) {
   return !!hass?.themes?.darkMode;
 }
 
-// ── Illustration and banner ──────────────────────────────────────────────────
-// The header's illustration, on the right of the banner: the Internet (a globe) → the reverse proxy (with its
-// certificate padlock) → three backend servers. `st` is the proxy's state: "ok" (running, every upstream up: green
-// links with packets flowing), "down" (running, `down` upstreams down: their links dashed red, their LED red),
-// "off" (stopped: red proxy, no traffic) or "idle" (unavailable: all grey). `cert` tints the padlock (ok, warn, crit).
-// The picture has no ids, so several cards on a page never clash.
 const RP_SERVERS = [
   [184, 18],
   [184, 40],
   [184, 62],
 ];
+
 function rpSceneSvg({ st, down = 0, cert = "ok" }) {
   const live = st === "ok" || st === "down";
   const bad = st === "down" ? Math.min(Math.max(down, 1), 2) : 0;
@@ -127,8 +40,6 @@ function rpSceneSvg({ st, down = 0, cert = "ok" }) {
   </svg>`;
 }
 
-// The banner: a server-room background, the illustration on the right and a 10 px "network" strip edge to edge at
-// the bottom (a patch panel: ports and link LEDs), day and night.
 const RP_BANNER_CSS = `
   .banner { position: relative; overflow: hidden; height: 90px; --rp-scene-w: 129px; --rp-scene-r: 0px;
             background: #e3e8ef; color: #0d2a45; }
@@ -193,7 +104,6 @@ const RP_BANNER_CSS = `
   }
 `;
 
-// The card's strings per language (ReverseProxyCard.I18N).
 const RP_I18N = {
   fr: {
     active: "Actif", inactive: "Inactif",
@@ -791,31 +701,21 @@ const RP_I18N = {
   },
 };
 
-// ── DOM patching, outside clicks ─────────────────────────────────────────────
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. The handler runs when the press and the release are both outside the card (a slider dragged out of the
-// card does not count), and a scroll does not count (the browser cancels the pointer); keyboard clicks still go
-// through the click event. The handler keeps its own checks (outside of the card, not in a dialog).
-// The whole width of an element's text in its own font, an ellipsised one included.
 const textWidth = (el) => {
   const range = document.createRange();
   range.selectNodeContents(el);
   return range.getBoundingClientRect().width;
 };
 
-// Patch the shadow DOM in place from the new HTML (as ha-flight-board-card's morph): the nodes that did not change
-// are kept (the illustration's SVG and its animations, the icons, the focus), only the changed text and
-// attributes are written, so a state update never rebuilds the card nor changes its height for a frame (which
-// made the dashboard scroll by itself). Nodes are matched by position when they are the same element with the same
-// id and the same first class (their role): a node of another role is replaced, so the listener bound to a kept
-// node is always the one of its role (the listeners read their data from the node when they run).
 const rpPatchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const rpRole = (n) => `${n.id || ""}|${n.getAttribute("class")?.trim().split(/\s+/)[0] || ""}`;
+
 const rpSameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.nodeType !== 1 || rpRole(a) === rpRole(b));
+
 const rpPatchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -865,9 +765,7 @@ const watchOutside = (card, handler) => {
   };
 };
 
-// ── reverse-proxy-card ───────────────────────────────────────────────────────
-
-class ReverseProxyCard extends HTMLElement {
+class ReverseProxyView extends HTMLElement {
 
   // ── Statics ────────────────────────────────────────────────────────────────
 
@@ -919,9 +817,9 @@ class ReverseProxyCard extends HTMLElement {
   // The proxy behind the card's device (its running binary sensor says so); Zoraxy for the entities of 1.x.
   _proxyType() {
     const type = this._attr(this._eid("binary_sensor.proxy_running"), "proxy_type");
-    return ReverseProxyCard.BRANDS[type] ? type : "zoraxy";
+    return ReverseProxyView.BRANDS[type] ? type : "zoraxy";
   }
-  _brand() { return ReverseProxyCard.BRANDS[this._proxyType()]; }
+  _brand() { return ReverseProxyView.BRANDS[this._proxyType()]; }
   // What the proxy's API allows, from the running binary sensor; the brand's defaults when it does not say.
   _has(feature) {
     const features = this._attr(this._eid("binary_sensor.proxy_running"), "features");
@@ -934,7 +832,7 @@ class ReverseProxyCard extends HTMLElement {
   // unavailable), the brand mark as a badge; a link to the proxy's web interface when `proxy_url` is set.
   _headerIcon(statusCls) {
     const url = this._url();
-    const icon = `<span class="logo ${statusCls}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ReverseProxyCard.SERVER_NETWORK}"/></svg><span class="badge">${this._brand().mark}</span></span>`;
+    const icon = `<span class="logo ${statusCls}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ReverseProxyView.SERVER_NETWORK}"/></svg><span class="badge">${this._brand().mark}</span></span>`;
     return url
       ? `<a class="brand-link" href="${rpEsc(url)}" target="_blank" rel="noopener noreferrer" title="${this._t("openProxy")}" aria-label="${this._t("openProxy")}">${icon}</a>`
       : icon;
@@ -996,7 +894,7 @@ class ReverseProxyCard extends HTMLElement {
       --zx-crit: var(--error-color, #db4437);
     }
     /* The card is a size container: the header and the controls adapt to the card's width, not the window's. */
-    ha-card { overflow: hidden; container-type: inline-size; }
+    article { overflow: hidden; container-type: inline-size; }
     /* A size container has no width of its own content: in a parent that sizes to its content (an inline-block,
        a grid "auto" column) the card would fall to a few pixels. This empty, zero-height grid gives the card a
        natural (max-content) width without any minimum (its min-content width is 0): in a "1fr 1fr" grid
@@ -1103,7 +1001,7 @@ class ReverseProxyCard extends HTMLElement {
     .icon-btn.busy { color: var(--zx-warn); }
     /* In-card confirmation (turning port 80 or a proxy rule off), as in the other ha-* cards: a backdrop over the
        card with a small dialog at its top, so it stays in view on a long card. */
-    ha-card.dialog-open { position: relative; min-height: 150px; }
+    article.dialog-open { position: relative; min-height: 150px; }
     .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
                 padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
     .modal { background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); width: min(92%, 340px); max-height: calc(100% - 24px);
@@ -1169,7 +1067,7 @@ class ReverseProxyCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this._sectionOpen = { ...ReverseProxyCard.SECTION_DEFAULTS };
+    this._sectionOpen = { ...ReverseProxyView.SECTION_DEFAULTS };
     this._states = null;
     this._renderKey = null;
     // No rewrite of the card between a press and the end of its click: Home Assistant updates the card several times
@@ -1213,7 +1111,7 @@ class ReverseProxyCard extends HTMLElement {
       if (ev.composedPath().includes(this)) return;
       // Closed by a click elsewhere on the page: the focus goes where that click put it.
       if (this._confirm) this._closeConfirm(false);
-      for (const [id, open] of Object.entries(ReverseProxyCard.SECTION_DEFAULTS)) {
+      for (const [id, open] of Object.entries(ReverseProxyView.SECTION_DEFAULTS)) {
         if (this._sectionOpen[id] !== open) this._setSection(id, open);
       }
     };
@@ -1257,7 +1155,7 @@ class ReverseProxyCard extends HTMLElement {
     if (arrow) arrow.classList.toggle("closed", !open);
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
     for (const key of ["proxy_url", "zoraxy_url", "entity_prefix", "language", "device"]) {
       if (config[key] != null && typeof config[key] !== "string") throw new Error(`${key} must be a string`);
@@ -1377,14 +1275,14 @@ class ReverseProxyCard extends HTMLElement {
 
   // The entity id of one of the device's entities ("sensor.proxy_rules"), by translation key or from the prefix.
   _eid(key) {
-    return this._registry()?.one[key] ?? `${key.split(".")[0]}.${this._prefix()}_${ReverseProxyCard.LEGACY[key]}`;
+    return this._registry()?.one[key] ?? `${key.split(".")[0]}.${this._prefix()}_${ReverseProxyView.LEGACY[key]}`;
   }
 
   // The per-domain entities of a kind ("button.renew"): registry first, else those whose id starts as in 1.4.x.
   _many(key) {
     const reg = this._registry();
     if (reg) return reg.many[key] || [];
-    const start = `${key.split(".")[0]}.${this._prefix()}_${ReverseProxyCard.LEGACY[key]}`;
+    const start = `${key.split(".")[0]}.${this._prefix()}_${ReverseProxyView.LEGACY[key]}`;
     return this._entityIds().filter((id) => id.startsWith(start));
   }
 
@@ -1394,44 +1292,31 @@ class ReverseProxyCard extends HTMLElement {
   }
 
   // Header and metrics, one line per section header, and the controls when that section is open (7 by default).
-  getCardSize() {
-    const open = this._sectionOpen;
-    const rows = (n) => Math.ceil(n / 2);
-    const rules = this._hass ? this._attr(this._eid("sensor.proxy_rules"), "rules") || [] : [];
-    const redirects = this._hass ? this._attr(this._eid("sensor.proxy_rules"), "redirects") || [] : [];
-    const certs = this._hass ? this._certSensors().length : 0;
-    const has = (f) => (this._hass ? this._has(f) : true);
-    const sections = 1 + (has("controls") ? 1 : 0) + (has("certificates") ? 1 : 0) + (has("redirects") ? 1 : 0);
-    return 2 + sections + (has("controls") && open.controls ? 1 : 0) + (has("certificates") && open.certs ? rows(certs) : 0) + (open.rules ? rows(rules.length) : 0) + (has("redirects") && open.redirects ? rows(redirects.length) : 0);
-  }
-  getGridOptions() { return { columns: 12, min_columns: 6 }; }
-  static getConfigElement() { return document.createElement("reverse-proxy-card-editor"); }
-  static getStubConfig() { return { proxy_url: "http://zoraxy.local:8000" }; }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
 
 
   _lang() {
-    return ReverseProxyCard.langOfHass(this._hass, this._config);
+    return ReverseProxyView.langOfHass(this._hass, this._config);
   }
 
   // The card and its editors resolve the language the same way: the card's `language` option, then the user's
   // locale, then the server language.
   static langOfHass(hass, config) {
-    return ReverseProxyCard.langOf(config?.language || hass?.locale?.language || hass?.language);
+    return ReverseProxyView.langOf(config?.language || hass?.locale?.language || hass?.language);
   }
 
   // The supported language matching a locale: the whole locale when the card has it ("sr-Latn"), else the part
   // before the dash ("de-AT" → "de"), English otherwise.
   static langOf(locale) {
     const value = String(locale || "en").toLowerCase();
-    const langs = Object.keys(ReverseProxyCard.I18N);
+    const langs = Object.keys(ReverseProxyView.I18N);
     return langs.find((l) => l.toLowerCase() === value) ?? langs.find((l) => l === value.split("-")[0]) ?? "en";
   }
 
   // A text, with the brand name of the card's proxy where it says {proxy}.
   _t(key) {
-    const text = ReverseProxyCard.I18N[this._lang()]?.[key] ?? ReverseProxyCard.I18N.en[key] ?? key;
+    const text = ReverseProxyView.I18N[this._lang()]?.[key] ?? ReverseProxyView.I18N.en[key] ?? key;
     return text.replaceAll("{proxy}", this._brand().name);
   }
 
@@ -1538,7 +1423,7 @@ class ReverseProxyCard extends HTMLElement {
     return `<div class="section">
       <div class="sec-header" data-id="${id}" role="button" tabindex="0" aria-expanded="${open}">
         <div class="section-title">${this._mdi(icon)}<span title="${rpEsc(title)}">${rpEsc(title)}</span></div>
-        <span class="sec-arrow${open ? "" : " closed"}" data-id="${id}">${this._mdi(ReverseProxyCard.ICONS.chevronDown)}</span>
+        <span class="sec-arrow${open ? "" : " closed"}" data-id="${id}">${this._mdi(ReverseProxyView.ICONS.chevronDown)}</span>
       </div>
       <div class="sec-content" data-id="${id}" style="display:${open ? "block" : "none"};">${content}</div>
     </div>`;
@@ -1615,7 +1500,7 @@ class ReverseProxyCard extends HTMLElement {
       const off = this._state(btnId) === "unavailable" ? " disabled" : "";
       const right = `${this._chip(this._daysLabel(days), this._daysCls(days))}
         <button class="icon-btn renew-btn" data-entity="${rpEsc(btnId ?? "")}" title="${this._t("renew")}"${off}>
-          ${this._mdi(ReverseProxyCard.ICONS.refresh)}
+          ${this._mdi(ReverseProxyView.ICONS.refresh)}
         </button>`;
       return this._row(!isExpiring, domain, right);
     }).join("");
@@ -1631,7 +1516,7 @@ class ReverseProxyCard extends HTMLElement {
       const https = dst.startsWith("https");
       const right = `<span class="row-sub row-code">→ ${rpEsc(code)}</span>
         <span class="row-sub" title="${rpEsc(dst)}">${rpEsc(dst)}</span>
-        ${https ? this._mdi(ReverseProxyCard.ICONS.lock) : ""}`;
+        ${https ? this._mdi(ReverseProxyView.ICONS.lock) : ""}`;
       return this._row(true, src, right);
     }).join("");
   }
@@ -1662,9 +1547,9 @@ class ReverseProxyCard extends HTMLElement {
   // and the pill would not fit above the banner's network strip, it keeps its dot alone (.pill-dot). Measured in the
   // real fonts, so that every language and title length gets its own answer.
   _fitPill() {
-    // Home Assistant's <ha-card> (a Lit element) shows its content only from its first update, a microtask after it
+    // Home Assistant's <article> (a Lit element) shows its content only from its first update, a microtask after it
     // is connected: measured before, everything is 0 px wide and the pill lands on the wrong line. Fitted then.
-    const haCard = this.shadowRoot?.querySelector?.("ha-card");
+    const haCard = this.shadowRoot?.querySelector?.("article");
     if (haCard && haCard.hasUpdated === false) {
       this._pillWait ??= (haCard.updateComplete?.then ? haCard.updateComplete : new Promise((r) => requestAnimationFrame(r))).then(() => {
         this._pillWait = null;
@@ -1699,7 +1584,7 @@ class ReverseProxyCard extends HTMLElement {
   _focusKey() {
     const el = this.shadowRoot.activeElement;
     if (!el?.getAttribute) return null;
-    const attr = ReverseProxyCard.FOCUS_ATTRS.find((a) => el.getAttribute(a));
+    const attr = ReverseProxyView.FOCUS_ATTRS.find((a) => el.getAttribute(a));
     // The first class only: the state classes (ok, idle…) may change with the render.
     return attr ? { cls: el.classList?.[0], attr, value: el.getAttribute(attr) } : null;
   }
@@ -1760,7 +1645,7 @@ class ReverseProxyCard extends HTMLElement {
       const [cls, text] = state === "on" ? ["ok", this._t("on")] : state === "off" ? ["idle", this._t("off")] : ["idle", this._t("unavailable")];
       return `
       <button class="ctrl ${cls}" id="${id}"${state ? "" : " disabled"}>
-        ${this._mdi(ReverseProxyCard.ICONS[icon])}
+        ${this._mdi(ReverseProxyView.ICONS[icon])}
         <span class="cl">${this._t(label)}</span>
         <span class="cs">${text}</span>
       </button>`;
@@ -1769,7 +1654,7 @@ class ReverseProxyCard extends HTMLElement {
     const { head, status } = this._headParts();
     const root = this._paint(`
       <style>${this.constructor.CSS}</style>
-      <ha-card lang="${this._lang()}">
+      <article lang="${this._lang()}">
         ${this._illustrated()
           ? this._banner(head, `<div class="trow">${this._nameLink()}<span id="status">${status}</span></div><div class="sub" title="${rpEsc(sub)}">${rpEsc(sub)}</div>`)
           : `<div class="header">
@@ -1788,15 +1673,15 @@ class ReverseProxyCard extends HTMLElement {
             ${metric(port, this._t("port"))}
           </div>
 
-          ${this._has("controls") ? this._section("controls", this._t("controls"), ReverseProxyCard.ICONS.server, `<div class="controls">
-            ${ReverseProxyCard.CONTROLS.map(ctrl).join("")}
+          ${this._has("controls") ? this._section("controls", this._t("controls"), ReverseProxyView.ICONS.server, `<div class="controls">
+            ${ReverseProxyView.CONTROLS.map(ctrl).join("")}
           </div>`) : ""}
 
-          ${this._has("certificates") ? this._section("certs", `${this._t("certsSection")} (${certCount})`, ReverseProxyCard.ICONS.cert, this._buildCerts()) : ""}
-          ${this._section("rules",     `${this._t("proxyRules")} (${listed ? rules.length : "–"})`,   ReverseProxyCard.ICONS.router,   this._buildRules(rules, listed))}
-          ${this._has("redirects") ? this._section("redirects", `${this._t("redirections")} (${listed ? redirects.length : "–"})`, ReverseProxyCard.ICONS.redirect, this._buildRedirects(redirects, listed)) : ""}
+          ${this._has("certificates") ? this._section("certs", `${this._t("certsSection")} (${certCount})`, ReverseProxyView.ICONS.cert, this._buildCerts()) : ""}
+          ${this._section("rules",     `${this._t("proxyRules")} (${listed ? rules.length : "–"})`,   ReverseProxyView.ICONS.router,   this._buildRules(rules, listed))}
+          ${this._has("redirects") ? this._section("redirects", `${this._t("redirections")} (${listed ? redirects.length : "–"})`, ReverseProxyView.ICONS.redirect, this._buildRedirects(redirects, listed)) : ""}
         </div>
-      </ha-card>`);
+      </article>`);
 
     // Sections collapse/expand
     // Header and domain links are not buttons/anchors: Enter and Space activate them from the keyboard too.
@@ -1812,7 +1697,7 @@ class ReverseProxyCard extends HTMLElement {
     });
 
     // Switches
-    for (const { id } of ReverseProxyCard.CONTROLS) {
+    for (const { id } of ReverseProxyView.CONTROLS) {
       root.getElementById(id)?.addEventListener("click", () => this._onCtrl(id));
     }
 
@@ -1867,7 +1752,7 @@ class ReverseProxyCard extends HTMLElement {
 
   // "on" / "off" when both the binary sensor and the switch of a control are known, null otherwise.
   _ctrlState(id) {
-    const { key } = ReverseProxyCard.CONTROLS.find((c) => c.id === id);
+    const { key } = ReverseProxyView.CONTROLS.find((c) => c.id === id);
     const shown = this._state(this._eid(`binary_sensor.${key}`));
     const sw = this._state(this._eid(`switch.${key}`));
     return ["on", "off"].includes(shown) && ["on", "off"].includes(sw) ? shown : null;
@@ -1875,12 +1760,12 @@ class ReverseProxyCard extends HTMLElement {
 
   // Right after the popup closes, a click is the rest of a double click on its button: ignored.
   _justConfirmed() {
-    return Date.now() - (this._confirmClosedAt ?? 0) < ReverseProxyCard.CONFIRM_GUARD_MS;
+    return Date.now() - (this._confirmClosedAt ?? 0) < ReverseProxyView.CONFIRM_GUARD_MS;
   }
 
   _onCtrl(id) {
     if (this._justConfirmed()) return;
-    const { key, confirm } = ReverseProxyCard.CONTROLS.find((c) => c.id === id);
+    const { key, confirm } = ReverseProxyView.CONTROLS.find((c) => c.id === id);
     const entity = this._eid(`switch.${key}`);
     // Unavailable or unknown: nothing to toggle (the tile is disabled, keyboard included).
     if (!this._ctrlState(id)) return;
@@ -1951,7 +1836,7 @@ class ReverseProxyCard extends HTMLElement {
 
   // Adds the popup to the card (or removes it), after each render too: a state change redraws the card.
   _renderConfirm() {
-    const card = this.shadowRoot.querySelector?.("ha-card");
+    const card = this.shadowRoot.querySelector?.("article");
     if (!card) return;
     card.querySelector(".backdrop")?.remove();
     card.classList.toggle("dialog-open", !!this._confirm);
@@ -1985,350 +1870,6 @@ class ReverseProxyCard extends HTMLElement {
   }
 }
 
-// ── reverse-proxy-mini-card ──────────────────────────────────────────────────────────
-// What the full card shows, on two lines: the logo, title and status pill, then one chip per key figure or alert.
-// Its detail button (top right, `zoom: false` removes it) switches it to the full card and back; a click anywhere
-// else brings it back too, unless it lands in a dialog opened from the card (more-info).
-
-class ReverseProxyMiniCard extends ReverseProxyCard {
-  static CSS = `${ReverseProxyCard.CSS}
-    ha-card:has(.mini) { padding: 12px; }
-    .mini { display: flex; align-items: center; gap: 10px; }
-    /* Full-size logo (40 px, as on the full card), top-aligned: 12 px from the card's top edge (the two lines are
-       a little taller than the logo). */
-    .mini .logo, .mini .brand-link { align-self: flex-start; }
-    .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-    .head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    /* Natural width in a parent that sizes to its content (see :host::before in the full card). */
-    :host { --zx-natural-width: 300px; }
-    .rs { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-left: -4px; }
-    .rs:empty { display: none; }
-    .r { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; padding: 0 6px 0 4px; border-radius: 999px;
-         font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap; color: var(--primary-text-color); }
-    .r .icon { width: 13px; height: 13px; color: var(--c); }
-    /* A chip never gets wider than the card: its text ends in an ellipsis (full text in the tooltip). */
-    .r { box-sizing: border-box; max-width: 100%; min-width: 0; }
-    .r .rt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    .r.pill { color: color-mix(in srgb, var(--c) 50%, var(--primary-text-color)); background: color-mix(in srgb, var(--c) 14%, transparent); }
-    .r:hover { background: color-mix(in srgb, var(--c) 20%, var(--secondary-background-color, transparent)); }
-    /* A pill keeps a light tint on hover, so its darkened text stays readable. */
-    .r.pill:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
-    .r:focus-visible { outline: 2px solid var(--zx-accent); outline-offset: 2px; }
-    .zoom { all: unset; flex: none; cursor: pointer; width: 24px; height: 24px; margin: -4px -4px -4px 0; border-radius: 50%;
-            display: grid; place-items: center; color: var(--secondary-text-color); }
-    .zoom .icon { width: 16px; height: 16px; }
-    .zoom:hover { background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent); color: var(--primary-text-color); }
-    .zoom:focus-visible { outline: 2px solid var(--zx-accent); outline-offset: 1px; }
-    .header .zoom { align-self: flex-start; margin: -4px -4px 0 0; }
-    @container (max-width: 200px) {
-      .mini { gap: 8px; }
-      .head { gap: 6px; }
-      .mini .logo { width: 28px; height: 28px; }
-      .mini .logo svg { width: 18px; height: 18px; }
-      .mini .logo .badge { width: 14px; height: 14px; right: -3px; bottom: -3px; }
-    }
-    @container (max-width: 150px) {
-      .mini .logo, .mini .brand-link { display: none; }
-    }
-    /* Illustrated mini card: the banner, then the chips under it. */
-    .rs-wrap { padding: 8px 12px 12px; }
-    .rs-wrap:has(> .rs:empty) { display: none; }
-  `;
-
-  static getConfigElement() { return document.createElement("reverse-proxy-mini-card-editor"); }
-
-  constructor() {
-    super();
-    this._zoomed = false;
-    this._onUnzoom = (ev) => {
-      const path = ev.composedPath();
-      if (!this._zoomed || path.includes(this)) return;
-      if (path.some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName))) return;
-      this._zoomed = false;
-      this._render();
-    };
-  }
-
-  connectedCallback() {
-    super.connectedCallback();
-    this._unzoom ??= watchOutside(this, this._onUnzoom);
-    this._unzoom.on();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unzoom?.off();
-    // Back to the compact view once off the screen.
-    this._onUnzoom({ composedPath: () => [] });
-  }
-
-  setConfig(config) {
-    if (config?.zoom != null && typeof config.zoom !== "boolean") throw new Error("zoom must be true or false");
-    super.setConfig(config);
-  }
-
-  getCardSize() { return this._zoomed ? super.getCardSize() : this._illustrated() ? 3 : 2; }
-  _hasZoom() { return this._config?.zoom !== false; }
-  getGridOptions() { return { columns: 12, min_columns: 4, rows: "auto" }; }
-
-  // A chip: plain (tinted icon) while all is well, a tinted pill when it needs a look. It opens the entity's more-info.
-  _miniChip(entity, icon, text, cls, pill) {
-    return `<button class="r ${cls}${pill ? " pill" : ""}" data-entity="${rpEsc(entity)}" title="${rpEsc(text)}">${this._mdi(
-      ReverseProxyCard.ICONS[icon],
-    )}<span class="rt">${rpEsc(text)}</span></button>`;
-  }
-
-  _miniChips() {
-    const chips = [];
-    const rulesId = this._eid("sensor.proxy_rules");
-    const certsId = this._eid("sensor.tls_certificates");
-    const portId = this._eid("sensor.inbound_port");
-    const httpsId = this._eid("binary_sensor.https_redirect");
-    const devId = this._eid("binary_sensor.development_mode");
-    const total = this._value(rulesId);
-    const active = this._value(this._eid("sensor.active_rules"));
-    chips.push(this._miniChip(rulesId, "router", this._t("ruleCount").replace("{a}", active).replace("{n}", total), "ok"));
-    // Rules whose upstream the uptime monitor found down: one chip with their count, opening the first one.
-    const down = this._many("binary_sensor.upstream_problem").filter((id) => this._isOn(id));
-    if (down.length) {
-      chips.push(this._miniChip(down[0], "server", this._t("upstreamsDown").replace("{n}", down.length), "crit", true));
-    }
-    // Certificates expiring within 30 days get a chip each, the closest first; otherwise one chip with their count.
-    if (this._has("certificates")) {
-      const expiring = this._certSensors()
-        .filter(({ expiring, days }) => (days !== null && days < 30) || this._isOn(expiring))
-        .sort((a, b) => (a.days ?? Infinity) - (b.days ?? Infinity));
-      for (const { id, domain, days } of expiring) {
-        const cls = days !== null && days < 7 ? "crit" : "warn";
-        chips.push(this._miniChip(id, "cert", `${domain} · ${this._daysLabel(days)}`, cls, true));
-      }
-      if (!expiring.length) {
-        chips.push(this._miniChip(certsId, "cert", this._t("certCount").replace("{n}", this._value(certsId)), "ok"));
-      }
-    } else if (this._has("middlewares")) {
-      const mwId = this._eid("sensor.middlewares");
-      chips.push(this._miniChip(mwId, "layers", `${this._value(mwId)} ${this._t("middlewares")}`, "ok"));
-    }
-    chips.push(this._miniChip(portId, "web", `${this._t("port")} ${this._value(portId)}`, "idle"));
-    if (this._has("controls")) {
-      // Controls only show when they need a look: HTTPS redirect off, development mode (no cache) on.
-      // Exactly "off": unavailable or unknown is not "HTTPS redirect off".
-      if (this._state(httpsId) === "off") {
-        chips.push(this._miniChip(httpsId, "lock", `${this._t("httpsRedirect")} ${this._t("off")}`, "warn", true));
-      }
-      if (this._isOn(devId)) {
-        chips.push(this._miniChip(devId, "code", `${this._t("devMode")} ${this._t("on")}`, "warn", true));
-      }
-    }
-    if (this._has("version")) {
-      const versionId = this._eid("sensor.version");
-      if (this._value(versionId) !== "–") chips.push(this._miniChip(versionId, "tag", `v${this._value(versionId)}`, "idle"));
-    }
-    return chips.join("");
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    const focus = this._byPointer ? null : this._focusKey();
-    if (this._zoomed) this._draw();
-    else this._renderMini();
-    this._fitPill();
-    this._restoreFocus(focus);
-  }
-
-  _renderMini() {
-    this._snapshot();
-    const { head, status } = this._headParts();
-    const root = this._paint(`
-      <style>${this.constructor.CSS}</style>
-      <ha-card lang="${this._lang()}">
-        ${this._illustrated()
-          ? `${this._banner(head, `<div class="trow">${this._nameLink()}<span id="status">${status}</span></div>`)}
-        <div class="rs-wrap"><div class="rs">${this._miniChips()}</div></div>`
-          : `<div class="mini">
-          ${this._headerIcon(head.cls)}
-          <div class="body">
-            <div class="titles"><div class="trow head">${this._nameLink()}<span id="status">${status}</span></div></div>
-            <div class="rs">${this._miniChips()}</div>
-          </div>
-        </div>`}
-      </ha-card>`);
-    root.querySelectorAll(".r").forEach((el) => {
-      el.addEventListener("click", () => {
-        this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: el.dataset.entity }, bubbles: true, composed: true }));
-      });
-    });
-    this._decorate(root);
-    this._commit(root);
-  }
-
-  _decorate(root) {
-    this._addZoom(root);
-  }
-
-  // Detail button at the end of the header, top right in both views.
-  _addZoom(root = this.shadowRoot) {
-    // On the illustrated header the button sits at the banner's top right (the picture leaves it room).
-    const head = this._config.zoom !== false && (root.querySelector(".banner") || root.querySelector(".head, .header"));
-    if (!head) return;
-    const button = document.createElement("button");
-    button.className = "zoom";
-    // Found again by _restoreFocus after a state update redraws the card (ReverseProxyCard.FOCUS_ATTRS).
-    button.dataset.action = "zoom";
-    button.title = this._t(this._zoomed ? "zoomOut" : "zoomIn");
-    button.setAttribute("aria-label", button.title);
-    button.innerHTML = this._mdi(ReverseProxyCard.ICONS[this._zoomed ? "arrowCollapse" : "arrowExpand"]);
-    button.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      this._zoomed = !this._zoomed;
-      this._render();
-      // Keyboard use (Enter / Space: no click count) keeps the focus on the button that replaced this one.
-      if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-    });
-    head.appendChild(button);
-  }
-}
-
-// ── Editors ───────────────────────────────────────────────────────────────────
-
-class ReverseProxyCardEditor extends HTMLElement {
-  static SCHEMA = [
-    // Which proxy, with several instances; left empty, the one of the entity prefix (or the first one).
-    { name: "device", selector: { device: { integration: "reverse_proxy" } } },
-    { name: "proxy_url", selector: { text: { type: "url" } } },
-    { name: "entity_prefix", selector: { text: {} } },
-    { name: "show_title", selector: { boolean: {} } },
-    { name: "show_subtitle", selector: { boolean: {} } },
-    // The illustrated header (false: the classic header) and its day / night picture (auto: the dark mode).
-    { name: "illustration", selector: { boolean: {} } },
-    { name: "illustration_theme", selector: { select: { mode: "dropdown", options: ["auto", "day", "night"] } } },
-  ];
-
-  // The fields, then the language picker (its "Auto" label in the editor's language).
-  static schema(t) {
-    const options = [
-      { value: "", label: t("lang_auto") },
-      { value: "en", label: "English" },
-      { value: "fr", label: "Français" },
-      { value: "de", label: "Deutsch" },
-      { value: "es", label: "Español" },
-      { value: "sr", label: "Српски" },
-      { value: "sr-Latn", label: "Srpski (latinica)" },
-      { value: "it", label: "Italiano" },
-      { value: "nl", label: "Nederlands" },
-      { value: "pt", label: "Português (Portugal)" },
-      { value: "pl", label: "Polski" },
-      { value: "ro", label: "Română" },
-      { value: "da", label: "Dansk" },
-      { value: "sv", label: "Svenska" },
-      { value: "bg", label: "Български" },
-      { value: "ru", label: "Русский" },
-      { value: "uk", label: "Українська" },
-      { value: "hu", label: "Magyar" },
-      { value: "sk", label: "Slovenčina" },
-      { value: "cs", label: "Čeština" },
-      { value: "sl", label: "Slovenščina" },
-      { value: "lv", label: "Latviešu" },
-      { value: "el", label: "Ελληνικά" },
-    ];
-    const themes = [
-      { value: "auto", label: t("theme_auto") },
-      { value: "day", label: t("theme_day") },
-      { value: "night", label: t("theme_night") },
-    ];
-    const fields = this.SCHEMA.map((f) => (f.name === "illustration_theme" ? { ...f, selector: { select: { mode: "dropdown", options: themes } } } : f));
-    return [...fields, { name: "language", selector: { select: { mode: "dropdown", options } } }];
-  }
-
-  static DEFAULTS = { entity_prefix: "zoraxy_reverse_proxy_zoraxy", show_title: true, show_subtitle: true, illustration: true, illustration_theme: "auto" };
-
-  setConfig(config) {
-    this._config = Object.assign({}, config);
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    if (this._form) this._form.hass = hass;
-    else this._render();
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", this._valueChanged.bind(this));
-      this.appendChild(this._form);
-    }
-    // The labels follow the language picked in the editor: rebuilt only when they change, the translated schema
-    // included, e.g. once the language's translations have loaded after a first render in English.
-    const lang = ReverseProxyCard.langOfHass(this._hass, this._config);
-    const t = (key) => ReverseProxyCard.I18N[lang][key]?.replaceAll("{proxy}", "Zoraxy / Traefik / Nginx Proxy Manager");
-    const schema = this.constructor.schema(t);
-    const key = JSON.stringify([lang, schema, t("ed_entity_prefix")]);
-    if (key !== this._schemaKey) {
-      this._schemaKey = key;
-      this._form.schema = schema;
-      this._form.computeLabel = (field) => t(`ed_${field.name}`) || field.name;
-      this._form.computeHelper = (field) => t(`ed_${field.name}_helper`);
-    }
-    this._form.hass = this._hass;
-    // Show the defaults as set, so the fields match what the card does; `zoraxy_url` (up to 1.14.x) shows as `proxy_url`.
-    const { zoraxy_url: legacyUrl, ...config } = this._config;
-    this._form.data = Object.assign({}, this.constructor.DEFAULTS, legacyUrl ? { proxy_url: legacyUrl } : {}, config);
-  }
-
-  _valueChanged(ev) {
-    ev.stopPropagation();
-    const value = Object.assign({}, ev.detail.value);
-    // Keep the YAML short: drop options left empty or at their default.
-    const defaults = this.constructor.DEFAULTS;
-    Object.keys(defaults).forEach((key) => {
-      if (value[key] === defaults[key]) delete value[key];
-    });
-    ["device", "proxy_url", "entity_prefix", "language"].forEach((key) => { if (!value[key]) delete value[key]; });
-    delete value.zoraxy_url;
-    this._config = value;
-    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: value }, bubbles: true, composed: true }));
-  }
-}
-
-// The mini card's editor: the full card's fields, plus the detail button.
-class ReverseProxyMiniCardEditor extends ReverseProxyCardEditor {
-  static SCHEMA = [...ReverseProxyCardEditor.SCHEMA, { name: "zoom", selector: { boolean: {} } }];
-  static DEFAULTS = { ...ReverseProxyCardEditor.DEFAULTS, zoom: true };
-}
-
-// The names of the cards up to 1.14.x (zoraxy-card, zoraxy-mini-card) stay as aliases: a custom element class is
-// registered once, so each alias is a subclass of its card.
-class ZoraxyCard extends ReverseProxyCard {}
-class ZoraxyMiniCard extends ReverseProxyMiniCard {}
-class ZoraxyCardEditor extends ReverseProxyCardEditor {}
-class ZoraxyMiniCardEditor extends ReverseProxyMiniCardEditor {}
-
-const DOC_URL = "https://github.com/juju35/ha-reverse-proxy";
-for (const [tag, cls] of [
-  ["reverse-proxy-card-editor", ReverseProxyCardEditor],
-  ["reverse-proxy-mini-card-editor", ReverseProxyMiniCardEditor],
-  ["zoraxy-card-editor", ZoraxyCardEditor],
-  ["zoraxy-mini-card-editor", ZoraxyMiniCardEditor],
-  ["zoraxy-card", ZoraxyCard],
-  ["zoraxy-mini-card", ZoraxyMiniCard],
-]) {
-  if (!customElements.get(tag)) pickerDefine(tag, cls);
-}
-
-// Each card is registered on its own: a page that already loaded an older copy of this file (a stale resource
-// or a cached version without the mini card) still gets the mini card from this one.
-localCards = localCards || [];
-if (!customElements.get("reverse-proxy-card")) {
-  pickerDefine("reverse-proxy-card", ReverseProxyCard);
-  localCards.push({ type: "reverse-proxy-card", name: "Reverse Proxy Card", description: "Status, controls, certificates and proxy rules of a Zoraxy, Traefik or Nginx Proxy Manager reverse proxy", preview: true, documentationURL: DOC_URL });
-
-}
-if (!customElements.get("reverse-proxy-mini-card")) {
-  pickerDefine("reverse-proxy-mini-card", ReverseProxyMiniCard);
-  localCards.push({ type: "reverse-proxy-mini-card", name: "Reverse Proxy Mini Card", description: "Zoraxy, Traefik or Nginx Proxy Manager status, rules and alerts on two lines, with a detail button showing the full card", preview: true, documentationURL: DOC_URL });
-}
-
 export const instances = () => [];
+
+export { ReverseProxyView as View };

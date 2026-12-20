@@ -48,9 +48,6 @@ export async function makePage(s,now,deviceScaleFactor){
     return route.fulfill({ contentType: "text/html", body: pageHtml(s.theme, s.width) });
   });
   await page.goto(`${ORIGIN}/`);
-  await page.evaluate(()=>customElements.define("ha-card",class extends HTMLElement{
-    constructor(){super();this.attachShadow({mode:"open"}).innerHTML="<style>:host{display:block;background:var(--card-background-color);border-radius:16px;box-shadow:0 2px 6px #0001;color:var(--primary-text-color);overflow:hidden}</style><slot></slot>";}
-  }));
   await page.addScriptTag({ url: "/homelab_panel/homelab-panel.js", type: "module" });
   return page;
 }

@@ -70,7 +70,7 @@ export class HomelabPanel extends HTMLElement {
     this._hass = hass;
     if (this._live) {
       const current = this._moduleHass();
-      for (const card of this.shadowRoot.querySelectorAll("[data-live-card]")) card.hass = current;
+      for (const view of this.shadowRoot.querySelectorAll("[data-live-view]")) view.hass = current;
     }
     const lang = this._lang();
     if (lang !== this._loadedLang) {

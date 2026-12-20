@@ -1,13 +1,14 @@
+import { HOMELAB_PANEL_VERSION } from "./core.js";
 import { HOMELAB_DOCKER_SOURCES } from "./detail.js";
 
-// Each module registers its own private card and editor on first use.
+// Tab contents are loaded on demand, using the Home Assistant registries.
 export const homelabModules = (hass, model, settings, box) => {
   const sources = settings?.sources;
   const enabled = key => !sources || sources.includes(key);
   const platforms = new Set(Object.values(hass.entities || {}).map(e => e?.platform));
   const has = names => names.split(" ").some(name => platforms.has(name));
   const apps = [];
-  if (globalThis.customElements?.get("system-hub-card")) apps.push(["system-hub",null,{module:"system"}]);
+  if (hass.panels?.["system-hub"]) apps.push(["system"]);
   if (has("immich")) apps.push(["immich", "server"]);
   if (has("plex jellyfin emby sonarr radarr lidarr overseerr jellyseerr seerr tautulli sabnzbd")) apps.push(["media-server"]);
   if (has("transmission qbittorrent deluge")) apps.push(["seedbox", "client"]);
@@ -30,68 +31,55 @@ export const homelabModules = (hass, model, settings, box) => {
   };
 };
 
+// The views are drawn as blocks of the panel.
+let sectionSheet;
+function styleSection(view) {
+  const root = view.shadowRoot;
+  if (!root || !("adoptedStyleSheets" in root)) return;
+  if (!sectionSheet) {
+    sectionSheet = new CSSStyleSheet();
+    // Each view is a block of the panel, drawn like its .card blocks (background, radius, shadow).
+    sectionSheet.replaceSync(`
+      article { background:var(--hl-card,var(--card-background-color,#fff)); color:var(--hl-text,var(--primary-text-color));
+        border-radius:20px; box-shadow:var(--hl-shadow,none); padding:4px; box-sizing:border-box; }
+    `);
+  }
+  root.adoptedStyleSheets = [...root.adoptedStyleSheets, sectionSheet];
+}
+
+// Each view owns its event handlers and history subscriptions. No Lovelace resource or editor is needed.
 export const homelabMount = async (target, spec, panel) => {
   const [name, field, defaults] = spec;
-
   try {
-    const native = name==="system-hub";
-    const mod = native ? null : await import(`/homelab_panel/modules/${name}.js?v=2.0.0`);
+    if (name === "system") {
+      const link = document.createElement("a");
+      link.href = "/system-hub";
+      link.textContent = "Home Assistant · System Hub ↗";
+      target.replaceChildren(link);
+      return;
+    }
+    const mod = await import(`/homelab_panel/modules/${name}.js?v=${HOMELAB_PANEL_VERSION}`);
     if (!target.isConnected) return;
     if (name === "docker") mod.registerArcane(HOMELAB_DOCKER_SOURCES.arcane);
     const hass = panel._moduleHass();
     const pve = name === "proxmox-panel";
-    const tag = (native ? "" : "hl2-") + name + (pve ? "" : "-card");
-    if (!customElements.get(tag)) throw Error(tag);
+    const tag = pve ? "hl2-proxmox-panel" : `homelab-${name}-view`;
+    if (!customElements.get(tag)) customElements.define(tag, mod.View);
     const ids = name === "reverse-proxy"
       ? [...new Set(Object.values(hass.entities || {}).filter(e=>e?.platform==="reverse_proxy").map(e=>e.device_id).filter(Boolean))]
       : field ? mod.instances(hass).map(x=>x.value) : [];
-    target.replaceChildren();
+    const fragment = document.createDocumentFragment();
     for (const id of ids.length ? ids : [null]) {
-      const row = document.createElement("section");
-      const card = document.createElement(tag);
-      row.append(card);
-      if (!pve) {
-        const key = JSON.stringify(["homelab-v2",hass.user?.id,tag,id]);
-        const base = {type:"custom:"+name+"-card", ...defaults, ...(id ? {[field]:id} : {})};
-        let config = base;
-        try { config = {...base,...JSON.parse(localStorage.getItem(key))}; card.setConfig(config); }
-        catch { config = base; card.setConfig(base); }
-        if (customElements.get(tag+"-editor")) {
-          const prefs = document.createElement("details");
-          const title = document.createElement("summary");
-          title.textContent = panel._t("card_customize");
-          prefs.append(title);
-          prefs.ontoggle = () => {
-            if (!prefs.open || prefs.children.length>1) return;
-            const form = document.createElement(tag+"-editor");
-            const reset = document.createElement("button");
-            reset.className = "btn";
-            reset.textContent = panel._t("card_reset");
-            form.hass = panel._moduleHass();
-            form.setConfig(config);
-            form.addEventListener("config-changed", event=>{
-              event.stopPropagation();
-              const next = {...event.detail.config, ...(id ? {[field]:id} : {})};
-              card.setConfig(next);
-              form.setConfig(next);
-              localStorage.setItem(key,JSON.stringify(next));
-            });
-            reset.onclick = () => {
-              localStorage.removeItem(key);
-              card.setConfig(base);
-              form.setConfig(base);
-            };
-            prefs.append(form,reset);
-          };
-          row.append(prefs);
-        }
-      }
-      card.dataset.liveCard = "";
-      target.append(row);
-      card.hass = hass;
+      const view = document.createElement(tag);
+      if (!pve) view.configure({ ...defaults, ...(id ? {[field]:id} : {}), illustration:false });
+      if (!pve) styleSection(view);
+      view.dataset.liveView = name;
+      fragment.append(view);
     }
+    target.replaceChildren(fragment);
+    for (const view of target.children) view.hass = hass;
   } catch (error) {
-    target.textContent = name+" · "+error.message;
-    target.classList.add("card","module-error");
+    target.textContent = `${name} · ${error.message}`;
+    target.classList.add("module-error");
   }
 };

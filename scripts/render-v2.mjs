@@ -47,7 +47,7 @@ async function open(s) {
       };
       const Panel = await customElements.whenDefined("homelab-panel");
       const el = new Panel();
-      el.panel = { url_path: "homelab", config: { version: "2.0.0" } };
+      el.panel = { url_path: "homelab", config: { version: "2.0.1" } };
       el.route = { path: `/${s.tab}` };
       document.querySelector("#root").append(el);
       el.hass = hass;
@@ -69,9 +69,12 @@ for (const tab of (process.argv.slice(2).length?process.argv.slice(2):"overview 
   }
   const result=await page.evaluate(()=>{
     const r=document.querySelector("homelab-panel").shadowRoot;
-    const cards=[...r.querySelectorAll("[data-live-card]")];
-    return [r.querySelector("main").textContent.slice(0,90),cards.map(c=>[c.tagName,c.offsetHeight,c.shadowRoot?.textContent.trim().slice(-95)]),document.body.scrollWidth]
+    const views=[...r.querySelectorAll("[data-live-view]")];
+    return [r.querySelector("main").textContent.slice(0,90),views.map(c=>[c.tagName,c.offsetHeight,c.shadowRoot?.textContent.trim().slice(-95)]),document.body.scrollWidth]
   });
+  if (await page.locator("ha-card, [data-live-card], .hl-slot summary, [class=module-error]").count()) throw Error(`Unexpected card in ${tab}`);
+  if (tab==="proxy" && await page.getByText("Aucun certificat trouvé.").count()) throw Error("Missing proxy certificates");
+  if (result[1].some(([,height])=>!height)) throw Error(`Empty view in ${tab}`);
   console.log(tab,result);
   if(await page.locator(".module-error").count() || result[2]>(tab==="mobile"?390:1216)) throw Error("Layout or module error "+tab);
   if(!["overview","settings"].includes(tab) && !result[1].length) throw Error("No modules "+tab);
@@ -79,13 +82,9 @@ for (const tab of (process.argv.slice(2).length?process.argv.slice(2):"overview 
   await page.setViewportSize({width:tab==="mobile"?390:1216,height:Math.min(height,4600)});
   await page.screenshot({path:folder+"/"+tab+".png",clip:{x:0,y:0,width:tab==="mobile"?390:1216,height:Math.min(height,4600)},animations:"disabled"});
   if(tab==="containers"){
-    await page.locator(".hl-slot summary").first().click();
-    await page.locator("hl2-docker-card-editor").waitFor({state:"attached",timeout:2000});
     await page.locator("[data-mode]").click();
     await page.locator("[data-mode]").click();
-    await page.locator("hl2-docker-card").waitFor({state:"attached",timeout:2000});
-  }
-  if(tab==="containers"){
+    await page.locator("homelab-docker-view").waitFor({state:"attached",timeout:2000});
     // A registry update must add Arcane alongside the existing Dockhand instance.
     await page.evaluate(()=>{
       const panel=document.querySelector("homelab-panel");
@@ -108,7 +107,7 @@ for (const tab of (process.argv.slice(2).length?process.argv.slice(2):"overview 
         app:{id:"app",name:"Lab Container",model:"Container",via_device_id:"project"}
       }};
     });
-    const docker=page.locator("hl2-docker-card");
+    const docker=page.locator("homelab-docker-view");
     await docker.nth(1).waitFor({state:"attached",timeout:3000});
     const arcane = docker.filter({hasText:"Lab Container"});
     if(await arcane.count()!==1 || !(await arcane.evaluate(el=>el.shadowRoot.textContent)).includes("Lab Stack")) throw Error("Arcane discovery failed");

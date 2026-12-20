@@ -53,7 +53,7 @@ import {
   PROXMOX_COLORS,
   PROXMOX_SHARED_STYLE,
   PROXMOX_VARS,
-} from "./proxmox-common.js?v=2.0.0";
+} from "./proxmox-common.js?v=2.0.1";
 
 export const PROXMOX_PANEL_VERSION = "1.13.0";
 // The integrations whose entries the panel reads: the Proxmox VE ones (the custom one moved to proxmoxve_custom in 6.0,

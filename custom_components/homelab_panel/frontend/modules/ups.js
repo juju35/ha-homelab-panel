@@ -1,78 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
 const STRINGS = {
   en: {
     state_online: "On mains",
@@ -2254,23 +2179,9 @@ const STRINGS = {
   },
 };
 
-/*
- * UPS Card for Home Assistant
- * https://github.com/juju35/ha-ups-card
- *
- * Lovelace cards for uninterruptible power supplies, on top of Network UPS Tools
- * (https://www.home-assistant.io/integrations/nut/), APC UPS Daemon (https://www.home-assistant.io/integrations/apcupsd/)
- * or any sensors given in the card options. Entities of the integrations are resolved through the entity and device
- * registries (platform, translation_key and device), so they work whatever the Home Assistant language or entity ids.
- */
-
-const VERSION = "1.1.9";
 const IMG_NUT = "data:image/png;base64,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";
-const IMG_APC = "data:image/png;base64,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";
 
-// ---------------------------------------------------------------------------
-// Icons (24 × 24, drawn with the even-odd rule)
-// ---------------------------------------------------------------------------
+const IMG_APC = "data:image/png;base64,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";
 
 const ICONS = {
   // Material Design Icons "battery-charging-outline": the banner's badge.
@@ -2295,12 +2206,6 @@ const ICONS = {
   collapse: "M19.5 3.09 15 7.59V4h-2v7h7V9h-3.59l4.5-4.5zM4 13v2h3.59l-4.5 4.5 1.41 1.41L9 16.41V20h2v-7z",
 };
 
-// ---------------------------------------------------------------------------
-// Sources: the integrations the card reads, and how their entities map onto the card's keys
-// ---------------------------------------------------------------------------
-
-// translation_key → card key. Entities without a translation_key are matched by their device class (`dc:`), binary
-// sensors first by `bs:<translation_key>` (apcupsd has a sensor and a binary sensor named online_status).
 const SOURCES = {
   nut: {
     name: "Network UPS Tools",
@@ -2358,29 +2263,9 @@ const SOURCES = {
   },
 };
 
-// Keys that can be set by hand (generic sensors, or to replace what an integration gives), in the editor's order.
-const ENTITY_KEYS = [
-  ["status", ["sensor"]],
-  ["online", ["binary_sensor"]],
-  ["battery", ["sensor"]],
-  ["runtime", ["sensor"]],
-  ["load", ["sensor"]],
-  ["input_voltage", ["sensor"]],
-  ["output_voltage", ["sensor"]],
-  ["power", ["sensor"]],
-  ["temperature", ["sensor"]],
-  ["battery_voltage", ["sensor"]],
-  ["frequency", ["sensor"]],
-  ["battery_date", ["sensor", "input_datetime"]],
-];
-
-const SECTIONS = ["power", "battery", "outages"];
 const DEFAULT_COLLAPSED = [];
-const DEFAULTS = { history_days: 30, max_outages: 5, battery_life: 4, low_runtime: 10 };
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+const DEFAULTS = { history_days: 30, max_outages: 5, battery_life: 4, low_runtime: 10 };
 
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -2390,9 +2275,6 @@ const lang = (hass, config) => {
   return STRINGS[l] ? l : STRINGS[l.split("-")[0]] ? l.split("-")[0] : "en";
 };
 
-// Locale for Intl: the card's language option, else Home Assistant's full locale (keeps its region, e.g. pt-BR,
-// de-CH) when its base matches the card language, else that language. A bare "pt" (European Portuguese for Home
-// Assistant) becomes "pt-PT", otherwise Intl formats it the Brazilian way.
 const intlLocale = (hass, config) => {
   const l = lang(hass, config);
   const src = config?.language || (hass && (hass.locale?.language || hass.language)) || "";
@@ -2416,7 +2298,6 @@ const clampInt = (v, min, max, def) => {
   return Number.isFinite(n) && v !== "" && v !== null ? Math.min(max, Math.max(min, n)) : def;
 };
 
-// Duration sensor → seconds, whatever its unit (NUT reports seconds, apcupsd minutes).
 const seconds = (s) => {
   const v = num(s);
   if (v === null) return null;
@@ -2429,10 +2310,10 @@ const seconds = (s) => {
 };
 
 const UNIT_FMT = {};
+
 const fmtUnit = (v, unit, locale) =>
   (UNIT_FMT[`${locale}|${unit}`] ??= new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short" })).format(v);
 
-// Duration in seconds, with the units of the language: "42 s", "4 min 12 s", "38 min", "1 h 12 min", "14 h", "3 d".
 const fmtDuration = (sec, locale) => {
   if (sec === null || sec === undefined || !Number.isFinite(sec)) return "—";
   const s = Math.max(0, Math.round(sec));
@@ -2456,7 +2337,6 @@ const fmtDuration = (sec, locale) => {
 const fmtNum = (v, digits, locale) =>
   v === null || v === undefined ? "—" : Number(v).toLocaleString(locale, { minimumFractionDigits: 0, maximumFractionDigits: digits });
 
-// A measurement with its unit: percentages are whole numbers, voltages above 100 V too.
 const fmtValue = (v, unit, locale, digits = 1) => {
   if (v === null || v === undefined) return "—";
   const u = unit === undefined || unit === null ? "" : String(unit);
@@ -2464,8 +2344,6 @@ const fmtValue = (v, unit, locale, digits = 1) => {
   return `${fmtNum(u === "%" ? Math.round(v) : v, d, locale)}${u ? ` ${u}` : ""}`;
 };
 
-// Dates of the battery: "2023-05-12", "2023/05/12", "05/12/23" or "05/12/2023" (month first, as NUT and apcupsd
-// write them), "12.05.2023", an ISO timestamp. Midnight UTC of that day, or null.
 const parseDate = (raw) => {
   const s = String(raw ?? "").trim();
   if (!s) return null;
@@ -2491,9 +2369,10 @@ const addYears = (ms, years) => {
 };
 
 const DATE_FMT = {};
+
 const fmtDate = (ms, locale) =>
   (DATE_FMT[`${locale}|d`] ??= new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })).format(ms);
-// Start of an outage: day, month and time, in Home Assistant's time zone when the profile asks for the server's.
+
 const fmtDateTime = (ms, locale, timeZone) =>
   (DATE_FMT[`${locale}|${timeZone}`] ??= new Intl.DateTimeFormat(locale, {
     month: "short",
@@ -2505,17 +2384,8 @@ const fmtDateTime = (ms, locale, timeZone) =>
 
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 
-// ---------------------------------------------------------------------------
-// UPS state
-// ---------------------------------------------------------------------------
-
-// The UPS state, from a NUT status ("OL CHRG", "OB DISCHRG LB"), its readable form ("Online, Battery Charging"), an
-// apcupsd status ("ONLINE", "ONBATT LOWBATT", "COMMLOST") or the words of another sensor ("on battery", "charging").
-// Returns { key, flags, onBattery, online, deliberate }: key one of STATES, flags among replace, trim, boost, alarm,
-// low, off (NUT OFF: the output is off), nobatt; onBattery / online as the status says them, whatever the key (an
-// overload or a forced shutdown on battery is still on battery); deliberate for a calibration or a battery test, which
-// run on battery on purpose.
 const STATES = ["online", "charging", "on_battery", "low_battery", "overload", "bypass", "calibrating", "test", "shutdown", "offline", "unknown"];
+
 const parseStatus = (raw) => {
   const s = ` ${String(raw ?? "").toUpperCase().replace(/[_,;]+/g, " ").replace(/\s+/g, " ").trim()} `;
   const has = (re) => re.test(s);
@@ -2547,9 +2417,6 @@ const parseStatus = (raw) => {
   return { key, flags, onBattery, online, deliberate: calibrating || testing };
 };
 
-// How a status reads for the outage history: true on battery (an overload or a forced shutdown on battery included,
-// a calibration or a battery test left out), false on the mains, null when it tells nothing (no communication,
-// unknown words): the outage then goes on until a status says the mains is back.
 const statusOnBattery = (raw) => {
   if (["unavailable", "unknown", ""].includes(raw)) return null;
   const p = parseStatus(raw);
@@ -2558,7 +2425,6 @@ const statusOnBattery = (raw) => {
   return p.key === "unknown" || p.key === "offline" || p.key === "shutdown" ? null : false;
 };
 
-// State → color class of the dot, chip, header icon and picture.
 const STATE_CLASS = {
   online: "ok",
   charging: "active",
@@ -2572,13 +2438,11 @@ const STATE_CLASS = {
   offline: "crit",
   unknown: "idle",
 };
-// Every state has its color class.
+
 for (const k of STATES) STATE_CLASS[k] ??= "idle";
+
 const isOnBattery = (key) => key === "on_battery" || key === "low_battery";
 
-// Outages from a status history: points [{ state, t }] in time order (t in ms), `battery(state)` telling the ones on
-// battery. Returns [{ start, end, duration }] newest first, `end` null for one still going on at `now`. Outages
-// shorter than `minSeconds` are left out (a self-test switching to battery for a few seconds, say).
 const outagesOf = (points, battery, now, minSeconds = 0) => {
   const out = [];
   let start = null;
@@ -2596,16 +2460,8 @@ const outagesOf = (points, battery, now, minSeconds = 0) => {
   return out.filter((o) => o.end === null || o.duration >= minSeconds).reverse();
 };
 
-// ---------------------------------------------------------------------------
-// Registry-based resolution
-// ---------------------------------------------------------------------------
-
 const _cache = new WeakMap();
 
-/**
- * UPS devices of the supported integrations, from hass.entities / hass.devices:
- * [{ id, name, source, manufacturer, model, entities: { key: entity_id } }], in the order of the device names.
- */
 const resolve = (hass) => {
   if (!hass?.entities || !hass.devices) return null;
   const cached = _cache.get(hass.entities);
@@ -2643,8 +2499,6 @@ const resolve = (hass) => {
 
 const listDevices = (hass) => (resolve(hass) || []).map((d) => ({ value: d.id, label: `${d.name} (${SOURCES[d.source].name})` }));
 
-// The UPS to show: the integration device given by `device` (id or name) or the first one, with the `entities` of the
-// config on top; with entities only and no device, a generic UPS made of them.
 const findDevice = (hass, config) => {
   const own = Object.fromEntries(Object.entries(config?.entities || {}).filter(([, v]) => typeof v === "string" && v));
   const list = resolve(hass);
@@ -2660,13 +2514,6 @@ const findDevice = (hass, config) => {
   return { dev: list[0] };
 };
 
-// ---------------------------------------------------------------------------
-// Drawn UPS
-// ---------------------------------------------------------------------------
-
-// A tower UPS on its wall plug feeding a computer. The cables carry moving dashes while power flows (green on the
-// mains, blue while charging, orange on battery, red when low or overloaded), the screen's battery gauge fills while
-// charging and drains on battery, the power LED blinks when something is wrong. Still otherwise, and with reduced motion.
 const upsSvg = (key, pct) => {
   const cls = STATE_CLASS[key] || "idle";
   const bars = pct === null || pct === undefined ? 0 : Math.max(pct > 0 ? 1 : 0, Math.min(4, Math.ceil(pct / 25)));
@@ -2742,22 +2589,14 @@ const PICTURE_STYLE = `
   .ups.s-overload .body { animation: ups-shake .25s linear infinite; transform-box: fill-box; }
 `;
 
-// ---------------------------------------------------------------------------
-// Illustrated header ("banner"): the UPS in its technical room
-// ---------------------------------------------------------------------------
-
-// Night picture: forced by illustration_theme, else Home Assistant's dark theme alone (a light theme keeps the day
-// picture after sunset).
 const isNight = (hass, config) => {
   if (config.illustration_theme === "night") return true;
   if (config.illustration_theme === "day") return false;
   return !!hass?.themes?.darkMode;
 };
 
-// The banner picture, 200 × 80 drawn at the right of the banner (preserveAspectRatio xMaxYMax): a technical room
-// wall with its cable tray and a small network box, then the card's own UPS (upsSvg, its state and animations),
-// drawn big, standing on the 10 px ground strip under the banner. `uid` keeps each card's gradient apart.
 const UPS_SCALE = 0.86;
+
 const upsScene = (uid, key, pct) => {
   const ty = 80 - 94 * UPS_SCALE;
   const tx = 197 - 121 * UPS_SCALE;
@@ -2830,16 +2669,12 @@ const BANNER_STYLE = `
   @container uc-card (max-width: 280px) { .banner .scene { display: none; } .banner .head, .banner:has(> .zoom) .head { right: 30px; } }
 `;
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const BASE_STYLE = `
   :host { --uc-accent: #2e7d32; --uc-ok: var(--success-color, #43a047); --uc-warn: var(--warning-color, #ffa600);
           --uc-crit: var(--error-color, #db4437); --uc-idle: var(--secondary-text-color, #9e9e9e); --uc-active: var(--info-color, #039be5);
           /* Text in a state color is mixed with the text color so that it reads at 4.5:1 at least. */
           --uc-accent-text: color-mix(in srgb, var(--uc-accent) 50%, var(--primary-text-color)); }
-  ha-card { overflow: hidden; container: uc-card / inline-size; }
+  article { overflow: hidden; container: uc-card / inline-size; }
   /* A size container has no width of its own: this zero-height grid gives the card a natural width without a minimum,
      so that it still shrinks to its track in a grid or a flex row. */
   :host { display: block; min-width: 0; --uc-natural-width: 360px; }
@@ -2956,33 +2791,13 @@ const FULL_STYLE = `
   }
 `;
 
-const MINI_STYLE = `
-  :host { --uc-natural-width: 300px; }
-  .content { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  .row { display: flex; align-items: center; gap: 12px; }
-  .picture { width: 72px; height: 58px; }
-  .batt { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-  .batt .icon { color: var(--c); width: 16px; height: 16px; }
-  .batt .bar { flex: 1; }
-  .batt .v { font-weight: 500; min-width: 40px; text-align: right; }
-  .alert { padding: 6px 8px; font-size: 12px; }
-  @container uc-card (max-width: 220px) {
-    .picture { display: none; }
-  }
-`;
-
-// Element names of Home Assistant dialogs (more-info opened from the card, among others).
 const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"]);
+
 const isOutside = (card, ev) => {
   const path = ev.composedPath();
   return !path.includes(card) && !path.some((n) => DIALOG_TAGS.has(n.tagName));
 };
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. It counts when the press and the release are both outside the card (a slider dragged out of the card
-// does not fold it), and a scroll does not count (the browser cancels the pointer). Keyboard clicks still go through
-// the click event.
 const watchOutside = (card, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -3014,12 +2829,6 @@ const watchOutside = (card, handler) => {
   };
 };
 
-// No rewrite of the card between a press and its click: Home Assistant updates the card several times a second, and a
-// rewrite under the pointer replaces the element pressed, so that the click lands on the card itself and does nothing
-// (a button or a row that does not react). While a press is in progress (`_pressing`), a render is left pending
-// (`_dirty`): it is done at the click, or right after the release when no click follows (a drag, a scroll).
-// `_byPointer` tells a mouse or touch use from the keyboard: after a rewrite, the focus is put back only for the
-// keyboard (no focus ring after a click), and always in a text field.
 const holdUnderPress = (card, render) => {
   const root = card.shadowRoot;
   card._onPressEnd = () => {
@@ -3057,28 +2866,24 @@ const holdUnderPress = (card, render) => {
   root.addEventListener?.("click", card._pressClick, true);
 };
 
-// Whether the focus goes back to `el` after a rewrite (see holdUnderPress).
 const keepsFocus = (card, el) => !card._byPointer || typeof el?.selectionStart === "number";
 
-// Elements a click acts on, and how one is told from the others across renders (see _focusedSpot).
 const FOCUS_SELECTOR = "[data-action], [data-entity]";
+
 const focusKey = (el) => {
   const data = Object.entries({ ...el.dataset });
   return data.length ? `${el.tagName}|${JSON.stringify(data)}` : "";
 };
 
-// ---------------------------------------------------------------------------
-// Shadow DOM patching: a new render is applied in place (kept nodes keep their running animations, hover and
-// focus) instead of replacing the whole shadow root. Nodes carrying a data-key are matched by it, the others by
-// position. Repo-local on purpose (the ha-* repos share no code).
-// ---------------------------------------------------------------------------
-
 const patchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
+
 const sameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+
 const patchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -3106,7 +2911,7 @@ const patchChildren = (cur, next) => {
   });
   while (cur.childNodes.length > fresh.length) cur.removeChild(cur.lastChild);
 };
-// The first render (an empty root) is written at once; the next ones are patched in place.
+
 const morph = (root, html) => {
   if (!root.childNodes?.length) {
     root.innerHTML = html;
@@ -3118,13 +2923,10 @@ const morph = (root, html) => {
 };
 
 const sameDeps = (a, b) => !!a && a.length === b.length && a.every((d, i) => d === b[i]);
-const HISTORY_REFRESH_MS = 15 * 60 * 1000;
-// How long after the mains came back a battery not full reads "Charging" when the UPS does not say it.
-const CHARGING_WINDOW_MS = 12 * 3600 * 1000;
 
-// ---------------------------------------------------------------------------
-// Cards
-// ---------------------------------------------------------------------------
+const HISTORY_REFRESH_MS = 15 * 60 * 1000;
+
+const CHARGING_WINDOW_MS = 12 * 3600 * 1000;
 
 let _ucUid = 0;
 
@@ -3213,7 +3015,7 @@ class UpsBase extends HTMLElement {
     this._toggled = new Map();
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
     if (config.entities !== undefined && (typeof config.entities !== "object" || Array.isArray(config.entities))) {
       throw new Error("entities must be a map of keys to entity ids");
@@ -3233,9 +3035,9 @@ class UpsBase extends HTMLElement {
   // out of the banner, and in the classic header when the label does not fit even alone, the pill keeps its dot alone,
   // beside the title (.titles.dotonly). Measured in fractional pixels.
   _fitPill() {
-    // A <ha-card> just created has not laid out its own shadow DOM yet: measured then, everything is 0 px wide and
+    // A <article> just created has not laid out its own shadow DOM yet: measured then, everything is 0 px wide and
     // the pill lands on the wrong line. Fitted once it has rendered.
-    const haCard = this.shadowRoot?.querySelector?.("ha-card");
+    const haCard = this.shadowRoot?.querySelector?.("article");
     if (haCard && haCard.hasUpdated === false) {
       this._pillWait ??= (haCard.updateComplete?.then ? haCard.updateComplete : new Promise((r) => requestAnimationFrame(r))).then(() => {
         this._pillWait = null;
@@ -3691,29 +3493,13 @@ class UpsBase extends HTMLElement {
   }
 
   _errorCard(key) {
-    return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(
+    return `<style>${BASE_STYLE}</style><article><div class="warning">${esc(
       key === "unknown_device" ? `${this._t(key)}: ${this._config.device}` : this._t(key),
-    )}</div></ha-card>`;
+    )}</div></article>`;
   }
 }
 
-class UpsCard extends UpsBase {
-  static getConfigElement() {
-    return document.createElement("ups-card-editor");
-  }
-
-  static getStubConfig(hass) {
-    const list = hass && resolve(hass);
-    return list?.length ? { device: list[0].id } : {};
-  }
-
-  getCardSize() {
-    return 7;
-  }
-
-  getGridOptions() {
-    return { columns: 12, min_columns: 6 };
-  }
+class UpsView extends UpsBase {
 
   _render() {
     const { dev, error } = findDevice(this._hass, this._config);
@@ -3726,10 +3512,10 @@ class UpsCard extends UpsBase {
     if (c.show_battery !== false) parts.push(this._batterySection(dev));
     if (c.show_outages !== false) parts.push(this._outagesSection(dev));
     return `<style>${BASE_STYLE}${PICTURE_STYLE}${FULL_STYLE}${this._bannerStyle()}</style>
-      <ha-card>
+      <article>
         ${this._header(dev, st, this._subtitle(dev))}
         <div class="content">${parts.filter(Boolean).join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 
   _hero(dev, st) {
@@ -3875,285 +3661,6 @@ class UpsCard extends UpsBase {
   }
 }
 
-// The mini card is the full card drawn compact: its detail button (top right, `zoom: false` removes it) switches it
-// to the full card's content and back, and a click anywhere else on the page brings the compact view back.
-class UpsMiniCard extends UpsCard {
-  constructor() {
-    super();
-    this._unzoom = watchOutside(this, () => {
-      if (this._zoomed) this._setZoom(false);
-    });
-  }
-
-  static getConfigElement() {
-    return document.createElement("ups-mini-card-editor");
-  }
-
-  connectedCallback() {
-    super.connectedCallback();
-    this._unzoom.on();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unzoom.off();
-    // Back to the compact view once off the screen.
-    this._zoomed = false;
-  }
-
-  _heroInBody() {
-    return !!this._zoomed;
-  }
-
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 3;
-  }
-
-  getGridOptions() {
-    return { ...(this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 }), rows: "auto" };
-  }
-
-  // The outage history is only read for the detailed view.
-  _wantsHistory() {
-    return !!this._zoomed && super._wantsHistory();
-  }
-
-  _zoomButton() {
-    if (this._config.zoom === false) return "";
-    const z = this._zoomed;
-    const label = esc(this._t(z ? "zoom_out" : "zoom_in"));
-    return `<button class="zoom" data-action="zoom" title="${label}" aria-label="${label}" aria-pressed="${!!z}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
-  }
-
-  _setZoom(on) {
-    this._zoomed = on;
-    this._update();
-    this.dispatchEvent(new CustomEvent("iron-resize", { bubbles: true, composed: true }));
-  }
-
-  _toggleZoom(ev) {
-    this._setZoom(!this._zoomed);
-    if (ev?.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-  }
-
-  _render() {
-    if (this._zoomed) return super._render();
-    const { dev, error } = findDevice(this._hass, this._config);
-    if (error) return this._errorCard(error);
-    this._dev = dev;
-    const st = this._state(dev);
-    const b = this._battery(dev);
-    const L = this._locale();
-    const batt =
-      b.v === null
-        ? ""
-        : `<div class="batt clickable ${b.cls}" role="button" tabindex="0" data-entity="${esc(b.id)}" aria-label="${esc(`${this._t("battery")} ${Math.round(b.v)} %`)}">${svgIcon(ICONS.battery)}<div class="bar ${b.cls}"><div style="width:${Math.max(0, Math.min(100, b.v))}%"></div></div><span class="v">${esc(fmtValue(b.v, "%", L))}</span></div>`;
-    const alert = this._alerts(dev, st)[0];
-    return `<style>${BASE_STYLE}${PICTURE_STYLE}${FULL_STYLE}${MINI_STYLE}${this._bannerStyle()}</style>
-      <ha-card>
-        ${this._header(dev, st, "")}
-        <div class="content">
-          <div class="row">
-            ${this._heroPicture(dev, st)}
-            <div class="info">${batt}${this._runtimeLine(dev)}${this._loadLine(dev)}</div>
-          </div>
-          ${alert ? this._alertsHtml([alert]) : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-const LANGUAGES = [
-  ["en", "English"],
-  ["fr", "Français"],
-  ["de", "Deutsch"],
-  ["es", "Español"],
-  ["it", "Italiano"],
-  ["nl", "Nederlands"],
-  ["pt", "Português (Portugal)"],
-  ["pl", "Polski"],
-  ["sr", "Српски"],
-  ["sr-Latn", "Srpski (latinica)"],
-  ["ro", "Română"],
-  ["da", "Dansk"],
-  ["sv", "Svenska"],
-  ["bg", "Български"],
-  ["ru", "Русский"],
-  ["uk", "Українська"],
-  ["hu", "Magyar"],
-  ["sk", "Slovenčina"],
-  ["cs", "Čeština"],
-  ["sl", "Slovenščina"],
-  ["lv", "Latviešu"],
-  ["el", "Ελληνικά"],
-];
-
-class UpsEditorBase extends HTMLElement {
-  // [name, default]
-  static get toggles() {
-    return [
-      ["show_title", true],
-      ["show_subtitle", true],
-      ["show_alerts", true],
-      ["illustration", true],
-    ];
-  }
-
-  static extraFields() {
-    return [];
-  }
-
-  static get defaults() {
-    return { illustration_theme: "auto" };
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _schema() {
-    const tr = (k) => t(this._hass, this._config, k);
-    return [
-      { name: "device", selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("device_none") }, ...listDevices(this._hass)] } } },
-      { name: "title", selector: { text: {} } },
-      { type: "grid", name: "", schema: this.constructor.toggles.map(([name]) => ({ name, selector: { boolean: {} } })) },
-      {
-        name: "illustration_theme",
-        selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: tr(`theme_${value}`) })) } },
-      },
-      ...this.constructor.extraFields(tr),
-      {
-        type: "expandable",
-        name: "entities",
-        title: tr("entities"),
-        icon: "mdi:format-list-bulleted",
-        schema: ENTITY_KEYS.map(([name, domain]) => ({ name, selector: { entity: { domain } } })),
-      },
-      {
-        name: "language",
-        selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } },
-      },
-    ];
-  }
-
-  _label(name) {
-    const k = ENTITY_KEYS.some(([n]) => n === name) ? `e_${name}` : name;
-    return t(this._hass, this._config, k);
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    const toggles = this.constructor.toggles;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.computeHelper = (s) => (s.name === "zoom" ? t(this._hass, this._config, "zoom_helper") : s.name === "device" ? t(this._hass, this._config, "device_helper") : undefined);
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        this._config = cleanConfig(ev.detail.value, { ...Object.fromEntries(toggles), ...this.constructor.defaults });
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    const data = { ...this.constructor.defaults, ...this._config, entities: { ...this._config.entities } };
-    for (const [name, def] of toggles) if (data[name] === undefined) data[name] = def;
-    if (data.device === undefined && !Object.keys(data.entities).length) data.device = UpsCard.getStubConfig(this._hass).device ?? "";
-    this._form.hass = this._hass;
-    const h = this._hass;
-    const dataDeps = [this._config, h.entities, h.devices];
-    if (!sameDeps(this._dataDeps, dataDeps)) {
-      this._dataDeps = dataDeps;
-      this._form.data = data;
-    }
-    // A translated text stands for the language's translations: its file may load after a first render in English
-    // (scripts/i18n-split.mjs), and the schema (translated choices) and the labels are set again then.
-    const deps = [lang(h, this._config), t(h, this._config, "lang_auto"), h.entities, h.devices];
-    if (!sameDeps(this._schemaDeps, deps)) {
-      this._schemaDeps = deps;
-      this._form.computeLabel = (s) => this._label(s.name);
-      this._form.schema = this._schema();
-    }
-  }
-}
-
-// Keeps the YAML minimal: drops empty values and options left at their default.
-const cleanConfig = (value, defaults) => {
-  const config = { ...value };
-  for (let [k, v] of Object.entries(config)) {
-    if (v && typeof v === "object" && !Array.isArray(v)) {
-      v = config[k] = { ...v };
-      for (const [sk, sv] of Object.entries(v)) if (sv === "" || sv === undefined || sv === null) delete v[sk];
-      if (!Object.keys(v).length) delete config[k];
-    } else if (v === "" || v === undefined || v === null || (k in defaults && JSON.stringify(v) === JSON.stringify(defaults[k]))) delete config[k];
-  }
-  return config;
-};
-
-class UpsCardEditor extends UpsEditorBase {
-  static get toggles() {
-    return [...UpsEditorBase.toggles, ["show_power", true], ["show_battery", true], ["show_outages", true]];
-  }
-
-  static get defaults() {
-    return { ...UpsEditorBase.defaults, collapsed: DEFAULT_COLLAPSED, ...DEFAULTS };
-  }
-
-  static extraFields(tr) {
-    const number = (name, min, max, unit) => ({ name, selector: { number: { min, max, mode: "box", ...(unit ? { unit_of_measurement: unit } : {}) } } });
-    return [
-      {
-        name: "collapsed",
-        selector: { select: { multiple: true, mode: "list", options: SECTIONS.map((value) => ({ value, label: tr(`section_${value}`) })) } },
-      },
-      number("history_days", 1, 365, tr("unit_days")),
-      number("max_outages", 1, 50),
-      number("low_runtime", 1, 240, "min"),
-      number("battery_life", 1, 15, tr("unit_years")),
-      { name: "battery_replaced", selector: { date: {} } },
-    ];
-  }
-}
-
-// The options of the full card, which its detailed view shows, and the zoom button.
-class UpsMiniCardEditor extends UpsCardEditor {
-  static get toggles() {
-    return [...UpsCardEditor.toggles, ["zoom", true]];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-define("ups-card", UpsCard);
-define("ups-mini-card", UpsMiniCard);
-define("ups-card-editor", UpsCardEditor);
-define("ups-mini-card-editor", UpsMiniCardEditor);
-
-localCards = localCards || [];
-for (const card of [
-  {
-    type: "ups-card",
-    name: "UPS Card",
-    description: "UPS from Network UPS Tools, APC UPS Daemon or generic sensors: state, battery, runtime, load, voltages, power, outage history and battery replacement.",
-  },
-  { type: "ups-mini-card", name: "UPS Mini Card", description: "Compact UPS overview: state, battery, runtime and load, with a detail button." },
-]) {
-  if (!localCards.some((c) => c.type === card.type)) localCards.push({ ...card, preview: true, documentationURL: "https://github.com/juju35/ha-ups-card" });
-}
-
-
-
 export const instances = listDevices;
+
+export { UpsView as View };

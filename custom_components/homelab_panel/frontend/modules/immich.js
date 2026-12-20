@@ -1,78 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
 const STRINGS = {
   en: {
     st_ok: "Online",
@@ -1528,18 +1453,6 @@ const STRINGS = {
   },
 };
 
-/*
- * Immich Card for Home Assistant
- * https://github.com/juju35/ha-immich-card
- *
- * Lovelace cards for an Immich photo and video server: how many photos and videos it keeps, the disk they fill
- * against its size, the server version with the update waiting, and whether it is online. The servers come from
- * Home Assistant's Immich integration, found through the entity and device registries (whatever the entity ids or
- * the language); any sensor can also be set in the configuration.
- */
-
-const VERSION = "1.0.2";
-
 const CARD_ICONS = {
   // Immich's own mark, drawn as four petals turning round the centre.
   immich:
@@ -1556,8 +1469,8 @@ const CARD_ICONS = {
   offline: "M17,3A2,2 0 0,1 19,5V15A2,2 0 0,1 17,17H13V19H14A1,1 0 0,1 15,20H22V22H15A1,1 0 0,1 14,23H10A1,1 0 0,1 9,22H2V20H9A1,1 0 0,1 10,19H11V17H7C5.89,17 5,16.1 5,15V5A2,2 0 0,1 7,3H17M7,5V15H17V5H7M9.41,6.5L12,9.09L14.59,6.5L16,7.91L13.41,10.5L16,13.09L14.59,14.5L12,11.91L9.41,14.5L8,13.09L10.59,10.5L8,7.91L9.41,6.5Z",
 };
 
-// The Immich integration (Home Assistant 2025.6 and later): its platform, and the translation key of each part.
 const PLATFORM = "immich";
+
 const PART_KEYS = {
   size: "disk_size",
   avail: "disk_avail",
@@ -1568,7 +1481,7 @@ const PART_KEYS = {
   by_photos: "usage_by_photos",
   by_videos: "usage_by_videos",
 };
-// When the translation key is missing (an older release, a sensor set by hand), the part is told by its name.
+
 const PART_NAMES = {
   size: /disk_size|taille_du_disque/,
   avail: /disk_avail|disk_available|disque_disponible/,
@@ -1579,15 +1492,12 @@ const PART_NAMES = {
   by_photos: /usage_by_photos|par_les_photos/,
   by_videos: /usage_by_videos|par_les_videos/,
 };
-// Disk use (%) from which the storage turns orange, then red.
-const DISK_WARNING = 80;
-const DISK_CRITICAL = 90;
-// update.install is offered when the update entity supports it (UpdateEntityFeature.INSTALL).
-const UPDATE_INSTALL = 1;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+const DISK_WARNING = 80;
+
+const DISK_CRITICAL = 90;
+
+const UPDATE_INSTALL = 1;
 
 const BASE_ICONS = {
   chevron_down: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
@@ -1602,6 +1512,7 @@ const BASE_ICONS = {
   check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
   close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
 };
+
 const ICONS = { ...BASE_ICONS, ...CARD_ICONS };
 
 const esc = (v) =>
@@ -1612,8 +1523,6 @@ const lang = (hass, config) => {
   return STRINGS[l] ? l : STRINGS[l.split("-")[0]] ? l.split("-")[0] : "en";
 };
 
-// Locale for Intl: the card's language, or Home Assistant's full locale when it has the same base (pt-BR, de-CH).
-// A bare "pt" (Home Assistant's code for European Portuguese) becomes "pt-PT", otherwise Intl formats it the Brazilian way.
 const intlLocale = (hass, config) => {
   const l = lang(hass, config);
   const src = config?.language || (hass && (hass.locale?.language || hass.language)) || "";
@@ -1626,17 +1535,16 @@ const t = (hass, config, key, vars = {}) =>
 
 const valid = (s) => !!s && !["unknown", "unavailable", ""].includes(s.state);
 
-
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-// Attributes of an element that opens an entity's more-info (nothing without an entity).
+
 const moreInfo = (id) => (id ? ` role="button" tabindex="0" data-entity="${esc(id)}"` : "");
+
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+
 const domainOf = (id) => String(id || "").split(".")[0];
+
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
-const DAY_MS = 8.64e7;
 
-
-// "8:12", "1:05:00": a countdown, rounded up to the second.
 const fmtCountdown = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   const h = Math.floor(s / 3600);
@@ -1645,48 +1553,8 @@ const fmtCountdown = (ms) => {
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 };
 
-// A time stamp (ISO string, sensor state or input_datetime "YYYY-MM-DD HH:MM:SS") in ms; null otherwise.
-const parseTime = (v) => {
-  if (v === null || v === undefined || v === "" || v === "unknown" || v === "unavailable") return null;
-  if (typeof v === "number") return v > 1e11 ? v : v * 1000;
-  const s = String(v);
-  const ms = Date.parse(/^\d{4}-\d{2}-\d{2} \d/.test(s) ? s.replace(" ", "T") : s);
-  return Number.isFinite(ms) ? ms : null;
-};
-
-const startOfDay = (ms) => {
-  const d = new Date(ms);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-};
-
-const fmtTime = (hass, config, ms) =>
-  new Intl.DateTimeFormat(intlLocale(hass, config), { hour: "numeric", minute: "2-digit" }).format(new Date(ms));
-
-// "today 18:00", "tomorrow 06:00", "yesterday 21:00", "Tue 06:00", "Jun 24, 06:00".
-const fmtWhen = (hass, config, ms) => {
-  const day = Math.round((startOfDay(ms) - startOfDay(Date.now())) / DAY_MS);
-  const time = fmtTime(hass, config, ms);
-  if (day === 0) return t(hass, config, "today_at", { time });
-  if (day === 1) return t(hass, config, "tomorrow_at", { time });
-  if (day === -1) return t(hass, config, "yesterday_at", { time });
-  const locale = intlLocale(hass, config);
-  if (Math.abs(day) < 7) return `${new Intl.DateTimeFormat(locale, { weekday: "short" }).format(new Date(ms))} ${time}`;
-  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(ms));
-};
-
-
-// A length of time in its largest unit: "45 min", "7 h", "3 d" (the unit names from Intl).
-const fmtSpan = (hass, config, ms) => {
-  const locale = intlLocale(hass, config);
-  const unit = (n, u) => new Intl.NumberFormat(locale, { style: "unit", unit: u, unitDisplay: "narrow" }).format(n);
-  if (ms < 3.6e6) return unit(Math.max(0, Math.round(ms / 6e4)), "minute");
-  if (ms < 2 * DAY_MS) return unit(Math.round(ms / 3.6e6), "hour");
-  return unit(Math.round(ms / DAY_MS), "day");
-};
-
-// Registries: entries by device, names, areas.
 const _byDevice = new WeakMap();
+
 const byDevice = (hass) => {
   let map = _byDevice.get(hass.entities);
   if (map) return map;
@@ -1699,33 +1567,22 @@ const byDevice = (hass) => {
   _byDevice.set(hass.entities, map);
   return map;
 };
+
 const devName = (d) => d?.name_by_user || d?.name || "";
-const nameOf = (hass, id, fallback) => fallback || hass.states[id]?.attributes?.friendly_name || id;
-// What an entity is called, to recognise it: its id, translation key and names (registry and state), as snake_case.
+
 const keyText = (e, hass) =>
   [e.entity_id, e.translation_key, e.name, hass.states[e.entity_id]?.attributes?.friendly_name]
     .filter(Boolean)
     .join(" ")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_");
-const deviceClass = (hass, id) => hass.states[id]?.attributes?.device_class;
-// Name of an entity without its device's name in front ("Kitchen Pasta" on the device "Kitchen" → "Pasta").
-const shortName = (hass, id) => {
-  const name = nameOf(hass, id);
-  const dev = devName(hass.devices?.[hass.entities?.[id]?.device_id]);
-  return dev && name.startsWith(`${dev} `) && name.length > dev.length + 1 ? name.slice(dev.length + 1) : name;
-};
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const BASE_STYLE = `
   :host { --im-accent: #4250af; --im-ok: var(--success-color, #43a047); --im-warn: var(--warning-color, #ffa600);
           --im-crit: var(--error-color, #db4437); --im-idle: var(--secondary-text-color, #9e9e9e); --im-active: var(--info-color, #039be5);
           /* Text in a state color is mixed with the text color so that it reads at 4.5:1 at least. */
           --im-accent-text: color-mix(in srgb, var(--im-accent) 50%, var(--primary-text-color)); }
-  ha-card { overflow: hidden; container: im-card / inline-size; }
+  article { overflow: hidden; container: im-card / inline-size; }
   /* Natural width in a parent that sizes to its content (inline-block, grid "auto" column), without a minimum. */
   :host { display: block; min-width: 0; --im-natural-width: 380px; }
   :host::before { content: ""; display: grid; grid-template-columns: minmax(0, var(--im-natural-width)); height: 0; }
@@ -1857,9 +1714,8 @@ const BASE_STYLE = `
   }
 `;
 
-// Popup at the top of the card, over a backdrop: it stays in view on a long card.
 const DIALOG_STYLE = `
-  ha-card.dialog-open { position: relative; min-height: 220px; }
+  article.dialog-open { position: relative; min-height: 220px; }
   .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
               padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
   .modal { background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); width: min(92%, 340px); max-height: calc(100% - 24px);
@@ -1879,22 +1735,8 @@ const DIALOG_STYLE = `
   .field:focus { outline: 2px solid var(--primary-color, var(--im-accent)); outline-offset: -1px; }
 `;
 
-// The mini card: header and a compact row; its detail button switches it to the full card's content.
-const MINI_STYLE = `
-  :host { --im-natural-width: 300px; }
-  .content.mini { flex-direction: row; align-items: center; gap: 12px; }
-  .mini .info { gap: 4px; }
-  .mini .line .icon { width: 14px; height: 14px; }
-  .controls { display: flex; gap: 6px; flex: none; }
-  @container (max-width: 300px) {
-    .content.mini { flex-wrap: wrap; row-gap: 8px; }
-    .mini .controls { flex-basis: 100%; justify-content: flex-end; }
-  }
-`;
-
-// Element names of Home Assistant dialogs (a more-info opened from the card): a click there is not "elsewhere".
 const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"]);
-// The width of an element's whole text in fractional pixels, even while an ellipsis cuts it.
+
 const textWidth = (el) => {
   const range = document.createRange();
   range.selectNodeContents(el);
@@ -1906,11 +1748,6 @@ const isOutside = (card, ev) => {
   return !path.includes(card) && !path.some((n) => DIALOG_TAGS.has(n.tagName));
 };
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app) a
-// tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to the
-// page. It counts when the press and the release are both outside the card (a slider dragged out of the card does not
-// fold it), and a scroll does not count (the browser cancels the pointer). Keyboard clicks still go through the click
-// event. `tap(ev)` (a press and a release at the same spot) is for the tests.
 const watchOutside = (isOut, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -1940,16 +1777,16 @@ const watchOutside = (isOut, handler) => {
     },
   };
 };
-// After a popup closes, clicks on the card are ignored this long (the second click of a double click).
+
 const CONFIRM_GUARD_MS = 400;
-// Elements a click acts on, and how one is told from the others across renders (focus kept for keyboard users).
+
 const FOCUS_SELECTOR = "[data-action], [data-entity], [data-keep]";
+
 const focusKey = (el) => {
   const data = Object.entries({ ...el.dataset });
   return data.length ? `${el.tagName}|${JSON.stringify(data)}` : "";
 };
-// A progress ring (SVG, size × size, stroke width w) whose progress `p` (0..1) is drawn; `end` and `total` (ms) make it
-// count down every second in place (see _syncCountdown).
+
 const ring = (size, w, p, { end, total } = {}) => {
   const r = (size - w) / 2;
   const c = 2 * Math.PI * r;
@@ -1957,14 +1794,6 @@ const ring = (size, w, p, { end, total } = {}) => {
   return `<svg class="ring-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle class="track" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${w}"/><circle class="prog" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${w}" stroke-dasharray="${c.toFixed(2)}" style="stroke-dashoffset:${(c * (1 - clamp(p, 0, 1))).toFixed(2)}"${live}/></svg>`;
 };
 
-// ---------------------------------------------------------------------------
-// Card base
-// ---------------------------------------------------------------------------
-
-// What every card of this file shares: rendering only when something shown changed, no rewrite under a press, focus
-// kept for keyboard users, folding sections, a popup at the top of the card, live countdowns, service calls.
-// A card defines _build() (its model from the registries and the configuration), _entityIds(m), _render(), and may
-// define _action(action, el, ev), _dialogHtml() / _dialogAction(action, el), _extraDeps(), _onConnect() / _onDisconnect().
 class CardBase extends HTMLElement {
   constructor() {
     super();
@@ -2024,19 +1853,7 @@ class CardBase extends HTMLElement {
     };
   }
 
-  static getStubConfig() {
-    return {};
-  }
-
-  getCardSize() {
-    return 6;
-  }
-
-  getGridOptions() {
-    return { columns: 12, min_columns: 6 };
-  }
-
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     this.toggleAttribute?.("hide-title", config.show_title === false);
@@ -2233,9 +2050,9 @@ class CardBase extends HTMLElement {
     this._dirty = false;
     let html = this._render();
     if (this._dialog) {
-      html = html.replace(/<ha-card(\s[^>]*)?>([\s\S]*)<\/ha-card>\s*$/, (_, attrs = "", inner) => {
+      html = html.replace(/<article(\s[^>]*)?>([\s\S]*)<\/article>\s*$/, (_, attrs = "", inner) => {
         const a = attrs.includes('class="') ? attrs.replace('class="', 'class="dialog-open ') : `${attrs} class="dialog-open"`;
-        return `<ha-card${a}>${inner}<style>${DIALOG_STYLE}</style>${this._dialogHtml()}</ha-card>`;
+        return `<article${a}>${inner}<style>${DIALOG_STYLE}</style>${this._dialogHtml()}</article>`;
       });
     }
     if (html !== this._html) {
@@ -2415,7 +2232,7 @@ class CardBase extends HTMLElement {
   }
 
   _errorCard(key) {
-    return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(this._t(key))}</div></ha-card>`;
+    return `<style>${BASE_STYLE}</style><article><div class="warning">${esc(this._t(key))}</div></article>`;
   }
 
   // Header: the tinted round icon (its tint follows `cls`), the title and subtitle, the status chip on the title's line.
@@ -2444,200 +2261,8 @@ class CardBase extends HTMLElement {
   _toggleZoom() {}
 }
 
-// The mini card is the full card drawn compact: its detail button (top right, `zoom: false` removes it) switches it
-// to the full card's content and back, and a click anywhere else on the page brings the compact view back.
-const withMini = (Full) =>
-  class extends Full {
-    constructor() {
-      super();
-      this._unzoom = watchOutside(
-        (ev) => isOutside(this, ev),
-        () => {
-          if (this._zoomed && !this._dialog) this._setZoom(false);
-        },
-      );
-    }
-
-    connectedCallback() {
-      super.connectedCallback();
-      this._unzoom.on();
-    }
-
-    disconnectedCallback() {
-      super.disconnectedCallback();
-      this._unzoom.off();
-      // Back to the compact view once off the screen (see the full card).
-      this._zoomed = false;
-    }
-
-    getCardSize() {
-      return this._zoomed ? super.getCardSize() : 3;
-    }
-
-    getGridOptions() {
-      return { ...(this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 }), rows: "auto" };
-    }
-
-    _zoomButton() {
-      if (this._config.zoom === false) return "";
-      const z = this._zoomed;
-      const label = esc(this._t(z ? "zoom_out" : "zoom_in"));
-      return `<button class="zoom" data-action="zoom" title="${label}" aria-label="${label}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
-    }
-
-    _setZoom(on) {
-      this._zoomed = on;
-      this._update();
-      this.dispatchEvent(new CustomEvent("iron-resize", { bubbles: true, composed: true }));
-    }
-
-    _toggleZoom(ev) {
-      this._setZoom(!this._zoomed);
-      if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-    }
-
-    _render() {
-      return this._zoomed ? super._render() : this._renderMini();
-    }
-  };
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-const LANGUAGES = [
-  ["en", "English"],
-  ["fr", "Français"],
-  ["de", "Deutsch"],
-  ["es", "Español"],
-  ["sr", "Српски"],
-  ["sr-Latn", "Srpski (latinica)"],
-  ["it", "Italiano"],
-  ["nl", "Nederlands"],
-  ["pt", "Português (Portugal)"],
-  ["pl", "Polski"],
-  ["ro", "Română"],
-  ["da", "Dansk"],
-  ["sv", "Svenska"],
-  ["bg", "Български"],
-  ["ru", "Русский"],
-  ["uk", "Українська"],
-  ["hu", "Magyar"],
-  ["sk", "Slovenčina"],
-  ["cs", "Čeština"],
-  ["sl", "Slovenščina"],
-  ["lv", "Latviešu"],
-  ["el", "Ελληνικά"],
-];
-
-// An editor is a ha-form: `fields` (the card's options), `toggles` ([name, default] booleans), `defaults` (options
-// left out of the YAML when at their default), `sections` (the foldable sections, for `collapsed`). Options written
-// in YAML that the form does not show are kept.
-class EditorBase extends HTMLElement {
-  static get toggles() {
-    return [];
-  }
-
-  static get defaults() {
-    return {};
-  }
-
-  static get sections() {
-    return [];
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _fields() {
-    return [];
-  }
-
-  _schemaKey() {
-    return "";
-  }
-
-  _schema() {
-    const tr = (k) => t(this._hass, this._config, k);
-    const toggles = this.constructor.toggles;
-    const sections = this.constructor.sections;
-    return [
-      { name: "title", selector: { text: {} } },
-      ...this._fields(),
-      ...(toggles.length ? [{ type: "grid", name: "", schema: toggles.map(([name]) => ({ name, selector: { boolean: {} } })) }] : []),
-      ...(sections.length ? [{ name: "collapsed", selector: { select: { multiple: true, mode: "list", options: sections.map((value) => ({ value, label: tr(value) })) } } }] : []),
-      { name: "language", selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } } },
-    ];
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    const toggles = this.constructor.toggles;
-    const defaults = { ...Object.fromEntries(toggles), ...this.constructor.defaults };
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value };
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: no empty values, no options left at their default.
-          if (v === "" || v === undefined || v === null || (Array.isArray(v) && !v.length) || (k in defaults && JSON.stringify(v) === JSON.stringify(defaults[k]))) delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    this._form.hass = this._hass;
-    if (this._formConfig !== this._config) {
-      this._formConfig = this._config;
-      this._form.data = { ...defaults, ...this._config };
-    }
-    // The schema follows the language and, for a card whose fields depend on the configuration, its _schemaKey(). It
-    // carries translated option labels: it is set again when they change too, e.g. once the language's translations
-    // have loaded after a first render in English, with new label functions so that the field names are translated
-    // again as well.
-    const schema = this._schema();
-    const key = JSON.stringify([lang(this._hass, this._config), this._schemaKey(), schema]);
-    if (this._schemaLang !== key) {
-      this._schemaLang = key;
-      // A field's label is its `<name>_field` text when the card also uses `<name>` for something else (a section).
-      this._form.computeLabel = (s) => t(this._hass, this._config, STRINGS.en[`${s.name}_field`] ? `${s.name}_field` : s.name);
-      this._form.computeHelper = (s) => (STRINGS.en[`${s.name}_helper`] ? t(this._hass, this._config, `${s.name}_helper`) : undefined);
-      this._form.schema = schema;
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-
-const register = (cards, url) => {
-  for (const [name, cls] of cards) define(name, cls);
-  localCards = localCards || [];
-  for (const [type, , card] of cards) {
-    if (card && !localCards.some((c) => c.type === type)) localCards.push({ type, ...card, preview: true, documentationURL: url });
-  }
-};
-
-// ---------------------------------------------------------------------------
-// Discovery
-// ---------------------------------------------------------------------------
-
-// A size in bytes from a value and its unit (the integration's sensors are in GiB; any data size is read).
 const UNIT_BYTES = { b: 1, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12, kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3, tib: 1024 ** 4 };
+
 const toBytes = (v, unit) => {
   const n = parseFloat(String(v ?? "").replace(",", "."));
   if (!Number.isFinite(n)) return null;
@@ -2645,7 +2270,6 @@ const toBytes = (v, unit) => {
   return n * (UNIT_BYTES[(m?.[1] || "gib").toLowerCase()] ?? 1);
 };
 
-// The parts of a server among the registry entries of its device: by translation key first, else by name.
 const findParts = (hass, list) => {
   const parts = {};
   for (const [part, key] of Object.entries(PART_KEYS)) {
@@ -2656,8 +2280,6 @@ const findParts = (hass, list) => {
   return parts;
 };
 
-// The devices of the Immich integration, one per server: the integration adds an entry (and a device) per user
-// account, so two accounts on the same server share its address and only the first device is kept.
 const imServerDevices = (hass, devices = byDevice(hass)) => {
   const out = [];
   const seen = new Set();
@@ -2674,10 +2296,8 @@ const imServerDevices = (hass, devices = byDevice(hass)) => {
   return out;
 };
 
-// The Immich servers: one per device of the integration, in the order of the registry, and the one `server` names
-// (its device name or id) first. `entities` (a map of part → entity id) replaces or completes what was found, and
-// makes a server of its own when no device is found.
 const _cache = new WeakMap();
+
 const resolve = (hass, config) => {
   const key = JSON.stringify([config.server || "", config.entities || {}]);
   // The cache follows both registries: a renamed device or a new address is seen at once.
@@ -2706,10 +2326,9 @@ const num = (s) => {
   const n = parseFloat(s?.state);
   return valid(s) && Number.isFinite(n) ? n : null;
 };
+
 const bytes = (s) => (valid(s) ? toBytes(s.state, s.attributes?.unit_of_measurement) : null);
 
-// The server now: counts, disk, version and status. Status: offline (no sensor answers), full (disk use at the
-// critical level), high (at the warning level), update (a new version waits), ok.
 const serverState = (hass, srv, { warning = DISK_WARNING, critical: crit = DISK_CRITICAL } = {}) => {
   const critical = Math.max(crit, warning);
   const st = (part) => (srv.parts[part] ? hass.states[srv.parts[part]] : undefined);
@@ -2737,6 +2356,7 @@ const serverState = (hass, srv, { warning = DISK_WARNING, critical: crit = DISK_
 };
 
 const SIZE_UNITS = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
+
 const fmtSize = (bytes, locale) => {
   let i = 0;
   let v = bytes;
@@ -2747,15 +2367,11 @@ const fmtSize = (bytes, locale) => {
   const digits = i === 0 || v >= 100 ? 0 : v >= 10 ? 1 : 2;
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(v)} ${SIZE_UNITS[i]}`;
 };
+
 const fmtCount = (n, locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(n);
+
 const CLS = { offline: "crit", full: "crit", high: "warn", update: "active", ok: "ok" };
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
-// The illustration of the hero: three prints fanned out, the top one with Immich's flower, and a badge with the
-// status. Colors come from the theme so that it reads in light and dark modes.
 const art = (status) => {
   const badge =
     {
@@ -2812,18 +2428,6 @@ const IMMICH_STYLE = `
   }
 `;
 
-// ---------------------------------------------------------------------------
-// Illustrated header
-// ---------------------------------------------------------------------------
-
-// The banner: the title on the left, over the wall of a living room; on the right (a 200 × 80 picture drawn to the
-// right edge, its empty left part cropped on a narrow card) a gallery wall — a big frame whose picture changes like a
-// slideshow (a mountain, the sea, a flower), a portrait and a video — and the Immich server standing on the floor,
-// its four petals on the front and its disk gauge at the bottom. Its state: online (the slideshow runs, a green
-// light), update (a blue arrow over the server), high or full disk (an amber or red mark, the gauge in that color),
-// offline (the frames grey and still, a red light blinking). A 10 px floor strip runs edge to edge under it.
-
-// Night picture: forced by illustration_theme, else Home Assistant's dark mode alone.
 const imIsNight = (hass, config) => {
   const theme = config?.illustration_theme;
   if (theme === "night") return true;
@@ -2831,18 +2435,16 @@ const imIsNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// The four petals of Immich's mark (24 × 24), each in its own color.
 const IM_PETALS = [
   ["M12,2.2C13.9,2.2 15.3,3.8 15.3,5.6C15.3,7.3 14.3,9 12,11.2C9.7,9 8.7,7.3 8.7,5.6C8.7,3.8 10.1,2.2 12,2.2Z", "#fa2921"],
   ["M21.8,12C21.8,13.9 20.2,15.3 18.4,15.3C16.7,15.3 15,14.3 12.8,12C15,9.7 16.7,8.7 18.4,8.7C20.2,8.7 21.8,10.1 21.8,12Z", "#ffb400"],
   ["M12,21.8C10.1,21.8 8.7,20.2 8.7,18.4C8.7,16.7 9.7,15 12,12.8C14.3,15 15.3,16.7 15.3,18.4C15.3,20.2 13.9,21.8 12,21.8Z", "#18c249"],
   ["M2.2,12C2.2,10.1 3.8,8.7 5.6,8.7C7.3,8.7 9,9.7 11.2,12C9,14.3 7.3,15.3 5.6,15.3C3.8,15.3 2.2,13.9 2.2,12Z", "#1e83f7"],
 ];
+
 const imFlower = (x, y, scale, cls = "") =>
   `<g class="im-flower ${cls}" transform="translate(${x} ${y}) scale(${scale})">${IM_PETALS.map(([d, c]) => `<path d="${d}" fill="${c}"/>`).join("")}</g>`;
 
-// `state`: ok, update, high, full or offline; `usage` (0..100 or null) fills the gauge; `uid` keeps each card's ids
-// apart on a page with several cards.
 const imSceneSvg = (state, usage, uid) => {
   const slides = [
     // a mountain under the sun
@@ -2951,22 +2553,11 @@ const IM_BANNER_STYLE = `
   @container (max-width: 260px) { .im-scene { display: none; } .htext { right: 36px; } }
 `;
 
-// ---------------------------------------------------------------------------
-// Cards
-// ---------------------------------------------------------------------------
-
 let imUid = 0;
-// Only web addresses become links: an http(s) URL from the configuration, the device or the update entity.
+
 const imSafeUrl = (u) => (/^https?:\/\//i.test(String(u || "")) ? String(u) : "");
 
-class ImmichCard extends CardBase {
-  static getConfigElement() {
-    return document.createElement("immich-card-editor");
-  }
-
-  getCardSize() {
-    return 5;
-  }
+class ImmichView extends CardBase {
 
   _build() {
     return resolve(this._hass, this._config);
@@ -3143,10 +2734,10 @@ class ImmichCard extends CardBase {
     if (c.show_storage !== false) parts.push(this._section("storage", ICONS.disk, this._t("storage"), s.usage !== null ? this._pct(s.usage) : "", this._storage(m, s)));
     if (c.show_server !== false) parts.push(this._section("server", ICONS.server, this._t("server"), "", this._server(m, s)));
     return `<style>${BASE_STYLE}${IMMICH_STYLE}${this._bannerStyle()}</style>
-      <ha-card>
+      <article>
         ${this._head(m, s, this._sub(s))}
         ${parts.length ? `<div class="content">${parts.join("")}</div>` : ""}
-      </ha-card>`;
+      </article>`;
   }
 
   _action(action) {
@@ -3165,102 +2756,6 @@ class ImmichCard extends CardBase {
   }
 }
 
-class ImmichMiniCard extends withMini(ImmichCard) {
-  static getConfigElement() {
-    return document.createElement("immich-mini-card-editor");
-  }
-
-  _renderMini() {
-    const { m, error } = this._ready();
-    if (error) return error;
-    const s = this._now(m);
-    const line = (cls, icon, label, value, entity) =>
-      `<div class="line ${cls}${entity ? " clickable" : ""}"${moreInfo(entity)}>${svgIcon(icon)}<span>${esc(label)}</span><span class="num">${esc(value)}</span></div>`;
-    const dcls = this._diskCls(s);
-    const lines = [
-      line("", ICONS.photo, this._t("photos"), this._count(s.photos), m.parts.photos),
-      line("", ICONS.video, this._t("videos"), this._count(s.videos), m.parts.videos),
-      line(dcls === "accent" ? "" : dcls, ICONS.disk, s.avail !== null ? this._t("free_of", { free: this._size(s.avail) }) : this._t("storage"), s.usage !== null ? this._pct(s.usage) : "–", m.parts.usage || m.parts.avail),
-    ].join("");
-    const bar = s.usage !== null ? `<div class="${dcls}"><div class="bar"><i class="seg-used" style="width:${clamp(s.usage, 0, 100).toFixed(2)}%"></i></div></div>` : "";
-    return `<style>${BASE_STYLE}${IMMICH_STYLE}${MINI_STYLE}${this._bannerStyle()}</style>
-      <ha-card>
-        ${this._head(m, s, "")}
-        <div class="content mini">
-          <div class="mini-art">${art(s.status)}</div>
-          <div class="info">${lines}${bar}</div>
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors
-// ---------------------------------------------------------------------------
-
-class ImmichCardEditor extends EditorBase {
-  static get toggles() {
-    return [
-      ["illustration", true],
-      ["show_title", true],
-      ["show_subtitle", true],
-      ["show_stats", true],
-      ["show_storage", true],
-      ["show_server", true],
-      ["show_update", true],
-    ];
-  }
-
-  static get sections() {
-    return ["storage", "server"];
-  }
-
-  static get defaults() {
-    return { illustration_theme: "auto", disk_warning: 80, disk_critical: 90 };
-  }
-
-  // The Immich servers known to Home Assistant, for the server list (several Immich entries).
-  _servers() {
-    if (!this._hass?.entities) return [];
-    return imServerDevices(this._hass).map(({ device_id, d }) => ({ value: device_id, label: devName(d) || "Immich" }));
-  }
-
-  _schemaKey() {
-    return this._servers()
-      .map((s) => s.value)
-      .join(",");
-  }
-
-  _fields() {
-    const tr = (k) => t(this._hass, this._config, k);
-    const servers = this._servers();
-    return [
-      ...(servers.length > 1 ? [{ name: "server", selector: { select: { mode: "dropdown", options: servers } } }] : []),
-      { name: "url", selector: { text: { type: "url" } } },
-      { name: "disk_warning", selector: { number: { min: 1, max: 100, mode: "box", unit_of_measurement: "%" } } },
-      { name: "disk_critical", selector: { number: { min: 1, max: 100, mode: "box", unit_of_measurement: "%" } } },
-      { name: "illustration_theme", selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: tr(`theme_${value}`) })) } } },
-    ];
-  }
-}
-
-// The mini card's detail view is the full card: its editor offers the full card's options, plus the detail button.
-class ImmichMiniCardEditor extends ImmichCardEditor {
-  static get toggles() {
-    return [...ImmichCardEditor.toggles, ["zoom", true]];
-  }
-}
-
-register(
-  [
-    ["immich-card", ImmichCard, { name: "Immich Card", description: "Your Immich photo server: photos and videos, disk space, version and update." }],
-    ["immich-mini-card", ImmichMiniCard, { name: "Immich Mini Card", description: "Compact Immich: photos, videos and free space at a glance, with a detail button." }],
-    ["immich-card-editor", ImmichCardEditor],
-    ["immich-mini-card-editor", ImmichMiniCardEditor],
-  ],
-  "https://github.com/juju35/ha-immich-card",
-);
-
-
-
 export const instances = h => imServerDevices(h).map(x=>({value:x.device_id}));
+
+export { ImmichView as View };

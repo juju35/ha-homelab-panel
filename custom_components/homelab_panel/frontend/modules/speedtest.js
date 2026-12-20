@@ -1,78 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
 const STRINGS = {
   en: {
     of_plan: "{p}% of your plan",
@@ -1814,19 +1739,6 @@ const STRINGS = {
   },
 };
 
-/*
- * Speedtest Card for Home Assistant
- * https://github.com/juju35/ha-speedtest-card
- *
- * Lovelace cards for internet speed tests: a gauge of the download speed against your plan, the upload speed, the
- * ping and the jitter, a 7-day history from the recorder with your plan's line, the slowest test, and a button that
- * runs a test. The sensors come from Speedtest.net, Fast.com, iperf3, Ookla Speedtest, Speedtest Tracker or a Netgear router, found
- * through the entity and device registries; any download / upload / ping sensors can also be set in the
- * configuration.
- */
-
-const VERSION = "1.4.0";
-
 const CARD_ICONS = {
   gauge:
     "M12,16A3,3 0 0,1 9,13C9,11.88 9.61,10.9 10.5,10.39L20.21,4.77L14.68,14.35C14.18,15.33 13.17,16 12,16M12,3C13.81,3 15.5,3.5 16.97,4.32L14.87,5.53C14,5.19 13,5 12,5A8,8 0 0,0 4,13C4,15.21 4.89,17.21 6.34,18.65H6.35C6.74,19.04 6.74,19.67 6.35,20.06C5.96,20.45 5.32,20.45 4.93,20.07V20.07C3.12,18.26 2,15.76 2,13A10,10 0 0,1 12,3M22,13C22,15.76 20.88,18.26 19.07,20.07V20.07C18.68,20.45 18.05,20.45 17.66,20.06C17.27,19.67 17.27,19.04 17.66,18.65V18.65C19.11,17.2 20,15.21 20,13C20,12 19.81,11 19.46,10.1L20.67,8C21.5,9.5 22,11.18 22,13Z",
@@ -1845,9 +1757,6 @@ const CARD_ICONS = {
   refresh: "M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z",
 };
 
-// Integrations whose speed tests are found on their own, the order they are preferred in, and how a test is run:
-// [domain, service, data] for a service (data "download": the download sensor as entity_id), "update" (refresh the download sensor), or "button" (press the device's
-// "run test" button).
 const PLATFORMS = {
   speedtest_tracker: { name: "Speedtest Tracker", run: "button" },
   ookla_speedtest: { name: "Ookla Speedtest", run: ["ookla_speedtest", "run_speedtest", "download"] },
@@ -1856,12 +1765,8 @@ const PLATFORMS = {
   iperf3: { name: "iperf3", run: ["iperf3", "speedtest", {}] },
   netgear: { name: "Netgear", run: "update" },
 };
-// How long the card says a test runs after it was started from the card, unless a new result comes earlier.
-const TEST_MS = 90e3;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+const TEST_MS = 90e3;
 
 const BASE_ICONS = {
   chevron_down: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
@@ -1876,6 +1781,7 @@ const BASE_ICONS = {
   check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
   close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
 };
+
 const ICONS = { ...BASE_ICONS, ...CARD_ICONS };
 
 const esc = (v) =>
@@ -1886,8 +1792,6 @@ const lang = (hass, config) => {
   return STRINGS[l] ? l : STRINGS[l.split("-")[0]] ? l.split("-")[0] : "en";
 };
 
-// Locale for Intl: the card's language, or Home Assistant's full locale when it has the same base (pt-BR, de-CH).
-// A bare "pt" (Home Assistant's code for European Portuguese) becomes "pt-PT", otherwise Intl formats it the Brazilian way.
 const intlLocale = (hass, config) => {
   const l = lang(hass, config);
   const src = config?.language || (hass && (hass.locale?.language || hass.language)) || "";
@@ -1907,15 +1811,17 @@ const num = (s) => {
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-// Attributes of an element that opens an entity's more-info (nothing without an entity).
+
 const moreInfo = (id) => (id ? ` role="button" tabindex="0" data-entity="${esc(id)}"` : "");
+
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+
 const domainOf = (id) => String(id || "").split(".")[0];
+
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+
 const DAY_MS = 8.64e7;
 
-
-// "8:12", "1:05:00": a countdown, rounded up to the second.
 const fmtCountdown = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   const h = Math.floor(s / 3600);
@@ -1924,7 +1830,6 @@ const fmtCountdown = (ms) => {
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 };
 
-// A time stamp (ISO string, sensor state or input_datetime "YYYY-MM-DD HH:MM:SS") in ms; null otherwise.
 const parseTime = (v) => {
   if (v === null || v === undefined || v === "" || v === "unknown" || v === "unavailable") return null;
   if (typeof v === "number") return v > 1e11 ? v : v * 1000;
@@ -1942,7 +1847,6 @@ const startOfDay = (ms) => {
 const fmtTime = (hass, config, ms) =>
   new Intl.DateTimeFormat(intlLocale(hass, config), { hour: "numeric", minute: "2-digit" }).format(new Date(ms));
 
-// "today 18:00", "tomorrow 06:00", "yesterday 21:00", "Tue 06:00", "Jun 24, 06:00".
 const fmtWhen = (hass, config, ms) => {
   const day = Math.round((startOfDay(ms) - startOfDay(Date.now())) / DAY_MS);
   const time = fmtTime(hass, config, ms);
@@ -1954,7 +1858,6 @@ const fmtWhen = (hass, config, ms) => {
   return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(ms));
 };
 
-// "12 min ago", "in 3 h", "2 days ago": the largest unit that fits, rounded.
 const fmtRelative = (hass, config, ms) => {
   const diff = ms - Date.now();
   const abs = Math.abs(diff);
@@ -1965,9 +1868,8 @@ const fmtRelative = (hass, config, ms) => {
   return rtf.format(Math.round(diff / DAY_MS), "day");
 };
 
-
-// Registries: entries by device, names, areas.
 const _byDevice = new WeakMap();
+
 const byDevice = (hass) => {
   let map = _byDevice.get(hass.entities);
   if (map) return map;
@@ -1980,27 +1882,24 @@ const byDevice = (hass) => {
   _byDevice.set(hass.entities, map);
   return map;
 };
+
 const devName = (d) => d?.name_by_user || d?.name || "";
-// What an entity is called, to recognise it: its id, translation key and names (registry and state), as snake_case.
+
 const keyText = (e, hass) =>
   [e.entity_id, e.translation_key, e.name, hass.states[e.entity_id]?.attributes?.friendly_name]
     .filter(Boolean)
     .join(" ")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_");
-// The entity of a device whose domain and text match (and that passes `test`).
-const pick = (hass, list, domain, re, test = () => true) => list.find((e) => domainOf(e.entity_id) === domain && re.test(keyText(e, hass)) && test(e))?.entity_id;
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
+const pick = (hass, list, domain, re, test = () => true) => list.find((e) => domainOf(e.entity_id) === domain && re.test(keyText(e, hass)) && test(e))?.entity_id;
 
 const BASE_STYLE = `
   :host { --st-accent: #00897b; --st-ok: var(--success-color, #43a047); --st-warn: var(--warning-color, #ffa600);
           --st-crit: var(--error-color, #db4437); --st-idle: var(--secondary-text-color, #9e9e9e); --st-active: var(--info-color, #039be5);
           /* Text in a state color is mixed with the text color so that it reads at 4.5:1 at least. */
           --st-accent-text: color-mix(in srgb, var(--st-accent) 50%, var(--primary-text-color)); }
-  ha-card { overflow: hidden; container: st-card / inline-size; }
+  article { overflow: hidden; container: st-card / inline-size; }
   /* Natural width in a parent that sizes to its content (inline-block, grid "auto" column), without a minimum. */
   :host { display: block; min-width: 0; --st-natural-width: 380px; }
   :host::before { content: ""; display: grid; grid-template-columns: minmax(0, var(--st-natural-width)); height: 0; }
@@ -2129,9 +2028,8 @@ const BASE_STYLE = `
   }
 `;
 
-// Popup at the top of the card, over a backdrop: it stays in view on a long card.
 const DIALOG_STYLE = `
-  ha-card.dialog-open { position: relative; min-height: 220px; }
+  article.dialog-open { position: relative; min-height: 220px; }
   .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
               padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
   .modal { background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); width: min(92%, 340px); max-height: calc(100% - 24px);
@@ -2151,31 +2049,13 @@ const DIALOG_STYLE = `
   .field:focus { outline: 2px solid var(--primary-color, var(--st-accent)); outline-offset: -1px; }
 `;
 
-// The mini card: header and a compact row; its detail button switches it to the full card's content.
-const MINI_STYLE = `
-  :host { --st-natural-width: 300px; }
-  .content.mini { flex-direction: row; align-items: center; gap: 12px; }
-  .mini .info { gap: 4px; }
-  .mini .line .icon { width: 14px; height: 14px; }
-  .controls { display: flex; gap: 6px; flex: none; }
-  @container (max-width: 300px) {
-    .content.mini { flex-wrap: wrap; row-gap: 8px; }
-    .mini .controls { flex-basis: 100%; justify-content: flex-end; }
-  }
-`;
-
-// Element names of Home Assistant dialogs (a more-info opened from the card): a click there is not "elsewhere".
 const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"]);
+
 const isOutside = (card, ev) => {
   const path = ev.composedPath();
   return !path.includes(card) && !path.some((n) => DIALOG_TAGS.has(n.tagName));
 };
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app) a
-// tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to the
-// page. It counts when the press and the release are both outside the card (a slider dragged out of the card does not
-// fold it), and a scroll does not count (the browser cancels the pointer). Keyboard clicks still go through the click
-// event. `tap(ev)` (a press and a release at the same spot) is for the tests.
 const watchOutside = (isOut, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -2205,25 +2085,16 @@ const watchOutside = (isOut, handler) => {
     },
   };
 };
-// After a popup closes, clicks on the card are ignored this long (the second click of a double click).
+
 const CONFIRM_GUARD_MS = 400;
-// Elements a click acts on, and how one is told from the others across renders (focus kept for keyboard users).
+
 const FOCUS_SELECTOR = "[data-action], [data-entity], [data-keep]";
+
 const focusKey = (el) => {
   const data = Object.entries({ ...el.dataset });
   return data.length ? `${el.tagName}|${JSON.stringify(data)}` : "";
 };
 
-// ---------------------------------------------------------------------------
-// Card base
-// ---------------------------------------------------------------------------
-
-// What every card of this file shares: rendering only when something shown changed, no rewrite under a press, focus
-// kept for keyboard users, folding sections, a popup at the top of the card, live countdowns, service calls.
-// A card defines _build() (its model from the registries and the configuration), _entityIds(m), _render(), and may
-// define _action(action, el, ev), _dialogHtml() / _dialogAction(action, el), _extraDeps(), _onConnect() / _onDisconnect().
-// A text's whole width (px, fractional), cut or not: its text measured by a range, which neither the ellipsis nor the
-// box clips — scrollWidth and clientWidth are whole pixels, so a text cut by less than one went unseen.
 const stTextWidth = (el) => {
   let w = 0;
   try {
@@ -2295,19 +2166,7 @@ class CardBase extends HTMLElement {
     };
   }
 
-  static getStubConfig() {
-    return {};
-  }
-
-  getCardSize() {
-    return 6;
-  }
-
-  getGridOptions() {
-    return { columns: 12, min_columns: 6 };
-  }
-
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     this.toggleAttribute?.("hide-title", config.show_title === false);
@@ -2492,9 +2351,9 @@ class CardBase extends HTMLElement {
     this._dirty = false;
     let html = this._render();
     if (this._dialog) {
-      html = html.replace(/<ha-card(\s[^>]*)?>([\s\S]*)<\/ha-card>\s*$/, (_, attrs = "", inner) => {
+      html = html.replace(/<article(\s[^>]*)?>([\s\S]*)<\/article>\s*$/, (_, attrs = "", inner) => {
         const a = attrs.includes('class="') ? attrs.replace('class="', 'class="dialog-open ') : `${attrs} class="dialog-open"`;
-        return `<ha-card${a}>${inner}<style>${DIALOG_STYLE}</style>${this._dialogHtml()}</ha-card>`;
+        return `<article${a}>${inner}<style>${DIALOG_STYLE}</style>${this._dialogHtml()}</article>`;
       });
     }
     if (html !== this._html) {
@@ -2674,7 +2533,7 @@ class CardBase extends HTMLElement {
   }
 
   _errorCard(key) {
-    return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(this._t(key))}</div></ha-card>`;
+    return `<style>${BASE_STYLE}</style><article><div class="warning">${esc(this._t(key))}</div></article>`;
   }
 
   // Header: the tinted round icon (its tint follows `cls`), the title and subtitle, the status chip on the title's line.
@@ -2703,195 +2562,6 @@ class CardBase extends HTMLElement {
   _toggleZoom() {}
 }
 
-// The mini card is the full card drawn compact: its detail button (top right, `zoom: false` removes it) switches it
-// to the full card's content and back, and a click anywhere else on the page brings the compact view back.
-const withMini = (Full) =>
-  class extends Full {
-    constructor() {
-      super();
-      this._unzoom = watchOutside(
-        (ev) => isOutside(this, ev),
-        () => {
-          if (this._zoomed && !this._dialog) this._setZoom(false);
-        },
-      );
-    }
-
-    connectedCallback() {
-      super.connectedCallback();
-      this._unzoom.on();
-    }
-
-    disconnectedCallback() {
-      super.disconnectedCallback();
-      this._unzoom.off();
-      // Back to the compact view once off the screen (see the full card).
-      this._zoomed = false;
-    }
-
-    getCardSize() {
-      return this._zoomed ? super.getCardSize() : 3;
-    }
-
-    getGridOptions() {
-      return { ...(this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 }), rows: "auto" };
-    }
-
-    _zoomButton() {
-      if (this._config.zoom === false) return "";
-      const z = this._zoomed;
-      const label = esc(this._t(z ? "zoom_out" : "zoom_in"));
-      return `<button class="zoom" data-action="zoom" title="${label}" aria-label="${label}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
-    }
-
-    _setZoom(on) {
-      this._zoomed = on;
-      this._update();
-      this.dispatchEvent(new CustomEvent("iron-resize", { bubbles: true, composed: true }));
-    }
-
-    _toggleZoom(ev) {
-      this._setZoom(!this._zoomed);
-      if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-    }
-
-    _render() {
-      return this._zoomed ? super._render() : this._renderMini();
-    }
-  };
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-const LANGUAGES = [
-  ["en", "English"],
-  ["fr", "Français"],
-  ["de", "Deutsch"],
-  ["es", "Español"],
-  ["sr", "Српски"],
-  ["sr-Latn", "Srpski (latinica)"],
-  ["it", "Italiano"],
-  ["nl", "Nederlands"],
-  ["pt", "Português (Portugal)"],
-  ["pl", "Polski"],
-  ["ro", "Română"],
-  ["da", "Dansk"],
-  ["sv", "Svenska"],
-  ["bg", "Български"],
-  ["ru", "Русский"],
-  ["uk", "Українська"],
-  ["hu", "Magyar"],
-  ["sk", "Slovenčina"],
-  ["cs", "Čeština"],
-  ["sl", "Slovenščina"],
-  ["lv", "Latviešu"],
-  ["el", "Ελληνικά"],
-];
-
-// An editor is a ha-form: `fields` (the card's options), `toggles` ([name, default] booleans), `defaults` (options
-// left out of the YAML when at their default), `sections` (the foldable sections, for `collapsed`). Options written
-// in YAML that the form does not show are kept.
-class EditorBase extends HTMLElement {
-  static get toggles() {
-    return [];
-  }
-
-  static get defaults() {
-    return {};
-  }
-
-  static get sections() {
-    return [];
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _fields() {
-    return [];
-  }
-
-  _schema() {
-    const tr = (k) => t(this._hass, this._config, k);
-    const toggles = this.constructor.toggles;
-    const sections = this.constructor.sections;
-    return [
-      { name: "title", selector: { text: {} } },
-      ...this._fields(),
-      ...(toggles.length ? [{ type: "grid", name: "", schema: toggles.map(([name]) => ({ name, selector: { boolean: {} } })) }] : []),
-      ...(sections.length ? [{ name: "collapsed", selector: { select: { multiple: true, mode: "list", options: sections.map((value) => ({ value, label: tr(value) })) } } }] : []),
-      { name: "language", selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } } },
-    ];
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    const toggles = this.constructor.toggles;
-    const defaults = { ...Object.fromEntries(toggles), ...this.constructor.defaults };
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value };
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: no empty values, no options left at their default.
-          if (v === "" || v === undefined || v === null || (Array.isArray(v) && !v.length) || (k in defaults && JSON.stringify(v) === JSON.stringify(defaults[k]))) delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    this._form.hass = this._hass;
-    if (this._formConfig !== this._config) {
-      this._formConfig = this._config;
-      this._form.data = { ...defaults, ...this._config };
-    }
-    // The schema carries translated option labels: it is set again when they change too, e.g. once the language's
-    // translations have loaded after a first render in English, with new label functions so that the field names are
-    // translated again as well.
-    const schema = this._schema();
-    const schemaKey = JSON.stringify([lang(this._hass, this._config), schema]);
-    if (this._schemaKey !== schemaKey) {
-      this._schemaKey = schemaKey;
-      // A field's label is its `<name>_field` text when the card also uses `<name>` for something else (a section).
-      this._form.computeLabel = (s) => t(this._hass, this._config, STRINGS.en[`${s.name}_field`] ? `${s.name}_field` : s.name);
-      this._form.computeHelper = (s) => (STRINGS.en[`${s.name}_helper`] ? t(this._hass, this._config, `${s.name}_helper`) : undefined);
-      this._form.schema = schema;
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-
-const register = (cards, url) => {
-  for (const [name, cls] of cards) define(name, cls);
-  localCards = localCards || [];
-  for (const [type, , card] of cards) {
-    if (card && !localCards.some((c) => c.type === type)) localCards.push({ type, ...card, preview: true, documentationURL: url });
-  }
-};
-
-// ---------------------------------------------------------------------------
-// Discovery
-// ---------------------------------------------------------------------------
-
-// A data rate in Mbit/s from a sensor, whatever Home Assistant data-rate unit it has: bits (bit/s, kbit/s, Mbit/s, Gbit/s),
-// bytes (B/s, kB/s, MB/s, GB/s) or binary bytes (KiB/s, MiB/s, GiB/s). Units are compared in lower case.
 const UNIT_MBPS = {
   "bit/s": 1e-6,
   "kbit/s": 1e-3,
@@ -2908,18 +2578,18 @@ const UNIT_MBPS = {
   kbps: 1e-3,
   gbps: 1e3,
 };
-// The factor that turns a sensor's values into Mbit/s (1 for Mbit/s or an unknown unit).
+
 const mbpsFactor = (s) => UNIT_MBPS[String(s?.attributes?.unit_of_measurement || "Mbit/s").toLowerCase()] ?? 1;
+
 const toMbps = (s) => {
   const v = num(s);
   return v === null ? null : v * mbpsFactor(s);
 };
 
-// The sensors of a speed test among a list of registry entries: download, upload, ping, jitter, packet loss, server,
-// ISP, time of the last test, and the button that runs a test.
 const NOT_MAIN = /latency|jitter|avg|average|min|max|elapsed|bytes|percent|pct|iqm|low|high|total|today|yesterday|week|month/;
-// Buttons of a device that are not a speed test (a router's restart, a firmware update…).
+
 const NOT_RUN = /restart|reboot|firmware|update|reset|shutdown|power/;
+
 const findSensors = (hass, list) => {
   const sensor = (re, not) => pick(hass, list, "sensor", re, (e) => !not?.test(keyText(e, hass)));
   return {
@@ -2938,9 +2608,8 @@ const findSensors = (hass, list) => {
 
 const _cache = new WeakMap();
 
-// The number of states, counted once per `hass.states` object (a new one comes with each state change): both the
-// card's and the model's lookups ask for it on every push.
 const COUNTS = new WeakMap();
+
 const stateCount = (states) => {
   if (!states) return 0;
   let n = COUNTS.get(states);
@@ -2948,8 +2617,6 @@ const stateCount = (states) => {
   return n;
 };
 
-// The speed test of the configuration, else of the first supported integration found (or the configured device).
-// Returns { platform, name, download, upload, ping, jitter, loss, server, isp, last, button } (entity ids).
 const resolve = (hass, config) => {
   let per = _cache.get(hass.entities);
   if (!per) _cache.set(hass.entities, (per = new Map()));
@@ -3002,8 +2669,6 @@ const resolve = (hass, config) => {
   return out;
 };
 
-// Points [{ t, v }] of an entity from a history/history_during_period answer (minimal or full response).
-// Values are multiplied by `factor` (the sensor's unit in Mbit/s: the history has no attributes).
 const historyPoints = (res, id, factor = 1) =>
   asList(res?.[id])
     .map((p) => ({ t: p.lu !== undefined ? p.lu * 1000 : parseTime(p.last_updated ?? p.last_changed), v: parseFloat(p.s ?? p.state) * factor }))
@@ -3016,16 +2681,11 @@ const median = (list) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
-// A round top for a scale: 100, 200, 250, 500, 1000, 2500…
 const niceMax = (v) => {
   if (!(v > 0)) return 100;
   const p = 10 ** Math.floor(Math.log10(v));
   return [1, 2, 2.5, 5, 10].map((k) => k * p).find((x) => x >= v);
 };
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const SPEED_STYLE = `
   .hero-art.gauge { width: 120px; }
@@ -3077,14 +2737,6 @@ const SPEED_STYLE = `
   }
 `;
 
-// ---------------------------------------------------------------------------
-// Illustrated header
-// ---------------------------------------------------------------------------
-
-// The banner's picture, 240 × 80 at the right of the banner, standing on its 10 px lawn strip: the card's own gauge
-// on the ground at the left (its box is the modem), a fibre line on poles over the hills down to a house, light
-// pulses running along it (fast while a test runs, amber and sparse when the line is slow, none without a result).
-// The left of the banner is sky: the title sits there. `uid` keeps each card's ids apart on a page.
 const ST_STARS = [
   [12, 8],
   [44, 18],
@@ -3095,7 +2747,9 @@ const ST_STARS = [
   [70, 30],
   [204, 4],
 ];
+
 const ST_LINE = "M56 74 Q70 66 92 36 Q117 46 142 36 Q167 46 192 36 Q204 44 212 58";
+
 const stSceneSvg = (uid, gauge) => {
   const stars = ST_STARS.map(([x, y], i) => `<circle class="st-star${i % 3 ? "" : " tw"}" cx="${x}" cy="${y}" r=".7"/>`).join("");
   const poles = [92, 142, 192].map((x) => `<line x1="${x}" y1="78" x2="${x}" y2="34"/><line x1="${x - 4}" y1="36" x2="${x + 4}" y2="36"/>`).join("");
@@ -3119,8 +2773,6 @@ const stSceneSvg = (uid, gauge) => {
   </svg>`;
 };
 
-// Night picture: forced by illustration_theme, else Home Assistant's dark theme alone (a light theme keeps the day
-// picture after sunset).
 const stIsNight = (hass, config) => {
   const theme = config?.illustration_theme;
   if (theme === "night") return true;
@@ -3128,9 +2780,8 @@ const stIsNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// The banner's ground strip (the lawn), that the title block keeps clear of, and the gap between the title and the
-// status pill on its row (.trow).
 const PILL_GROUND_PX = 10;
+
 const PILL_GAP_PX = 8;
 
 const ST_BANNER_STYLE = `
@@ -3201,20 +2852,9 @@ const ST_BANNER_STYLE = `
   }
 `;
 
-// ---------------------------------------------------------------------------
-// Cards
-// ---------------------------------------------------------------------------
-
 let _stUid = 0;
 
-class SpeedtestCard extends CardBase {
-  static getConfigElement() {
-    return document.createElement("speedtest-card-editor");
-  }
-
-  getCardSize() {
-    return 7;
-  }
+class SpeedtestView extends CardBase {
 
   _build() {
     return resolve(this._hass, this._config);
@@ -3567,110 +3207,13 @@ class SpeedtestCard extends CardBase {
     const run = this._runButton(m, sum);
     if (run) parts.push(`<div class="foot">${run}${sum.last ? `<span class="note">${esc(this._t("last_test", { when: fmtRelative(this._hass, this._config, sum.last) }))}</span>` : ""}</div>`);
     return `<style>${BASE_STYLE}${SPEED_STYLE}${this._styles()}</style>
-      <ha-card>
+      <article>
         ${this._head(sum, this._subtitle(m, sum))}
         <div class="content">${parts.filter(Boolean).join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 }
-
-class SpeedtestMiniCard extends withMini(SpeedtestCard) {
-  static getConfigElement() {
-    return document.createElement("speedtest-mini-card-editor");
-  }
-
-  _renderMini() {
-    const { m, error } = this._ready();
-    if (error) return error;
-    const sum = this._summary(m);
-    const cls = sum.status.cls === "warn" || sum.status.cls === "crit" ? sum.status.cls : "accent";
-    const second = [m.upload ? `${this._speed(sum.ul)} ${this._t("mbps")}` : null, m.ping ? `${this._ms(sum.ping)} ${this._t("ms")}` : null].filter(Boolean).join(" · ");
-    const run = this._runButton(m, sum, true);
-    return `<style>${BASE_STYLE}${SPEED_STYLE}${MINI_STYLE}${this._styles()}</style>
-      <ha-card>
-        ${this._head(sum, "")}
-        <div class="content mini">
-          ${this._gauge(m, sum)}
-          <div class="info">
-            <div class="big ${cls} clickable"${moreInfo(m.download)}>${svgIcon(ICONS.download)}<b>${esc(this._speed(sum.dl))}</b><span>${esc(this._t("mbps"))}</span></div>
-            ${second ? `<div class="line active">${svgIcon(ICONS.upload)}<span>${esc(second)}</span></div>` : ""}
-          </div>
-          ${run ? `<div class="controls">${run}</div>` : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors
-// ---------------------------------------------------------------------------
-
-class SpeedtestCardEditor extends EditorBase {
-  static get toggles() {
-    return [
-      ["illustration", true],
-      ["show_title", true],
-      ["show_subtitle", true],
-      ["show_history", true],
-      ["show_uses", true],
-      ["show_stats", true],
-      ["show_run", true],
-    ];
-  }
-
-  static get defaults() {
-    return { history_days: 7, alert_ratio: 0.5, ping_alert: 100, illustration_theme: "auto" };
-  }
-
-  static get sections() {
-    return ["history", "uses"];
-  }
-
-  _fields() {
-    return [
-      { name: "download", selector: { entity: { domain: "sensor" } } },
-      { name: "upload", selector: { entity: { domain: "sensor" } } },
-      { name: "ping", selector: { entity: { domain: "sensor" } } },
-      { name: "jitter", selector: { entity: { domain: "sensor" } } },
-      { name: "button", selector: { entity: { domain: "button" } } },
-      // Several speed tests (two Speedtest.net servers, a router and Speedtest Tracker): the one the card shows.
-      { name: "device", selector: { device: { filter: Object.keys(PLATFORMS).map((integration) => ({ integration })) } } },
-      {
-        name: "illustration_theme",
-        selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: t(this._hass, this._config, `theme_${v}`) })) } },
-      },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "plan_download", selector: { number: { min: 0, max: 100000, step: 1, mode: "box", unit_of_measurement: "Mbit/s" } } },
-          { name: "plan_upload", selector: { number: { min: 0, max: 100000, step: 1, mode: "box", unit_of_measurement: "Mbit/s" } } },
-          { name: "history_days", selector: { number: { min: 1, max: 30, step: 1, mode: "box" } } },
-          { name: "alert_ratio", selector: { number: { min: 0.1, max: 1, step: 0.05, mode: "box" } } },
-          { name: "ping_alert", selector: { number: { min: 1, max: 2000, step: 1, mode: "box", unit_of_measurement: "ms" } } },
-        ],
-      },
-    ];
-  }
-}
-
-// The mini card's detail view is the full card: its editor offers the full card's options, plus the detail button.
-class SpeedtestMiniCardEditor extends SpeedtestCardEditor {
-  static get toggles() {
-    return [...SpeedtestCardEditor.toggles, ["zoom", true]];
-  }
-}
-
-register(
-  [
-    ["speedtest-card", SpeedtestCard, { name: "Speedtest Card", description: "Internet speed: download gauge, upload, ping and jitter, 7-day history against your plan, and a button to run a test." }],
-    ["speedtest-mini-card", SpeedtestMiniCard, { name: "Speedtest Mini Card", description: "Compact internet speed: a small gauge, download, upload and ping, a run button, and the full card behind its detail button." }],
-    ["speedtest-card-editor", SpeedtestCardEditor],
-    ["speedtest-mini-card-editor", SpeedtestMiniCardEditor],
-  ],
-  "https://github.com/juju35/ha-speedtest-card",
-);
-
-
 
 export const instances = () => [];
+
+export { SpeedtestView as View };

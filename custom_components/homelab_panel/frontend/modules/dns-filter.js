@@ -1,89 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
-/*
- * DNS Filter Card for Home Assistant (AdGuard Home, Pi-hole, Technitium DNS)
- * https://github.com/juju35/ha-dns-filter-card
- *
- * Lovelace cards for the AdGuard Home and Pi-hole integrations included in Home Assistant: the
- * entities of each instance are found through the entity and device registries, typed by their
- * language-independent translation_key, so the cards work whatever the Home Assistant language.
- */
-
-const VERSION = "1.4.7";
-
 const ICONS = {
   shield: "M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M10,17L6,13L7.41,11.59L10,14.17L16.59,7.58L18,9L10,17Z",
   shield_off: "M1,4.27L2.28,3L20.5,21.22L19.23,22.5L17,20.25C15.57,21.5 13.88,22.42 12,23C6.84,21.74 3,16.55 3,11V5.27L1,4.27M12,1L21,5V11C21,13.59 20.17,16.08 18.76,18.12L4.96,4.32L12,1Z",
@@ -113,7 +27,6 @@ const ICONS = {
   pihole: "M5.62,2C9.5,2 11.57,4.29 11.77,7.93C12.5,3.57 15.93,4.08 15.93,4.08C16.1,6.55 14.07,8.05 11.77,8.17C11.12,6.81 7.25,3.47 7.25,3.47C7.23,3.5 10.97,6.74 10.83,8.15C8.33,7.88 5.82,6 5.62,2M6.06,13.11L9.92,9.25C11.09,8.08 13,8.08 14.16,9.25L18,13.11C19.19,14.28 19.19,16.18 18,17.35L14.16,21.21C13,22.38 11.09,22.38 9.92,21.21L6.06,17.35C4.89,16.18 4.89,14.28 6.06,13.11M9.39,19.59C9.39,18.36 10.15,16.85 12.09,16.85C13.4,16.85 14.87,18.1 16.31,17.96C14.87,17.92 13.59,16.85 13.59,15.19C13.59,13.86 14.69,12.9 14.69,11.34C14.63,12.33 13.82,13.77 12,13.77C10.59,13.77 9.55,12.63 7.87,12.63C8.58,12.89 9.39,13.66 9.39,15.09C9.39,16.2 8.33,17.7 8.33,17.7C8.33,17.7 9.39,16.85 9.39,19.59Z",
 };
 
-// Translations
 const STRINGS = {
   en: {
     queries: "DNS queries",
@@ -1614,14 +1527,6 @@ const STRINGS = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// Translations
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -1630,9 +1535,6 @@ const lang = (hass, config) => {
   return STRINGS[l] ? l : STRINGS[l.split("-")[0]] ? l.split("-")[0] : "en";
 };
 
-// Locale for Intl: Home Assistant's full locale when its base matches the card's resolved language (keeps the
-// region, e.g. pt-BR or de-CH), otherwise the resolved language. Home Assistant's "pt" is European Portuguese,
-// which Intl would format as Brazilian, so bare "pt" becomes "pt-PT".
 const fmtLang = (hass, config) => {
   const l = lang(hass, config);
   const ha = hass && (hass.locale?.language || hass.language);
@@ -1650,15 +1552,14 @@ const num = (s) => {
 
 const NO_VALUE = new Set(["unavailable", "unknown"]);
 
-// Integer with the locale's thousands separator ("91 654" in French, "91,654" in English).
 const fmtInt = (v, loc) => (v === null ? "—" : new Intl.NumberFormat(loc || "en", { maximumFractionDigits: 0 }).format(v));
-// Percentage with one decimal under 10 %, none above ("7.4%", "26%").
+
 const fmtPct = (v, loc) =>
   v === null ? "—" : `${new Intl.NumberFormat(loc || "en", { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v)}%`;
-// Duration in ms (AdGuard processing speed) with one decimal under 10.
+
 const fmtMs = (v, loc) =>
   v === null ? "—" : `${new Intl.NumberFormat(loc || "en", { maximumFractionDigits: v < 10 ? 1 : 0 }).format(v)} ms`;
-// Large counters shortened on the mini card: 2 749 968 → "2.7M", 91 654 → "91.7k".
+
 const fmtShort = (v, loc) => {
   if (v === null) return "—";
   const f = (x, d) => new Intl.NumberFormat(loc || "en", { maximumFractionDigits: d }).format(x);
@@ -1669,33 +1570,23 @@ const fmtShort = (v, loc) => {
 
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 
-// Only web addresses become links (a configuration_url can also be a homeassistant:// path).
 const webUrl = (u) => (/^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim() : null);
 
 const BRAND_NAMES = { adguard: "AdGuard Home", pihole: "Pi-hole", technitium: "Technitium DNS" };
+
 const BRAND_SITES = { adguard: "https://adguard.com/adguard-home/overview.html", pihole: "https://pi-hole.net", technitium: "https://technitium.com/dns/" };
-// Brand badge on the header icon: the AdGuard shield in its green, the Pi-hole mark in its red.
+
 const BRAND_BADGES = {
   adguard: `<svg viewBox="0 0 24 24"><path fill="#68bc71" d="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1Z"/><path fill="#fff" d="M10.2,16.4L6.6,12.8L7.9,11.5L10.2,13.8L16.1,7.9L17.4,9.2L10.2,16.4Z"/></svg>`,
   pihole: `<svg viewBox="0 0 24 24"><path fill="#96060c" d="${ICONS.pihole}"/></svg>`,
   // Technitium DNS Server's mark (images/technitium.svg).
   technitium: `<svg viewBox="0 0 512 512"><path fill="#6698fe" d="M512 512H0V0h512zM118.1 85.8v211.7H182V85.7h211.6V22.3H22.3v63.5zm96 96.3h212.1v211.6h63.4V22.2h-63.8v96H214.2c-.1 21.3-.1 42.1-.1 63.9m-191.8-64v371.6H86v-95.8h211.6v-64.1H85.7V118.1zm95.8 371.5h371.5v-63.7h-95.8V214.2h-64.1v212H118.1z"/><path fill="#fefefe" d="M118.1 85.8H22.3V22.3h371.3v63.4H182v211.8h-63.9zm96 96.3v-63.9h211.6v-96h63.8v371.5h-63.4V182.1zm-191.8-64h63.3v211.7h211.9v64.1H85.9v95.8H22.2c.1-123.7.1-247.4.1-371.6m95.8 371.5v-63.4h211.6v-212h64.1v211.7h95.8v63.7z"/></svg>`,
 };
-// Header icon: the round DNS filter icon of the project page on the showcase site, in the status colour, with the
-// brand mark as a badge.
+
 const headerIcon = (cls, brand) =>
   `<span class="logo ${cls}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ICONS.shield}"/></svg>${
     brand ? `<span class="badge">${BRAND_BADGES[brand]}</span>` : ""
   }</span>`;
-
-// ---------------------------------------------------------------------------
-// Illustrated header
-// ---------------------------------------------------------------------------
-//
-// A 200 × 80 picture at the right of the 90 px banner, over a 10 px network strip edge to edge: DNS requests run
-// along a pipe through the shield. Protection on: the good ones (green) pass, the bad ones (red) are stopped at the
-// shield and the counter shows how many were blocked. Off or paused: every request goes through an open shield.
-// Unavailable: nothing flows. The picture carries no ids, so several cards on a page never clash.
 
 const DNSF_PACKETS = [
   [0, "good", 20],
@@ -1705,6 +1596,7 @@ const DNSF_PACKETS = [
   [4, "bad", 140],
   [5, "good", 160],
 ];
+
 const dnsfSceneSvg = (st, count) => {
   const grid = [
     ...Array.from({ length: 19 }, (_, i) => `M${(i + 1) * 10} 0V80`),
@@ -1736,9 +1628,6 @@ const dnsfSceneSvg = (st, count) => {
   </svg><div class="g-net"></div>`;
 };
 
-// Night picture: forced by illustration_theme, else Home Assistant's dark theme alone (a light theme keeps the day
-// picture after sunset).
-// The width of an element's whole text in fractional pixels, even while it is cut with an ellipsis (0 when hidden).
 const textWidth = (el) => {
   if (!el?.getClientRects?.().length || typeof document.createRange !== "function") return 0;
   const range = document.createRange();
@@ -1746,8 +1635,6 @@ const textWidth = (el) => {
   return range.getBoundingClientRect().width;
 };
 
-// Night picture: forced by illustration_theme, else Home Assistant's dark mode alone (a light theme keeps the day
-// picture after sunset).
 const dnsfIsNight = (hass, config) => {
   const theme = config.illustration_theme;
   if (theme === "night") return true;
@@ -1755,8 +1642,6 @@ const dnsfIsNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// The banner: background, picture, network strip, and the icon and titles on its left. Colours and animations day
-// and night; the requests stop moving under prefers-reduced-motion.
 const BANNER_STYLE = `
   .banner { position: relative; overflow: hidden; height: 90px; color: #10283f; background: #eef2f8; }
   .banner.night { color: #fff; background: #1f2633; }
@@ -1838,18 +1723,8 @@ const BANNER_STYLE = `
   @container dnsf-card (max-width: 300px) { .dnsf-scene { display: none; } .htext { right: 36px; } }
 `;
 
-// ---------------------------------------------------------------------------
-// Entity discovery (entity and device registries)
-// ---------------------------------------------------------------------------
-//
-// Both integrations tag no attribute on their states: their entities are found through the entity registry
-// (platform adguard / pi_hole), typed by their language-independent translation_key and grouped per instance
-// through the device registry. The Pi-hole blocking switch carries no translation_key: it is the one switch of
-// the device.
-
 const PLATFORMS = { adguard: "adguard", pihole: "pi_hole", technitium: "technitiumdns" };
 
-// translation_key → slot. The slots are shared by both brands so the cards render one structure.
 const ADGUARD_KEYS = {
   dns_queries: "queries",
   dns_queries_blocked: "blocked",
@@ -1866,6 +1741,7 @@ const ADGUARD_KEYS = {
   safe_search: "safe_search",
   query_log: "query_log",
 };
+
 const PIHOLE_KEYS = {
   // v6 keys first, then the former (v5) keys of the same counters.
   dns_queries: "queries",
@@ -1886,11 +1762,6 @@ const PIHOLE_KEYS = {
   ftl_update_available: "update_ftl",
 };
 
-// Technitium DNS (the technitiumdns integration of the Marketplace) gives no translation keys: its entities have fixed
-// English names, hence entity ids ending the same in every language; the blocking switch is the one switch of the
-// server, its "Disable Ad Blocking for …" buttons pause it. Its DHCP clients are devices of their own: only the server
-// is an instance — the device of model "DNS Server", or, should the integration rename that model, the device that
-// carries the total queries sensor (a DHCP client has none).
 const TECHNITIUM_SUFFIXES = [
   [/_total_queries$/, "queries"],
   [/_blocked_queries$/, "blocked"],
@@ -1899,6 +1770,7 @@ const TECHNITIUM_SUFFIXES = [
   [/_total_recursive$/, "forwarded"],
   [/_blocked_zones$/, "domains"],
 ];
+
 const TECHNITIUM_PAUSES = [
   [/_5_minutes$/, 5],
   [/_10_minutes$/, 10],
@@ -1907,9 +1779,8 @@ const TECHNITIUM_PAUSES = [
   [/_1_day$/, 1440],
 ];
 
-// Registry lookups are cached on the registry objects, which Home Assistant replaces whenever an entity or a
-// device changes (the states are read again on every render through the mapped ids).
 let _registries = { entities: null, devices: null, cache: new Map() };
+
 const registryCache = (hass) => {
   if (_registries.entities !== hass.entities || _registries.devices !== hass.devices)
     _registries = { entities: hass.entities, devices: hass.devices, cache: new Map() };
@@ -1918,7 +1789,6 @@ const registryCache = (hass) => {
 
 const naturalOrder = (a, b) => a.localeCompare(b, "en", { numeric: true });
 
-/** The instances of one integration: device id → sorted entity ids. */
 const registryRoots = (hass, brand) => {
   const cache = registryCache(hass);
   const key = `roots\n${brand}`;
@@ -1943,7 +1813,6 @@ const set = (obj, k, id) => {
   if (!(k in obj)) obj[k] = id;
 };
 
-/** Map the entities of one AdGuard Home or Pi-hole instance to the structure the cards render. */
 const discoverBrand = (hass, brand, deviceId) => {
   const cache = registryCache(hass);
   const key = `${brand}\n${deviceId || ""}`;
@@ -1987,7 +1856,6 @@ const discoverBrand = (hass, brand, deviceId) => {
   return dev;
 };
 
-/** The configured instance, whatever its integration, else the first one found (AdGuard Home first). */
 const discover = (hass, deviceId) => {
   let first = null;
   for (const brand of Object.keys(PLATFORMS)) {
@@ -1998,11 +1866,12 @@ const discover = (hass, deviceId) => {
   return first;
 };
 
-// The `entities` option: sensors and switches of the user's choice for the card's slots (queries, blocked, ratio,
-// protection…), replacing the ones found. One result per instance and option, a stable object while neither changes.
 const ENTITY_SLOTS = ["queries", "blocked", "ratio", "speed", "domains", "clients", "unique_domains", "cached", "forwarded", "protection", "status"];
+
 const isEntityId = (v) => typeof v === "string" && /^[a-z_]+\.[a-z0-9_]+$/.test(v);
+
 const withEntitiesCache = new WeakMap();
+
 const withEntities = (dev, entities) => {
   if (!dev || !entities || typeof entities !== "object") return dev;
   const own = ENTITY_SLOTS.filter((k) => isEntityId(entities[k]));
@@ -2015,7 +1884,6 @@ const withEntities = (dev, entities) => {
   return result;
 };
 
-/** All instances, for the editor: { value: device id, label: "Brand · name" }. */
 const listDevices = (hass) =>
   Object.keys(PLATFORMS).flatMap((brand) =>
     [...registryRoots(hass, brand).keys()].sort().map((id) => {
@@ -2024,8 +1892,6 @@ const listDevices = (hass) =>
     })
   );
 
-// Protection state of an instance: AdGuard's protection switch, Pi-hole's status binary sensor (on = blocking)
-// or, failing it, its switch. { state: "on" | "off" | "unavailable" | "unknown", id }.
 const protectionOf = (hass, dev) => {
   const id = dev.brand === "pihole" ? dev.e.status || dev.e.protection : dev.e.protection;
   const s = id && hass.states[id];
@@ -2033,8 +1899,6 @@ const protectionOf = (hass, dev) => {
   return { id, state: NO_VALUE.has(s.state) ? s.state : s.state === "on" ? "on" : "off" };
 };
 
-// Versions shown in the footer: Pi-hole's three update entities carry the installed versions of Core, FTL and the
-// web interface; AdGuard Home's update entity and the device carry the AdGuard Home version.
 const versionsOf = (hass, dev) => {
   const parts = [];
   const push = (label, id) => {
@@ -2051,22 +1915,17 @@ const versionsOf = (hass, dev) => {
   return parts;
 };
 
-// ---------------------------------------------------------------------------
-// DOM patching
-// ---------------------------------------------------------------------------
-
-// Same values, compared by identity: used to skip a render when nothing the card shows has changed.
 const sameSig = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]);
 
-// Patch the shadow DOM in place from the new HTML: nodes whose tag is unchanged are kept, so keyboard focus, hover
-// and CSS transitions survive an update, and only the changed text and attributes are written. Nodes with a
-// data-key are matched by it wherever they moved; the others by position.
 const patchAttrs = (cur, next) => {
   for (const { name } of [...cur.attributes]) if (!next.hasAttribute(name)) cur.removeAttribute(name);
   for (const { name, value } of next.attributes) if (cur.getAttribute(name) !== value) cur.setAttribute(name, value);
 };
+
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute("data-key") : null);
+
 const sameNode = (a, b) => !!a && a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+
 const place = (parent, node, ref) => {
   if (node === ref) return;
   try {
@@ -2076,6 +1935,7 @@ const place = (parent, node, ref) => {
   }
   parent.insertBefore(node, ref);
 };
+
 const patchChildren = (cur, next) => {
   const old = [...cur.childNodes];
   const fresh = [...next.childNodes];
@@ -2103,6 +1963,7 @@ const patchChildren = (cur, next) => {
   });
   while (cur.childNodes.length > fresh.length) cur.removeChild(cur.lastChild);
 };
+
 const morph = (root, html) => {
   const tpl = document.createElement("template");
   tpl.innerHTML = html;
@@ -2114,15 +1975,12 @@ const fireMoreInfo = (node, entityId) => {
   node.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
 };
 
-// ---------------------------------------------------------------------------
-// History (recorder statistics)
-// ---------------------------------------------------------------------------
-
-// Sparkline of a 24 h series: points placed by their time over the last 24 hours, scaled from 0 to the series'
-// peak; the line breaks where points are more than two periods apart. Nothing under two points.
 const HIST_REFRESH = 5 * 60000;
+
 const HIST_PERIOD = 5 * 60000;
+
 const HIST_WINDOW = 864e5;
+
 function spark(points, now = Date.now()) {
   if (!points || points.length < 2) return "";
   const peak = Math.max(...points.map((p) => p.v)) || 1;
@@ -2143,21 +2001,15 @@ function spark(points, now = Date.now()) {
     .join("")}"/></svg>`;
 }
 
-// Points of a recorder statistics series: { t, v }, t at the end of the 5-minute period, without the periods
-// that have no mean.
 const histPoints = (rows) =>
   (rows || [])
     .map((p) => ({ t: (typeof p.start === "number" ? p.start : Date.parse(p.start)) + HIST_PERIOD, v: p.mean }))
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const BASE_STYLE = `
   :host { --dnsf-accent: #4f7fd9; --dnsf-ok: var(--success-color, #43a047); --dnsf-warn: var(--warning-color, #ffa600);
           --dnsf-crit: var(--error-color, #db4437); --dnsf-na: var(--disabled-text-color, #9e9e9e); --dnsf-info: var(--info-color, #039be5); }
-  ha-card { overflow: hidden; position: relative; container: dnsf-card / inline-size; }
+  article { overflow: hidden; position: relative; container: dnsf-card / inline-size; }
   /* A size container has no width of its own content: in a parent that sizes to its content (inline-block, grid auto
      column) the card would fall to a few pixels. This empty, zero-height grid gives it a natural (max-content) width
      of 400 px without any minimum, so it still shrinks to a narrow column. */
@@ -2214,7 +2066,6 @@ const BASE_STYLE = `
   .chip.upd .icon { width: 14px; height: 14px; color: inherit; }
 `;
 
-// In-card popup (pause durations), at the top of the card so it stays in view when the card is long.
 const DIALOG_STYLE = `
   .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
               padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
@@ -2232,15 +2083,13 @@ const DIALOG_STYLE = `
   .modal button.act:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
   .modal-actions { display: flex; justify-content: flex-end; margin-top: 2px; }
 `;
+
 const CONFIRM_GUARD_MS = 400;
+
 const inDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
+
 const isOutside = (card, ev) => !ev.composedPath().includes(card) && !inDialog(ev);
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app)
-// a tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to
-// the page. It counts when the press and the release are both outside the card (a slider dragged out of the card
-// does not fold it), and a scroll does not count (the browser cancels the pointer). Keyboard clicks still go through
-// the click event. `tap(ev)` (press and release at the same spot) is for the tests.
 const watchOutside = (isOut, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -2271,13 +2120,9 @@ const watchOutside = (isOut, handler) => {
   };
 };
 
-// Pause durations offered for Pi-hole (minutes); 0 = until resumed by hand.
 const PAUSE_MINUTES = [5, 15, 30, 60, 120, 0];
-const hms = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
 
-// ---------------------------------------------------------------------------
-// Base card
-// ---------------------------------------------------------------------------
+const hms = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}:00`;
 
 class DnsFilterBase extends HTMLElement {
   constructor() {
@@ -2501,7 +2346,7 @@ class DnsFilterBase extends HTMLElement {
     return this._hass;
   }
 
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     // show_title / show_subtitle: the header's title / subtitle, hidden by the stylesheet
@@ -2565,9 +2410,9 @@ class DnsFilterBase extends HTMLElement {
   // keeps its dot alone (.pill-dot, the label in its tooltip and aria-label). Measured after each render and on each
   // new width, never by a fixed width, so that every language fits.
   _fitPill() {
-    // Home Assistant's <ha-card> (a Lit element) shows its content only from its first update, a microtask after it
+    // Home Assistant's <article> (a Lit element) shows its content only from its first update, a microtask after it
     // is connected: measured before, everything is 0 px wide and the pill lands on the wrong line. Fitted then.
-    const haCard = this.shadowRoot?.querySelector?.("ha-card");
+    const haCard = this.shadowRoot?.querySelector?.("article");
     if (haCard && haCard.hasUpdated === false) {
       this._pillWait ??= (haCard.updateComplete?.then ? haCard.updateComplete : new Promise((r) => requestAnimationFrame(r))).then(() => {
         this._pillWait = null;
@@ -2678,9 +2523,9 @@ class DnsFilterBase extends HTMLElement {
   }
 
   _noDevice() {
-    return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(
+    return `<style>${BASE_STYLE}</style><article><div class="warning">${esc(
       this._config.device ? `${this._t("unknown_device")}: ${this._config.device}` : this._t("no_device")
-    )}</div></ha-card>`;
+    )}</div></article>`;
   }
 
   // 24 h of 5-minute means from the recorder's statistics, fetched again every 5 minutes. Returns what is already
@@ -2768,10 +2613,6 @@ class DnsFilterBase extends HTMLElement {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Full card
-// ---------------------------------------------------------------------------
-
 const FULL_STYLE = `
   .content { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 12px; }
   .section-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase;
@@ -2813,24 +2654,10 @@ const FULL_STYLE = `
   @container dnsf-card (max-width: 240px) { .stats { grid-template-columns: minmax(0, 1fr); } }
 `;
 
-class DnsFilterCard extends DnsFilterBase {
-  static getConfigElement() {
-    return document.createElement("dns-filter-card-editor");
-  }
-
-  static getStubConfig(hass) {
-    const device = hass ? discover(hass, "").deviceId : null;
-    return device ? { device } : {};
-  }
-
-  getCardSize() {
-    return 6;
-  }
+class DnsFilterView extends DnsFilterBase {
 
   // 9 columns: 234 px on a phone (narrower, the two tile columns no longer fit).
-  getGridOptions() {
-    return { columns: 12, min_columns: 9 };
-  }
+
 
   _render() {
     const dev = this._dev();
@@ -2842,10 +2669,10 @@ class DnsFilterCard extends DnsFilterBase {
     if (c.show_switches !== false) parts.push(this._switchesHtml(dev));
     parts.push(this._footHtml(dev));
     return `<style>${BASE_STYLE}${FULL_STYLE}${this._bannerStyle()}</style>
-      <ha-card>
+      <article>
         ${this._header(dev)}
         <div class="content">${parts.filter(Boolean).join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 
   _statsHtml(dev) {
@@ -2936,289 +2763,6 @@ class DnsFilterCard extends DnsFilterBase {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Mini card
-// ---------------------------------------------------------------------------
-
-const MINI_STYLE = `
-  .content { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-  .mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .ms { position: relative; overflow: hidden; isolation: isolate; border-radius: 10px; padding: 6px 8px; min-width: 0;
-        background: color-mix(in srgb, var(--c) 14%, transparent); display: flex; flex-direction: column; gap: 1px; }
-  .ms .spark { position: absolute; left: 0; bottom: 0; width: 100%; height: 55%; z-index: -1; pointer-events: none; }
-  .ms .k { font-size: 11px; color: var(--secondary-text-color); display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .ms .k .icon { width: 12px; height: 12px; color: var(--c); }
-  .ms .k span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ms .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
-           color: color-mix(in srgb, var(--c) 55%, var(--primary-text-color, #212121)); }
-  .s-queries { --c: var(--dnsf-info); } .s-blocked { --c: var(--dnsf-crit); } .s-ratio { --c: var(--dnsf-warn); }
-  .bar { height: 4px; border-radius: 3px; background: var(--divider-color, rgba(127,127,127,.25)); overflow: hidden; }
-  .bar > div { height: 100%; border-radius: 3px; background: var(--dnsf-crit); transition: width .6s ease; }
-  @media (prefers-reduced-motion: reduce) { .bar > div { transition: none; } }
-  .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--secondary-text-color); margin-top: 2px; }
-  .foot span { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
-  .foot .txt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .foot .icon { width: 14px; height: 14px; }
-  .foot > .upd { flex: 0 1 auto; min-width: 0; overflow: hidden; color: color-mix(in srgb, var(--c) 40%, var(--primary-text-color, #212121)); font-weight: 500; }
-  /* The banner's picture, narrower: the pipe starts further right, the shield and the counter stay. */
-  .banner { --dnsf-scene-w: 150px; }
-  /* Narrow mini card (6 columns on a phone): one statistic per line. */
-  @container dnsf-card (max-width: 240px) { .mini-stats { grid-template-columns: minmax(0, 1fr); } .ms { flex-direction: row; align-items: center; justify-content: space-between; } }
-`;
-
-// The mini card extends the full card: its zoom button (top right, `zoom: false` removes it) switches it to the full
-// card's content, same configuration, and back; a click anywhere outside the card brings it back too.
-class DnsFilterMiniCard extends DnsFilterCard {
-  static getConfigElement() {
-    return document.createElement("dns-filter-mini-card-editor");
-  }
-
-  constructor() {
-    super();
-    this._zoomed = false;
-    this.shadowRoot.addEventListener("click", (ev) => this._zoomClick(ev));
-    this._unzoom = watchOutside(
-      (ev) => isOutside(this, ev),
-      (ev) => {
-        if (this._dialogClosedBy === ev) return;
-        if (this._zoomed) this._setZoom(false);
-      },
-    );
-  }
-
-  connectedCallback() {
-    super.connectedCallback();
-    this._unzoom.on();
-  }
-
-  disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unzoom.off();
-    // Back to the compact view once off the screen (see the full card).
-    this._zoomed = false;
-  }
-
-  getCardSize() {
-    return this._zoomed ? super.getCardSize() : 3;
-  }
-
-  getGridOptions() {
-    return this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 };
-  }
-
-  _setZoom(zoomed) {
-    this._zoomed = zoomed;
-    if (!zoomed && this._dialog) {
-      this._dialog = null;
-      window.removeEventListener("keydown", this._onKey);
-    }
-    this._update(this._sig);
-  }
-
-  _zoomClick(ev) {
-    if (!ev.target?.closest?.(".zoom")) return;
-    ev.stopPropagation();
-    this._setZoom(!this._zoomed);
-    if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-  }
-
-  _compactHeader() {
-    return !this._zoomed;
-  }
-
-  _zoomButton() {
-    if (this._config.zoom === false) return "";
-    const z = this._zoomed;
-    const label = esc(this._t(z ? "zoom_out" : "zoom_in"));
-    return `<button type="button" class="zoom" title="${label}" aria-label="${label}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
-  }
-
-  _render() {
-    if (this._zoomed) return super._render();
-    const dev = this._dev();
-    if (!dev.deviceId) return this._noDevice();
-    const stats = this._stats(dev).slice(0, 3);
-    const hist = this._history(stats.filter((s) => s.key !== "ratio").map((s) => s.id));
-    const ratio = stats.find((s) => s.key === "ratio");
-    const tiles = stats
-      .map(
-        (s) => `<div class="ms clickable ${s.cls}" role="button" tabindex="0" data-key="${s.key}" data-entity="${s.id}" title="${esc(s.label)}">${spark(hist?.[s.id])}
-          <div class="k">${svgIcon(s.icon)}<span>${esc(s.label)}</span></div><div class="v">${s.short}</div></div>`
-      )
-      .join("");
-    // The status is the header's pill (a blocking control too); the footer keeps the updates.
-    const foot = [];
-    for (const u of this._updates(dev))
-      foot.push(
-        `<span class="clickable upd" role="button" tabindex="0" data-key="upd-${u.id}" data-entity="${u.id}" title="${esc(u.text)}" aria-label="${esc(u.text)}">${svgIcon(
-          ICONS.update
-        )}<span class="txt">${esc(u.short)}</span></span>`
-      );
-    const pct = ratio?.value;
-    return `<style>${BASE_STYLE}${MINI_STYLE}${this._bannerStyle()}</style>
-      <ha-card>
-        ${this._header(dev)}
-        <div class="content">
-          ${tiles ? `<div class="mini-stats">${tiles}</div>` : ""}
-          ${pct !== null && pct !== undefined ? `<div class="bar" title="${esc(ratio.label)}"><div style="width:${Math.max(0, Math.min(100, pct))}%"></div></div>` : ""}
-          ${foot.length ? `<div class="foot">${foot.join("")}</div>` : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-class DnsFilterEditorBase extends HTMLElement {
-  static get toggles() {
-    return [];
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  // Home Assistant sets hass on every state change: the form only gets the new hass then, its schema and data are
-  // rebuilt when what they show changes (language, registries).
-  set hass(hass) {
-    this._hass = hass;
-    const key = [hass?.language, hass?.locale?.language, hass?.entities, hass?.devices];
-    if (this._form && sameSig(key, this._hassKey)) {
-      this._form.hass = hass;
-      return;
-    }
-    this._hassKey = key;
-    this._render();
-  }
-
-  _schema() {
-    const tr = (k) => t(this._hass, this._config, k);
-    return [
-      { name: "device", selector: { select: { mode: "dropdown", custom_value: true, options: this._hass ? listDevices(this._hass) : [] } } },
-      { name: "title", selector: { text: {} } },
-      { name: "url", selector: { text: { type: "url" } } },
-      { type: "grid", name: "", schema: this.constructor.toggles.map((name) => ({ name, selector: { boolean: {} } })) },
-      {
-        name: "illustration_theme",
-        selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((v) => ({ value: v, label: tr(`theme_${v}`) })) } },
-      },
-      {
-        name: "language",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: [
-              { value: "", label: tr("lang_auto") },
-              { value: "en", label: "English" },
-              { value: "fr", label: "Français" },
-              { value: "de", label: "Deutsch" },
-              { value: "es", label: "Español" },
-              { value: "sr", label: "Српски" },
-              { value: "sr-Latn", label: "Srpski (latinica)" },
-              { value: "it", label: "Italiano" },
-              { value: "nl", label: "Nederlands" },
-              { value: "pt", label: "Português (Portugal)" },
-              { value: "pl", label: "Polski" },
-              { value: "ro", label: "Română" },
-              { value: "da", label: "Dansk" },
-              { value: "sv", label: "Svenska" },
-              { value: "bg", label: "Български" },
-              { value: "ru", label: "Русский" },
-              { value: "uk", label: "Українська" },
-              { value: "hu", label: "Magyar" },
-              { value: "sk", label: "Slovenčina" },
-              { value: "cs", label: "Čeština" },
-              { value: "sl", label: "Slovenščina" },
-              { value: "lv", label: "Latviešu" },
-              { value: "el", label: "Ελληνικά" },
-            ],
-          },
-        },
-      },
-    ];
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => s.label ?? t(this._hass, this._config, s.name);
-      this._form.computeHelper = (s) => STRINGS[lang(this._hass, this._config)][`${s.name}_helper`];
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value };
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: drop empty values and toggles left at their default (true).
-          if (v === "" || v === undefined || v === null || (this.constructor.toggles.includes(k) && v === true) || (k === "illustration_theme" && v === "auto"))
-            delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    const data = { ...this._config };
-    for (const name of this.constructor.toggles) if (data[name] === undefined) data[name] = true;
-    if (!data.illustration_theme) data.illustration_theme = "auto";
-    // Without device (hand-written YAML), show the instance the card shows: saving the form then keeps it.
-    if (!data.device && this._hass) data.device = discover(this._hass, "").deviceId || undefined;
-    // Schema before data: the device combo box resolves its label from the options, so they must be
-    // there when the value lands (else it shows the raw device id).
-    this._form.hass = this._hass;
-    this._form.schema = this._schema();
-    this._form.data = data;
-  }
-}
-
-class DnsFilterCardEditor extends DnsFilterEditorBase {
-  static get toggles() {
-    return ["illustration", "show_title", "show_subtitle", "show_stats", "show_details", "show_switches", "show_history", "show_versions"];
-  }
-}
-
-// The detailed view of the mini card is the full card: its editor offers the full card's options too.
-class DnsFilterMiniCardEditor extends DnsFilterEditorBase {
-  static get toggles() {
-    return [...DnsFilterCardEditor.toggles, "zoom"];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-define("dns-filter-card", DnsFilterCard);
-define("dns-filter-mini-card", DnsFilterMiniCard);
-define("dns-filter-card-editor", DnsFilterCardEditor);
-define("dns-filter-mini-card-editor", DnsFilterMiniCardEditor);
-
-localCards = localCards || [];
-for (const card of [
-  {
-    type: "dns-filter-card",
-    name: "DNS Filter Card",
-    description: "AdGuard Home, Pi-hole or Technitium DNS at a glance: queries, blocked, ratio, settings switches, pause, versions.",
-  },
-  {
-    type: "dns-filter-mini-card",
-    name: "DNS Filter Mini Card",
-    description: "Compact AdGuard Home, Pi-hole or Technitium DNS overview: queries, blocked, blocked ratio and protection status.",
-  },
-]) {
-  if (!localCards.some((c) => c.type === card.type))
-    localCards.push({ ...card, preview: true, documentationURL: "https://github.com/juju35/ha-dns-filter-card" });
-}
-
-console.info(
-  `%c DNS-FILTER-CARD %c v${VERSION} `,
-  "color: white; background: #4f7fd9; font-weight: 700;",
-  "color: #4f7fd9; background: white; font-weight: 700;"
-);
-
 export const instances = listDevices;
+
+export { DnsFilterView as View };

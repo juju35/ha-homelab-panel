@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1 - 2026-12-20
+
+### Changes
+- Show detailed monitoring data directly in full-width panel sections. Remove embedded Lovelace cards, their editors and repeated illustrated headers.
+- Draw every section, the detailed views and Proxmox included, as a block of the panel with its background, and keep the tile backgrounds. Open System Hub from Applications when available.
+
 ## 2.0.0 - 2026-12-20
 
 ### Features

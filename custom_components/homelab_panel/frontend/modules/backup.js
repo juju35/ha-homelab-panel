@@ -1,78 +1,3 @@
-// Private registry keeps dashboard resources and panel versions independent.
-let localCards = [];
-const hlRegistry = globalThis.customElements;
-const customElements = {
-  get: tag => hlRegistry.get("hl2-" + tag),
-  define: (tag, cls, opts) => hlRegistry.define("hl2-" + tag, cls, opts)
-};
-// ── Card picker: light previews ──────────────────────────────────────────────
-// Home Assistant's card picker builds a live preview of every card registered with `preview: true`, all at once and
-// with no lazy loading. A preview here is drawn only once it scrolls into view: the picker calls getStubConfig() right
-// before it creates the preview, which marks the next instance of that card; once connected under <hui-card-picker>,
-// that instance holds Home Assistant's state (no render, no history, no animation) until it is visible. Anywhere else
-// (a dashboard, the card editor) the card behaves as before. Editors and other elements are defined unchanged.
-function pickerDefine(tag, Card, options) {
-  const isCard = !tag.endsWith("-editor") && (typeof Card.getStubConfig === "function" || typeof Card.getConfigElement === "function");
-  if (!isCard || typeof IntersectionObserver !== "function") return customElements.define(tag, Card, options);
-  let marks = [];
-  const lazy = class extends Card {
-    static getStubConfig(...args) {
-      marks.push(Date.now());
-      return Card.getStubConfig ? Card.getStubConfig(...args) : {};
-    }
-
-    constructor() {
-      super();
-      const now = Date.now();
-      marks = marks.filter((t) => now - t < 5000);
-      if (marks.length) {
-        marks.shift();
-        this._plHold = true;
-      }
-    }
-
-    set hass(hass) {
-      if (this._plHold) this._plHass = hass;
-      else super.hass = hass;
-    }
-
-    get hass() {
-      return this._plHold ? this._plHass : super.hass;
-    }
-
-    connectedCallback() {
-      if (!this._plHold) return super.connectedCallback?.();
-      if (this.getRootNode()?.host?.localName !== "hui-card-picker") return this._plRelease();
-      if (this._plIo) return;
-      // A custom element is inline until its styles arrive: a block of a card's height keeps the cells apart, so
-      // that only the previews actually on screen intersect.
-      this.style.display = "block";
-      this.style.minHeight = "120px";
-      this._plIo = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && this._plRelease(), {
-        rootMargin: "200px",
-      });
-      this._plIo.observe(this);
-    }
-
-    disconnectedCallback() {
-      if (this._plHold) return;
-      super.disconnectedCallback?.();
-    }
-
-    _plRelease() {
-      this._plIo?.disconnect();
-      this._plIo = null;
-      this._plHold = false;
-      this.style.display = "";
-      this.style.minHeight = "";
-      if (this._plHass !== undefined) super.hass = this._plHass;
-      this._plHass = undefined;
-      if (this.isConnected) super.connectedCallback?.();
-    }
-  };
-  return customElements.define(tag, lazy, options);
-}
-
 const STRINGS = {
   en: {
     backups: "Backups",
@@ -1220,19 +1145,6 @@ const STRINGS = {
   },
 };
 
-/*
- * Backup Card for Home Assistant
- * https://github.com/juju35/ha-backup-card
- *
- * Lovelace cards for your backups: the age of the last good backup of each source against its limit, a status (up
- * to date, late, failed, running), its size, the next scheduled one, and a button that starts one. The sources come
- * from Home Assistant's own backups, the Google Drive Backup, Samba Backup and OneDrive Backup add-ons, Proxmox VE, Auto Backup, Duplicati, Duplicati
- * Monitor, Backrest and Veeam, found through the entity and device registries; any "last backup" sensor can also be
- * set in the configuration.
- */
-
-const VERSION = "1.2.9";
-
 const CARD_ICONS = {
   backup:
     "M12,3A9,9 0 0,0 3,12H0L4,16L8,12H5A7,7 0 0,1 12,5A7,7 0 0,1 19,12A7,7 0 0,1 12,19C10.5,19 9.09,18.5 7.94,17.7L6.5,19.14C8.04,20.3 9.94,21 12,21A9,9 0 0,0 21,12A9,9 0 0,0 12,3M14,12A2,2 0 0,0 12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12Z",
@@ -1247,9 +1159,6 @@ const CARD_ICONS = {
   sync: "M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4Z",
 };
 
-// The integrations whose backups are found on their own, in this order: the icon of their rows, how a backup is
-// started ([domain, service, data] for a service, "button" for the device's button that runs one), and the default
-// limit of age, in hours (a daily backup is late after a day and two hours).
 const PLATFORMS = {
   backup: { name: "Home Assistant", icon: "home", run: ["backup", "create_automatic", {}] },
   google_drive_backup: { name: "Google Drive Backup", icon: "cloud", run: null },
@@ -1264,15 +1173,12 @@ const PLATFORMS = {
   backrest: { name: "Backrest", icon: "database", run: "button" },
   veeam_br: { name: "Veeam", icon: "server", run: "button" },
 };
-// The Proxmox VE platforms, whose nodes and guests carry status, health and power entities next to the backup ones.
-const PROXMOX = new Set(["proxmoxve", "proxmoxve_custom"]);
-const MAX_AGE_H = 26;
-// How long the card says a backup runs after it was started from the card, unless the source says it is done.
-const RUN_MS = 120e3;
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+const PROXMOX = new Set(["proxmoxve", "proxmoxve_custom"]);
+
+const MAX_AGE_H = 26;
+
+const RUN_MS = 120e3;
 
 const BASE_ICONS = {
   chevron_down: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
@@ -1287,6 +1193,7 @@ const BASE_ICONS = {
   check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
   close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
 };
+
 const ICONS = { ...BASE_ICONS, ...CARD_ICONS };
 
 const esc = (v) =>
@@ -1297,8 +1204,6 @@ const lang = (hass, config) => {
   return STRINGS[l] ? l : STRINGS[l.split("-")[0]] ? l.split("-")[0] : "en";
 };
 
-// Locale for Intl: the card's language, or Home Assistant's full locale when it has the same base (pt-BR, de-CH).
-// A bare "pt" (Home Assistant's code for European Portuguese) becomes "pt-PT", otherwise Intl formats it the Brazilian way.
 const intlLocale = (hass, config) => {
   const l = lang(hass, config);
   const src = config?.language || (hass && (hass.locale?.language || hass.language)) || "";
@@ -1311,17 +1216,18 @@ const t = (hass, config, key, vars = {}) =>
 
 const valid = (s) => !!s && !["unknown", "unavailable", ""].includes(s.state);
 
-
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-// Attributes of an element that opens an entity's more-info (nothing without an entity).
+
 const moreInfo = (id) => (id ? ` role="button" tabindex="0" data-entity="${esc(id)}"` : "");
+
 const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+
 const domainOf = (id) => String(id || "").split(".")[0];
+
 const asList = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+
 const DAY_MS = 8.64e7;
 
-
-// "8:12", "1:05:00": a countdown, rounded up to the second.
 const fmtCountdown = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   const h = Math.floor(s / 3600);
@@ -1330,7 +1236,6 @@ const fmtCountdown = (ms) => {
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 };
 
-// A time stamp (ISO string, sensor state or input_datetime "YYYY-MM-DD HH:MM:SS") in ms; null otherwise.
 const parseTime = (v) => {
   if (v === null || v === undefined || v === "" || v === "unknown" || v === "unavailable") return null;
   if (typeof v === "number") return v > 1e11 ? v : v * 1000;
@@ -1348,7 +1253,6 @@ const startOfDay = (ms) => {
 const fmtTime = (hass, config, ms) =>
   new Intl.DateTimeFormat(intlLocale(hass, config), { hour: "numeric", minute: "2-digit" }).format(new Date(ms));
 
-// "today 18:00", "tomorrow 06:00", "yesterday 21:00", "Tue 06:00", "Jun 24, 06:00".
 const fmtWhen = (hass, config, ms) => {
   const day = Math.round((startOfDay(ms) - startOfDay(Date.now())) / DAY_MS);
   const time = fmtTime(hass, config, ms);
@@ -1360,8 +1264,6 @@ const fmtWhen = (hass, config, ms) => {
   return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(ms));
 };
 
-
-// A length of time in its largest unit: "45 min", "7 h", "3 d" (the unit names from Intl).
 const fmtSpan = (hass, config, ms) => {
   const locale = intlLocale(hass, config);
   const unit = (n, u) => new Intl.NumberFormat(locale, { style: "unit", unit: u, unitDisplay: "narrow" }).format(n);
@@ -1370,8 +1272,8 @@ const fmtSpan = (hass, config, ms) => {
   return unit(Math.round(ms / DAY_MS), "day");
 };
 
-// Registries: entries by device, names, areas.
 const _byDevice = new WeakMap();
+
 const byDevice = (hass) => {
   let map = _byDevice.get(hass.entities);
   if (map) return map;
@@ -1384,33 +1286,32 @@ const byDevice = (hass) => {
   _byDevice.set(hass.entities, map);
   return map;
 };
+
 const devName = (d) => d?.name_by_user || d?.name || "";
+
 const nameOf = (hass, id, fallback) => fallback || hass.states[id]?.attributes?.friendly_name || id;
-// What an entity is called, to recognise it: its id, translation key and names (registry and state), as snake_case.
+
 const keyText = (e, hass) =>
   [e.entity_id, e.translation_key, e.name, hass.states[e.entity_id]?.attributes?.friendly_name]
     .filter(Boolean)
     .join(" ")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_");
+
 const deviceClass = (hass, id) => hass.states[id]?.attributes?.device_class;
-// Name of an entity without its device's name in front ("Kitchen Pasta" on the device "Kitchen" → "Pasta").
+
 const shortName = (hass, id) => {
   const name = nameOf(hass, id);
   const dev = devName(hass.devices?.[hass.entities?.[id]?.device_id]);
   return dev && name.startsWith(`${dev} `) && name.length > dev.length + 1 ? name.slice(dev.length + 1) : name;
 };
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const BASE_STYLE = `
   :host { --bk-accent: #546e7a; --bk-ok: var(--success-color, #43a047); --bk-warn: var(--warning-color, #ffa600);
           --bk-crit: var(--error-color, #db4437); --bk-idle: var(--secondary-text-color, #9e9e9e); --bk-active: var(--info-color, #039be5);
           /* Text in a state color is mixed with the text color so that it reads at 4.5:1 at least. */
           --bk-accent-text: color-mix(in srgb, var(--bk-accent) 50%, var(--primary-text-color)); }
-  ha-card { overflow: hidden; container: bk-card / inline-size; }
+  article { overflow: hidden; container: bk-card / inline-size; }
   /* Natural width in a parent that sizes to its content (inline-block, grid "auto" column), without a minimum. */
   :host { display: block; min-width: 0; --bk-natural-width: 380px; }
   :host::before { content: ""; display: grid; grid-template-columns: minmax(0, var(--bk-natural-width)); height: 0; }
@@ -1543,9 +1444,8 @@ const BASE_STYLE = `
   }
 `;
 
-// Popup at the top of the card, over a backdrop: it stays in view on a long card.
 const DIALOG_STYLE = `
-  ha-card.dialog-open { position: relative; min-height: 220px; }
+  article.dialog-open { position: relative; min-height: 220px; }
   .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: flex-start; justify-content: center;
               padding-top: 12px; box-sizing: border-box; z-index: 9; border-radius: inherit; }
   .modal { background: var(--card-background-color, #1c1c1c); color: var(--primary-text-color); width: min(92%, 340px); max-height: calc(100% - 24px);
@@ -1565,22 +1465,8 @@ const DIALOG_STYLE = `
   .field:focus { outline: 2px solid var(--primary-color, var(--bk-accent)); outline-offset: -1px; }
 `;
 
-// The mini card: header and a compact row; its detail button switches it to the full card's content.
-const MINI_STYLE = `
-  :host { --bk-natural-width: 300px; }
-  .content.mini { flex-direction: row; align-items: center; gap: 12px; }
-  .mini .info { gap: 4px; }
-  .mini .line .icon { width: 14px; height: 14px; }
-  .controls { display: flex; gap: 6px; flex: none; }
-  @container (max-width: 300px) {
-    .content.mini { flex-wrap: wrap; row-gap: 8px; }
-    .mini .controls { flex-basis: 100%; justify-content: flex-end; }
-  }
-`;
-
-// Element names of Home Assistant dialogs (a more-info opened from the card): a click there is not "elsewhere".
 const DIALOG_TAGS = new Set(["HA-MORE-INFO-DIALOG", "HA-DIALOG", "DIALOG"]);
-// The width of an element's whole text in fractional pixels, even while an ellipsis cuts it.
+
 const textWidth = (el) => {
   const range = document.createRange();
   range.selectNodeContents(el);
@@ -1592,11 +1478,6 @@ const isOutside = (card, ev) => {
   return !path.includes(card) && !path.some((n) => DIALOG_TAGS.has(n.tagName));
 };
 
-// "A click elsewhere" is caught on the pointer, not only on the click event: on iOS (Safari and the companion app) a
-// tap on something that is not clickable (the background, an empty spot, a card with no action) sends no click to the
-// page. It counts when the press and the release are both outside the card (a slider dragged out of the card does not
-// fold it), and a scroll does not count (the browser cancels the pointer). Keyboard clicks still go through the click
-// event. `tap(ev)` (a press and a release at the same spot) is for the tests.
 const watchOutside = (isOut, handler) => {
   let downOutside = false;
   const onDown = (ev) => {
@@ -1626,16 +1507,16 @@ const watchOutside = (isOut, handler) => {
     },
   };
 };
-// After a popup closes, clicks on the card are ignored this long (the second click of a double click).
+
 const CONFIRM_GUARD_MS = 400;
-// Elements a click acts on, and how one is told from the others across renders (focus kept for keyboard users).
+
 const FOCUS_SELECTOR = "[data-action], [data-entity], [data-keep]";
+
 const focusKey = (el) => {
   const data = Object.entries({ ...el.dataset });
   return data.length ? `${el.tagName}|${JSON.stringify(data)}` : "";
 };
-// A progress ring (SVG, size × size, stroke width w) whose progress `p` (0..1) is drawn; `end` and `total` (ms) make it
-// count down every second in place (see _syncCountdown).
+
 const ring = (size, w, p, { end, total } = {}) => {
   const r = (size - w) / 2;
   const c = 2 * Math.PI * r;
@@ -1643,14 +1524,6 @@ const ring = (size, w, p, { end, total } = {}) => {
   return `<svg class="ring-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle class="track" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${w}"/><circle class="prog" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${w}" stroke-dasharray="${c.toFixed(2)}" style="stroke-dashoffset:${(c * (1 - clamp(p, 0, 1))).toFixed(2)}"${live}/></svg>`;
 };
 
-// ---------------------------------------------------------------------------
-// Card base
-// ---------------------------------------------------------------------------
-
-// What every card of this file shares: rendering only when something shown changed, no rewrite under a press, focus
-// kept for keyboard users, folding sections, a popup at the top of the card, live countdowns, service calls.
-// A card defines _build() (its model from the registries and the configuration), _entityIds(m), _render(), and may
-// define _action(action, el, ev), _dialogHtml() / _dialogAction(action, el), _extraDeps(), _onConnect() / _onDisconnect().
 class CardBase extends HTMLElement {
   constructor() {
     super();
@@ -1710,19 +1583,7 @@ class CardBase extends HTMLElement {
     };
   }
 
-  static getStubConfig() {
-    return {};
-  }
-
-  getCardSize() {
-    return 6;
-  }
-
-  getGridOptions() {
-    return { columns: 12, min_columns: 6 };
-  }
-
-  setConfig(config) {
+  configure(config) {
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     this.toggleAttribute?.("hide-title", config.show_title === false);
@@ -1919,9 +1780,9 @@ class CardBase extends HTMLElement {
     this._dirty = false;
     let html = this._render();
     if (this._dialog) {
-      html = html.replace(/<ha-card(\s[^>]*)?>([\s\S]*)<\/ha-card>\s*$/, (_, attrs = "", inner) => {
+      html = html.replace(/<article(\s[^>]*)?>([\s\S]*)<\/article>\s*$/, (_, attrs = "", inner) => {
         const a = attrs.includes('class="') ? attrs.replace('class="', 'class="dialog-open ') : `${attrs} class="dialog-open"`;
-        return `<ha-card${a}>${inner}<style>${DIALOG_STYLE}</style>${this._dialogHtml()}</ha-card>`;
+        return `<article${a}>${inner}<style>${DIALOG_STYLE}</style>${this._dialogHtml()}</article>`;
       });
     }
     if (html !== this._html) {
@@ -2101,7 +1962,7 @@ class CardBase extends HTMLElement {
   }
 
   _errorCard(key) {
-    return `<style>${BASE_STYLE}</style><ha-card><div class="warning">${esc(this._t(key))}</div></ha-card>`;
+    return `<style>${BASE_STYLE}</style><article><div class="warning">${esc(this._t(key))}</div></article>`;
   }
 
   // Header: the tinted round icon (its tint follows `cls`), the title and subtitle, the status chip on the title's line.
@@ -2130,199 +1991,8 @@ class CardBase extends HTMLElement {
   _toggleZoom() {}
 }
 
-// The mini card is the full card drawn compact: its detail button (top right, `zoom: false` removes it) switches it
-// to the full card's content and back, and a click anywhere else on the page brings the compact view back.
-const withMini = (Full) =>
-  class extends Full {
-    constructor() {
-      super();
-      this._unzoom = watchOutside(
-        (ev) => isOutside(this, ev),
-        () => {
-          if (this._zoomed && !this._dialog) this._setZoom(false);
-        },
-      );
-    }
-
-    connectedCallback() {
-      super.connectedCallback();
-      this._unzoom.on();
-    }
-
-    disconnectedCallback() {
-      super.disconnectedCallback();
-      this._unzoom.off();
-      // Back to the compact view once off the screen (see the full card).
-      this._zoomed = false;
-    }
-
-    getCardSize() {
-      return this._zoomed ? super.getCardSize() : 3;
-    }
-
-    getGridOptions() {
-      return { ...(this._zoomed ? super.getGridOptions() : { columns: 6, min_columns: 6 }), rows: "auto" };
-    }
-
-    _zoomButton() {
-      if (this._config.zoom === false) return "";
-      const z = this._zoomed;
-      const label = esc(this._t(z ? "zoom_out" : "zoom_in"));
-      return `<button class="zoom" data-action="zoom" title="${label}" aria-label="${label}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
-    }
-
-    _setZoom(on) {
-      this._zoomed = on;
-      this._update();
-      this.dispatchEvent(new CustomEvent("iron-resize", { bubbles: true, composed: true }));
-    }
-
-    _toggleZoom(ev) {
-      this._setZoom(!this._zoomed);
-      if (ev.detail === 0) this.shadowRoot.querySelector(".zoom")?.focus({ preventScroll: true });
-    }
-
-    _render() {
-      return this._zoomed ? super._render() : this._renderMini();
-    }
-  };
-
-// ---------------------------------------------------------------------------
-// Visual editors (ha-form)
-// ---------------------------------------------------------------------------
-
-const LANGUAGES = [
-  ["en", "English"],
-  ["fr", "Français"],
-  ["de", "Deutsch"],
-  ["es", "Español"],
-  ["sr", "Српски"],
-  ["sr-Latn", "Srpski (latinica)"],
-  ["it", "Italiano"],
-  ["nl", "Nederlands"],
-  ["pt", "Português (Portugal)"],
-  ["pl", "Polski"],
-  ["ro", "Română"],
-  ["da", "Dansk"],
-  ["sv", "Svenska"],
-  ["bg", "Български"],
-  ["ru", "Русский"],
-  ["uk", "Українська"],
-  ["hu", "Magyar"],
-  ["sk", "Slovenčina"],
-  ["cs", "Čeština"],
-  ["sl", "Slovenščina"],
-  ["lv", "Latviešu"],
-  ["el", "Ελληνικά"],
-];
-
-// An editor is a ha-form: `fields` (the card's options), `toggles` ([name, default] booleans), `defaults` (options
-// left out of the YAML when at their default), `sections` (the foldable sections, for `collapsed`). Options written
-// in YAML that the form does not show are kept.
-class EditorBase extends HTMLElement {
-  static get toggles() {
-    return [];
-  }
-
-  static get defaults() {
-    return {};
-  }
-
-  static get sections() {
-    return [];
-  }
-
-  setConfig(config) {
-    this._config = { ...config };
-    this._render();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._render();
-  }
-
-  _fields() {
-    return [];
-  }
-
-  _schemaKey() {
-    return "";
-  }
-
-  _schema() {
-    const tr = (k) => t(this._hass, this._config, k);
-    const toggles = this.constructor.toggles;
-    const sections = this.constructor.sections;
-    return [
-      { name: "title", selector: { text: {} } },
-      ...this._fields(),
-      ...(toggles.length ? [{ type: "grid", name: "", schema: toggles.map(([name]) => ({ name, selector: { boolean: {} } })) }] : []),
-      ...(sections.length ? [{ name: "collapsed", selector: { select: { multiple: true, mode: "list", options: sections.map((value) => ({ value, label: tr(value) })) } } }] : []),
-      { name: "language", selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } } },
-    ];
-  }
-
-  _render() {
-    if (!this._hass || !this._config) return;
-    const toggles = this.constructor.toggles;
-    const defaults = { ...Object.fromEntries(toggles), ...this.constructor.defaults };
-    if (!this._form) {
-      this._form = document.createElement("ha-form");
-      this._form.addEventListener("value-changed", (ev) => {
-        ev.stopPropagation();
-        const config = { ...ev.detail.value };
-        for (const [k, v] of Object.entries(config)) {
-          // Keep the YAML minimal: no empty values, no options left at their default.
-          if (v === "" || v === undefined || v === null || (Array.isArray(v) && !v.length) || (k in defaults && JSON.stringify(v) === JSON.stringify(defaults[k]))) delete config[k];
-        }
-        this._config = config;
-        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-      });
-      this.appendChild(this._form);
-    }
-    this._form.hass = this._hass;
-    if (this._formConfig !== this._config) {
-      this._formConfig = this._config;
-      this._form.data = { ...defaults, ...this._config };
-    }
-    // The schema follows the language and, for a card whose fields depend on the configuration, its _schemaKey(). It
-    // carries translated labels: it is set again when they change too, e.g. once the language's translations have
-    // loaded after a first render in English, with new label functions so that the field names are translated again.
-    const schema = this._schema();
-    const l = JSON.stringify([lang(this._hass, this._config), this._schemaKey(), schema, t(this._hass, this._config, "title")]);
-    if (this._schemaLang !== l) {
-      this._schemaLang = l;
-      // A field's label is its `<name>_field` text when the card also uses `<name>` for something else (a section).
-      this._form.computeLabel = (s) => t(this._hass, this._config, STRINGS.en[`${s.name}_field`] ? `${s.name}_field` : s.name);
-      this._form.computeHelper = (s) => (STRINGS.en[`${s.name}_helper`] ? t(this._hass, this._config, `${s.name}_helper`) : undefined);
-      this._form.schema = schema;
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
-const define = (name, cls) => {
-  if (!customElements.get(name)) pickerDefine(name, cls);
-};
-
-const register = (cards, url) => {
-  for (const [name, cls] of cards) define(name, cls);
-  localCards = localCards || [];
-  for (const [type, , card] of cards) {
-    if (card && !localCards.some((c) => c.type === type)) localCards.push({ type, ...card, preview: true, documentationURL: url });
-  }
-};
-
-// ---------------------------------------------------------------------------
-// Discovery
-// ---------------------------------------------------------------------------
-
-// A size in bytes from a value and its unit (B to TB, KiB to TiB; a sensor of Home Assistant's backups is in MB).
 const UNIT_BYTES = { b: 1, kb: 1e3, mb: 1e6, gb: 1e9, tb: 1e12, kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3, tib: 1024 ** 4 };
+
 const toBytes = (v, unit) => {
   const n = parseFloat(String(v ?? "").replace(",", "."));
   if (!Number.isFinite(n)) return null;
@@ -2330,19 +2000,16 @@ const toBytes = (v, unit) => {
   return n * (UNIT_BYTES[(m?.[1] || "b").toLowerCase()] ?? 1);
 };
 
-// The parts of a backup source among a list of registry entries: the time of the last good backup, of the last
-// attempt and of the last failure, a status text, the next scheduled backup, the size, a "running" and a "failed"
-// binary sensor, and the button that starts a backup.
-// Buttons of other tasks than a backup (Backrest's prune, check, forget…).
 const OTHER_TASK = /prune|check|forget|refresh|unlock|stats|purge|restore|cancel/;
+
 const NOT_LAST = /attempt|fail|size|duration|result|status|next|count|number|free|speed/;
+
 const slug = (t) =>
   String(t || "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
-// What an entity is called without its device's name: its object id less the device's slug in front, its translation
-// key and its short name. A node or a guest named "pve-backup" is not a backup entity.
+
 const ownText = (e, hass) => {
   const d = hass.devices?.[e.device_id];
   // The entity id keeps the device's original name, even after a rename: both names are stripped.
@@ -2352,8 +2019,7 @@ const ownText = (e, hass) => {
   const name = slug(shortName(hass, e.entity_id));
   return [obj, e.translation_key, devs.includes(name) ? "" : name].filter(Boolean).join(" ");
 };
-// `strict` (Proxmox VE): only the entities about backups count, never the node's or a guest's status, health or
-// power buttons, whatever the device is called.
+
 const findParts = (hass, list, strict = false) => {
   const kt = strict ? (e) => ownText(e, hass) : (e) => keyText(e, hass);
   if (strict) list = list.filter((e) => /backup/.test(kt(e)));
@@ -2378,9 +2044,8 @@ const findParts = (hass, list, strict = false) => {
   };
 };
 
-// Sensors of backup add-ons, set through Home Assistant's API (no registry entry), by what their attributes say:
-// read(state) gives { last, next, size, running, failed, late }.
 const lc = (s) => String(s?.state ?? "").toLowerCase();
+
 const ADDONS = {
   // Google Drive Backup: sensor.backup_state, backed_up / error / waiting; its last and next backups in attributes.
   google_drive_backup: {
@@ -2398,12 +2063,13 @@ const ADDONS = {
     read: (s, a) => ({ last: parseTime(a["Last OneDrive backup date"] ?? a["Last Local backup date"]), running: lc(s) === "syncing", late: lc(s) === "stale" }),
   },
 };
+
 const addonOf = (s) => (s?.entity_id?.startsWith("sensor.") ? Object.keys(ADDONS).find((k) => ADDONS[k].test(s.attributes || {})) || null : null);
 
 const _cache = new WeakMap();
 
-// Whether Home Assistant's own backups have a last successful one (its entity looked up once per registry).
 const _ownCache = new WeakMap();
+
 const ownBackupDated = (hass) => {
   const ents = hass?.entities;
   if (!ents) return false;
@@ -2415,8 +2081,6 @@ const ownBackupDated = (hass) => {
   return id ? parseTime(hass.states[id]?.state) !== null : false;
 };
 
-// A source: { key, platform, name, sub, parts (entity ids), drive (entity id of an add-on's sensor), maxAge (ms),
-// button, run }.
 const source = (hass, platform, list, extra = {}) => {
   const p = PLATFORMS[platform];
   const parts = findParts(hass, list, PROXMOX.has(platform));
@@ -2435,8 +2099,6 @@ const source = (hass, platform, list, extra = {}) => {
   };
 };
 
-// The sources of the configuration (`backups`: their "last backup" sensors, or the add-on's sensor), else those of
-// every supported integration found, then any other sensor of a last backup time.
 const resolve = (hass, config) => {
   let per = _cache.get(hass.entities);
   if (!per) _cache.set(hass.entities, (per = new Map()));
@@ -2501,10 +2163,10 @@ const resolve = (hass, config) => {
   return sources;
 };
 
-// The state of a source now: { last, next, size, failedAt, running, failed, status, age, limit }. `status` is
-// running, failed, late (older than its limit, or the scheduled backup missed by an hour), ok, or unknown.
 const RUNNING_TEXT = /running|in_progress|create_backup|backing_up|started|active/;
+
 const FAILED_TEXT = /error|fail|fault/;
+
 const sourceState = (hass, src, { now = Date.now(), maxAge = MAX_AGE_H * 3.6e6, started = 0 } = {}) => {
   const st = (id) => (id ? hass.states[id] : null);
   const time = (id) => parseTime(st(id)?.state);
@@ -2545,9 +2207,8 @@ const sourceState = (hass, src, { now = Date.now(), maxAge = MAX_AGE_H * 3.6e6, 
   return out;
 };
 
-// Bytes in the largest binary unit that fits (base 1024, the ha-* charter): up to 2 decimals under 10, 1 under 100,
-// none above, trailing zeros dropped ("1.33 GiB", "782 MiB", "23.3 GiB").
 const SIZE_UNITS = ["B", "KiB", "MiB", "GiB", "TiB"];
+
 const fmtSize = (bytes, locale) => {
   let i = 0;
   let v = bytes;
@@ -2560,14 +2221,9 @@ const fmtSize = (bytes, locale) => {
 };
 
 const RANK = { failed: 0, late: 1, unknown: 2, running: 3, ok: 4 };
+
 const CLS = { failed: "crit", late: "warn", unknown: "idle", running: "active", ok: "ok" };
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
-// The illustration of the hero: servers sending to a cloud, with a badge of the worst status. Colors come from the
-// theme so that it reads in light and dark modes; while a backup runs, the arrow into the cloud moves.
 const art = (status, running = status === "running") => {
   const badge = {
     failed: '<circle cx="100" cy="82" r="11" fill="var(--bk-crit)"/><path d="M100 76 v7 M100 87 v.5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>',
@@ -2611,26 +2267,15 @@ const BACKUP_STYLE = `
   }
 `;
 
-// ---------------------------------------------------------------------------
-// Illustrated header
-// ---------------------------------------------------------------------------
-
-// The banner: the title on the left, over the wall of a server room; on the right (a 200 × 80 picture drawn to the
-// right edge, its empty left part cropped on a narrow card) the home server and its backup disk standing on the
-// floor, a link up to a cloud seen through the window. Its state is the worst one: up to date (a green check on the
-// cloud), running (packets go up the link, a turning arrow), late (an amber link and mark), failed (a red link and
-// mark, a red light on the server), no backup (a grey link). A 10 px concrete strip runs edge to edge under it.
-const BK_NO_VALUE = new Set(["unknown", "unavailable", "none", ""]);
-// Night picture: forced by illustration_theme, else Home Assistant's dark mode alone (a light theme keeps the day
-// picture after sunset).
 const bkIsNight = (hass, config) => {
   const theme = config?.illustration_theme;
   if (theme === "night") return true;
   if (theme === "day") return false;
   return !!hass?.themes?.darkMode;
 };
+
 const BK_LINK = "M124 42 Q138 14 164 27";
-// `state`: ok, running, late, failed or idle; `uid` keeps each card's ids apart on a page with several cards.
+
 const bkSceneSvg = (state, uid) => {
   const leds = [0, 1, 2]
     .map(
@@ -2749,20 +2394,9 @@ const BK_BANNER_STYLE = `
   @container (max-width: 260px) { .bk-scene { display: none; } .htext { right: 36px; } }
 `;
 
-// ---------------------------------------------------------------------------
-// Cards
-// ---------------------------------------------------------------------------
-
 let bkUid = 0;
 
-class BackupCard extends CardBase {
-  static getConfigElement() {
-    return document.createElement("backup-card-editor");
-  }
-
-  getCardSize() {
-    return 5;
-  }
+class BackupView extends CardBase {
 
   _build() {
     return resolve(this._hass, this._config);
@@ -2927,10 +2561,10 @@ class BackupCard extends CardBase {
     if (this._config.show_stats !== false) parts.push(this._hero(sum));
     parts.push(this._section("backups", ICONS.database, this._t("backups"), sum.items.length, `<div class="rows">${sum.items.map((it) => this._row(it)).join("")}</div>`));
     return `<style>${BASE_STYLE}${BACKUP_STYLE}${this._bannerStyle()}</style>
-      <ha-card>
+      <article>
         ${this._head(sum, sum.sub)}
         <div class="content">${parts.join("")}</div>
-      </ha-card>`;
+      </article>`;
   }
 
   _onDisconnect() {
@@ -2957,102 +2591,6 @@ class BackupCard extends CardBase {
   }
 }
 
-class BackupMiniCard extends withMini(BackupCard) {
-  static getConfigElement() {
-    return document.createElement("backup-mini-card-editor");
-  }
-
-  _renderMini() {
-    const { m, error } = this._ready();
-    if (error) return error;
-    const sum = this._summary(m);
-    const sorted = [...sum.items].sort((a, b) => RANK[a.status] - RANK[b.status]);
-    const lines = sorted
-      .slice(0, 3)
-      .map(
-        (it) =>
-          `<div class="line ${CLS[it.status]} clickable"${moreInfo(it.src.drive || it.src.parts.last || it.src.parts.status)}>${svgIcon(it.status === "failed" ? ICONS.alert : it.running ? ICONS.sync : this._icon(it.src))}<span>${esc(
-            it.src.name,
-          )}</span><span class="num">${esc(this._age(it))}</span></div>`,
-      )
-      .join("");
-    // The run button of the first source that can start a backup (Home Assistant's own first).
-    const first = sum.items.find((it) => this._runButton(it, true));
-    const controls = first ? this._runButton(first, true) : "";
-    return `<style>${BASE_STYLE}${BACKUP_STYLE}${MINI_STYLE}${this._bannerStyle()}</style>
-      <ha-card>
-        ${this._head(sum, "")}
-        <div class="content mini">
-          <div class="mini-art">${art(sum.worst.status, sum.items.some((x) => x.running))}</div>
-          <div class="info">${lines}</div>
-          ${controls ? `<div class="controls">${controls}</div>` : ""}
-        </div>
-      </ha-card>`;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visual editors
-// ---------------------------------------------------------------------------
-
-class BackupCardEditor extends EditorBase {
-  static get toggles() {
-    return [
-      ["illustration", true],
-      ["show_title", true],
-      ["show_subtitle", true],
-      ["show_stats", true],
-      ["show_size", true],
-      ["show_next", true],
-      ["show_run", true],
-    ];
-  }
-
-  static get sections() {
-    return ["backups"];
-  }
-
-  static get defaults() {
-    return { illustration_theme: "auto" };
-  }
-
-  // A list of sources with their own options (`{ entity, name, max_age, button, addon }`) is YAML only: the entity
-  // picker would show them as unknown entities and drop their options on the next change.
-  _yamlBackups() {
-    return asList(this._config.backups).some((b) => b && typeof b === "object");
-  }
-
-  _schemaKey() {
-    return this._yamlBackups() ? "yaml" : "";
-  }
-
-  _fields() {
-    const tr = (k) => t(this._hass, this._config, k);
-    return [
-      ...(this._yamlBackups() ? [] : [{ name: "backups", selector: { entity: { multiple: true, domain: "sensor" } } }]),
-      { name: "max_age", selector: { number: { min: 1, max: 24 * 60, mode: "box", unit_of_measurement: "h" } } },
-      { name: "illustration_theme", selector: { select: { mode: "dropdown", options: ["auto", "day", "night"].map((value) => ({ value, label: tr(`theme_${value}`) })) } } },
-    ];
-  }
-}
-
-// The mini card's detail view is the full card: its editor offers the full card's options, plus the detail button.
-class BackupMiniCardEditor extends BackupCardEditor {
-  static get toggles() {
-    return [...BackupCardEditor.toggles, ["zoom", true]];
-  }
-}
-
-register(
-  [
-    ["backup-card", BackupCard, { name: "Backup Card", description: "Backups of Home Assistant, Proxmox VE, Duplicati, Backrest and more: age against a limit, status, size, next run." }],
-    ["backup-mini-card", BackupMiniCard, { name: "Backup Mini Card", description: "Compact backups: the worst status, the sources and their age, and a back-up-now button." }],
-    ["backup-card-editor", BackupCardEditor],
-    ["backup-mini-card-editor", BackupMiniCardEditor],
-  ],
-  "https://github.com/juju35/ha-backup-card",
-);
-
-
-
 export const instances = () => [];
+
+export { BackupView as View };
