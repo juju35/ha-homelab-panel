@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.4 - 2026-12-20
+
+### Fixes
+- Ask before starting the UPS's battery test from its card, as for a restart (#43).
+- Keep the UPS card's other sensors (input voltage, battery voltage…) up to date while it is open (#43).
+
 ## 1.6.3 - 2026-12-20
 
 ### Fixes

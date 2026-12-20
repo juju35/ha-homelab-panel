@@ -216,6 +216,11 @@ export class HomelabPanel extends HTMLElement {
       }[tab]();
     this._watch = tab === "overview" && this._hass.entities ? [...this._watchIds(m, ctx, envs, "storage"), ...this._watchIds(m, ctx, envs, "containers"), ...(bkSources || []).flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean)] : tab === "storage" || tab === "containers" ? this._watchIds(m, ctx, envs, tab) : tab === "backups" && bkSources ? bkSources.flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean) : [];
     this._watch.push(...(box?.watch || []), ...(bkSources || []).flatMap((src) => src.watch || []));
+    // The open UPS card shows its device's other sensors: they render it again too (#43)
+    if (tab === "overview" && this._detail?.startsWith("ups:")) {
+      const device = this._detail.slice(4);
+      this._watch.push(...Object.values(this._hass.entities || {}).filter((e) => e?.device_id === device).map((e) => e.entity_id));
+    }
     if (tab === "overview" && this._hass.entities) this._loadHistory(homelabOverviewHistoryIds(m, ctx, envs));
     if (tab === "storage" || tab === "containers") this._loadHistory(homelabHistoryIds(tab === "storage" ? m : { nas: [] }, ctx, tab === "containers" ? envs : []));
     const alerts = m.alerts.length;
@@ -480,7 +485,7 @@ export class HomelabPanel extends HTMLElement {
     } else if (d.retry !== undefined) this._load();
     else if (d.act) {
       const ask = d.act === "press" || d.act === "toggle" || d.act === "install";
-      if (ask && this._settings?.confirm_actions !== false && ["restart", "stop", "install"].includes(d.op)) {
+      if (ask && this._settings?.confirm_actions !== false && ["restart", "stop", "install", "test"].includes(d.op)) {
         this._confirm = { act: d.act, entity: d.entity, name: d.name, label: d.label };
         this._render(true);
       } else this._act(d.act, d.entity);

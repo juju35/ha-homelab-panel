@@ -404,7 +404,13 @@ test("the UPS tile opens its card under the plan, not the Storage tab (#43)", ()
   assert.match(h, /class="card pdetail"/);
   for (const label of ["Battery", "Load", "Runtime", "Power"]) assert.match(h, new RegExp(`<span class="gl">${label}</span>`), label);
   assert.match(h, /data-more="sensor\.office_ups_input_voltage"><span class="grow">Input voltage<\/span><b>231 V<\/b>/);
-  assert.match(h, /data-act="press"[^>]*data-entity="button\.office_ups_start_a_quick_battery_test"[^>]*>Battery test</);
+  assert.match(h, /data-act="press" data-op="test" data-entity="button\.office_ups_start_a_quick_battery_test"[^>]*>Battery test</);
+  // Its other sensors render it again when they change
+  assert.ok(p._watch.includes("sensor.office_ups_input_voltage"));
+  // The battery test asks first
+  tap(p, { act: "press", op: "test", entity: "button.office_ups_start_a_quick_battery_test", name: "Office UPS", label: "Battery test" });
+  assert.equal(p._confirm?.entity, "button.office_ups_start_a_quick_battery_test");
+  p._confirm = null;
   assert.match(h, /data-detail-close/);
   assert.doesNotMatch(h, /undefined|NaN|\[object Object\]/);
   // ✕, or the tile again, closes it

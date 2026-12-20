@@ -513,7 +513,7 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
     box && c.detail === "router"
       ? homelabRouterDetail(box, act("restart", box.restart, box.name, t("restart"), "danger") + close)
       : openUps
-        ? homelabUpsDetail(openUps, c, art, act("press", homelabUpsTest(hass, openUps), openUps.name, t("battery_test")) + close)
+        ? homelabUpsDetail(openUps, c, art, act("test", homelabUpsTest(hass, openUps), openUps.name, t("battery_test")) + close)
         : "";
   return `${plan}${detail}<div class="ovgrid"><div class="ovcol">${attention}${resources}</div><div class="ovcol">${services}${health}</div></div>`;
 };
