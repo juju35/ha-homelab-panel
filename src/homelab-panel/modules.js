@@ -31,18 +31,17 @@ export const homelabModules = (hass, model, settings, box) => {
   };
 };
 
-// Shared typography within the isolated views: the section is flat, its tiles keep their own backgrounds.
+// The views are drawn as blocks of the panel.
 let sectionSheet;
 function styleSection(view) {
   const root = view.shadowRoot;
   if (!root || !("adoptedStyleSheets" in root)) return;
   if (!sectionSheet) {
     sectionSheet = new CSSStyleSheet();
+    // Each view is a block of the panel, drawn like its .card blocks (background, radius, shadow).
     sectionSheet.replaceSync(`
-      article { color:var(--hl-text); }
-      article .header { padding-inline:0; }
-      article .content { padding-inline:0; }
-      article :is(.header .name,.header .title) { font-size:18px; font-weight:650; }
+      article { background:var(--hl-card,var(--card-background-color,#fff)); color:var(--hl-text,var(--primary-text-color));
+        border-radius:20px; box-shadow:var(--hl-shadow,none); padding:4px; box-sizing:border-box; }
     `);
   }
   root.adoptedStyleSheets = [...root.adoptedStyleSheets, sectionSheet];

@@ -33,20 +33,11 @@ button { font:inherit; color:inherit; cursor:pointer; }
   background:#fff; white-space:nowrap; flex-shrink:0; box-shadow:0 1px 4px rgba(31,35,40,.1); }
 .pill i { width:8px; height:8px; border-radius:50%; background:currentColor; }
 .pill.ok { color:#1E7F52; } .pill.warn { color:#A35F00; } .pill.crit { color:#C62828; } .pill.na { color:#6b737d; }
-.hl-modules,.hl-slot { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+.hl-modules,.hl-slot { display:grid; grid-template-columns:minmax(0,1fr); gap:18px; }
 .hl-slot { min-width:0; }
-.hl-slot > * { display:block; min-width:0; padding-block:8px 18px; }
-.hl-slot > * + *, .hl-slot + .hl-slot { border-top:1px solid var(--hl-line); }
+.hl-slot > * { display:block; min-width:0; }
 .hl-slot a { color:var(--hl-accent); font-weight:600; }
-.hl-mode { display:flex; justify-content:flex-end; margin-bottom:4px; }
-/* Integrated sections, no cards: the tiles sit on the page, tinted from the text colour to stand out in both themes. */
-main { --hl-tile:color-mix(in srgb, var(--hl-text) 7%, var(--hl-bg)); --secondary-background-color:var(--hl-tile); }
-main .card { background:transparent; box-shadow:none; border-radius:0; padding:16px 0; }
-main .card h3 { font-size:17px; }
-main .ovcol > * + *,main .grid > * + * { border-top:1px solid var(--hl-line); }
-main .ovgrid { gap:32px; }
-main .plan { border-bottom:1px solid var(--hl-line); }
-.wrap main { max-width:1280px; padding-inline:clamp(14px,3vw,40px); }
+.hl-mode { display:flex; justify-content:flex-end; margin-bottom:10px; }
 .tabs { display:flex; gap:6px; padding:10px 16px; background:var(--hl-card); border-bottom:1px solid var(--hl-line); overflow-x:auto; scrollbar-width:none; }
 /* Tabs (ha-* charter): grey text without an outline, the active one underlined in the accent colour. */
 .tabs button { border:0; border-bottom:2px solid transparent; background:transparent; border-radius:0; padding:8px 4px 6px; margin:0 6px; font-size:13.5px; font-weight:500; color:var(--hl-muted); white-space:nowrap; min-height:36px; }
