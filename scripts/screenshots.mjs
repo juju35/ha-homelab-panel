@@ -79,6 +79,11 @@ async function open(s) {
           el._dev = { ...el._dev, sel: s.dev };
           el._render(true);
         }, 300);
+      if (s.detail)
+        setTimeout(() => {
+          el._detail = s.detail;
+          el._render(true);
+        }, 300);
       if (s.confirm)
         setTimeout(() => {
           el._confirm = { act: "press", entity: s.confirm[0], name: s.confirm[1], label: "Restart" };

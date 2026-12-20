@@ -25,10 +25,11 @@ const homelabAspect = (svg) => {
  */
 export const homelabScene = ({ width = 1216, nas = [], ups = true, rack = true, night = false } = {}) => {
   const c = night ? HOMELAB_SKY.night : HOMELAB_SKY.day;
-  const w = Math.max(640, Math.round(width));
+  const w = Math.max(320, Math.round(width));
   const right = w - 120; // the refresh button sits over the sky at the far right
-  // The title, its subtitle and the alerts pill sit over the sky at the left: no drawing goes there
-  const minX = Math.min(Math.round(w * 0.5), 480);
+  // The title, its subtitle and the alerts pill sit over the sky at the left: no drawing goes there. On a phone they
+  // take most of the width (menu button, icon, title, pill): only what fits right of them is drawn.
+  const minX = w < 600 ? Math.round(w * 0.62) : Math.min(Math.round(w * 0.5), 480);
   let x = right;
   const fits = (wd) => x - wd >= minX;
   const parts = [];
@@ -59,7 +60,7 @@ export const homelabScene = ({ width = 1216, nas = [], ups = true, rack = true, 
         .map((f, i) => `<circle cx="${Math.round(w * f)}" cy="${10 + ((i * 17) % 34)}" r="${i % 3 ? 0.9 : 1.3}" fill="#FFFFFF" opacity=".8"/>`)
         .join("")
     : "";
-  const sunX = Math.round(Math.max(420, x - 150));
+  const sunX = w < 600 ? w - 150 : Math.round(Math.max(420, x - 150));
   const sky = night
     ? `<circle cx="${sunX}" cy="24" r="12" fill="#F4E7C4"/><circle cx="${sunX + 6}" cy="20" r="10" fill="${c.sky}"/>`
     : `<circle cx="${sunX}" cy="24" r="13" fill="#FFD772"/><circle cx="${sunX}" cy="24" r="20" fill="#FFD772" opacity=".25"/>`;

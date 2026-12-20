@@ -203,6 +203,16 @@ button.chip { cursor:pointer; min-height:28px; }
 .pnodes { display:flex; align-items:stretch; gap:0; flex-wrap:wrap; row-gap:12px; }
 .pnode { flex:1 1 150px; min-width:140px; border:0; background:var(--hl-tile); border-radius:10px; padding:10px 10px 12px; display:flex; flex-direction:column; align-items:center; gap:3px; color:inherit; text-align:center; }
 .pnode:hover { background:var(--hl-accent-soft); }
+/* The tile whose card is open under the plan (#43, #44), and that card: kept clear of the folded top bar when scrolled to */
+.pnode.on { background:var(--hl-accent-soft); box-shadow:inset 0 0 0 2px var(--hl-accent); }
+.pdetail { scroll-margin-top:96px; scroll-margin-bottom:16px; }
+.pdetail h3 { justify-content:flex-start; flex-wrap:wrap; }
+.pdacts { margin-left:auto; display:flex; gap:6px; align-items:center; }
+.pdpic { display:flex; width:30px; height:30px; align-items:flex-end; justify-content:center; }
+.pdpic svg { max-height:30px; width:auto; }
+.pdetail .gauges { margin-bottom:10px; }
+button.row { border:0; width:100%; text-align:left; color:inherit; font:inherit; font-size:13px; cursor:pointer; }
+button.row:hover { background:var(--hl-accent-soft); }
 .ppic { height:70px; width:100%; display:flex; align-items:flex-end; justify-content:center; margin-bottom:4px; }
 .ppic svg { max-width:100%; display:block; }
 .pwhale { display:block; width:150px; max-width:100%; height:62px; overflow:hidden; border-radius:10px; }

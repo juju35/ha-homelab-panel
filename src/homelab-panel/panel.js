@@ -157,7 +157,7 @@ export class HomelabPanel extends HTMLElement {
     const m = homelabModel(this._inv, this._hass, this._settings);
     const box = homelabRouter(this._hass, this._settings || {});
     const ctx = {
-      box, routerOpen: this._routerOpen,
+      box, detail: this._detail,
       t,
       lang,
       strings: this._strings,
@@ -221,7 +221,7 @@ export class HomelabPanel extends HTMLElement {
     const alerts = m.alerts.length;
     const pill = this._inv ? homelabPill(alerts ? t("pill_alerts", { n: alerts }) : t("pill_ok"), alerts ? (m.alerts.some((a) => ["host", "service", "ups"].includes(a.kind)) ? "crit" : "warn") : "ok") : "";
     const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", m.ups.length && "UPS", m.services.length && "Uptime Kuma"].filter(Boolean).join(" · ");
-    const scene = homelabScene({ width: Math.max(640, this.clientWidth || 1216), nas: m.nas.map((n) => ({ model: n.model, brand: n.brand })), ups: m.ups.length > 0 || !this._inv?.configured, rack: m.hosts.length > 0 || !this._inv?.configured, night });
+    const scene = homelabScene({ width: this.clientWidth || 1216, nas: m.nas.map((n) => ({ model: n.model, brand: n.brand })), ups: m.ups.length > 0 || !this._inv?.configured, rack: m.hosts.length > 0 || !this._inv?.configured, night });
     const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(t(`tab_${k}`))}</button>`).join("");
     const focus = this.shadowRoot.activeElement?.dataset?.ct;
     const caret = focus ? this.shadowRoot.activeElement.selectionStart : null;
@@ -363,6 +363,20 @@ export class HomelabPanel extends HTMLElement {
     return `<div class="modal" data-cancel><div class="card" role="dialog" aria-modal="true"><h3>${homelabEsc(this._t("confirm", { action: c.label, name: c.name }))}</h3><div class="acts"><button class="btn" data-cancel>${homelabEsc(this._t("cancel"))}</button><button class="btn danger" data-confirm>${homelabEsc(c.label)}</button></div></div></div>`;
   }
 
+  /**
+   * Scrolls the card just opened under the plan into view, when it isn't already: on a phone it lands below every
+   * tile, out of sight (#44). Smooth unless the user asks for reduced motion.
+   */
+  _revealDetail() {
+    const card = this.shadowRoot?.querySelector?.(".pdetail");
+    if (!card?.getBoundingClientRect) return;
+    const r = card.getBoundingClientRect();
+    const h = window.innerHeight || document.documentElement?.clientHeight || 0;
+    if (r.top >= 96 && r.bottom <= h) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    card.scrollIntoView?.({ block: r.height > h - 112 ? "start" : "nearest", behavior: reduce ? "auto" : "smooth" });
+  }
+
   _navigate(tab) {
     const base = this._panel?.url_path || "homelab";
     history.pushState(null, "", `/${base}/${tab}`);
@@ -406,9 +420,11 @@ export class HomelabPanel extends HTMLElement {
     if (!el) return;
     const d = el.dataset;
     if (d.policy) return this._save({ backup_source: d.policy });
-    if (d.tab === "router") {
-      this._routerOpen = !this._routerOpen;
+    if (d.detail !== undefined || d.detailClose !== undefined) {
+      // A tile's card under the plan: one at a time, the same tile or ✕ closes it; opened, it is scrolled into view (#44)
+      this._detail = d.detail && d.detail !== this._detail ? d.detail : null;
       this._render(true);
+      if (this._detail) this._revealDetail();
     } else if (d.tab) this._navigate(d.tab);
     else if (d.more !== undefined) {
       if (d.more) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: d.more }, bubbles: true, composed: true }));

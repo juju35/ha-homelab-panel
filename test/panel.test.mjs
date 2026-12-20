@@ -390,6 +390,63 @@ test("the overview: the plan, what needs attention with its action, resources, s
   assert.doesNotMatch(html, /undefined|NaN|\[object Object\]/);
 });
 
+// A click on a plan tile, as the panel receives it (the first element of the path with data-* attributes)
+const tap = (p, dataset) => p._onClick({ composedPath: () => [{ dataset }] });
+
+test("the UPS tile opens its card under the plan, not the Storage tab (#43)", () => {
+  const { p, html } = panel("/overview", { entities, devices });
+  assert.match(html(), /class="pnode" data-detail="ups:dev_ups" aria-expanded="false"/);
+  assert.doesNotMatch(html(), /class="card pdetail"/);
+  tap(p, { detail: "ups:dev_ups" });
+  const h = html();
+  assert.equal(p._tab, "overview");
+  assert.match(h, /class="pnode on" data-detail="ups:dev_ups" aria-expanded="true"/);
+  assert.match(h, /class="card pdetail"/);
+  for (const label of ["Battery", "Load", "Runtime", "Power"]) assert.match(h, new RegExp(`<span class="gl">${label}</span>`), label);
+  assert.match(h, /data-more="sensor\.office_ups_input_voltage"><span class="grow">Input voltage<\/span><b>231 V<\/b>/);
+  assert.match(h, /data-act="press"[^>]*data-entity="button\.office_ups_start_a_quick_battery_test"[^>]*>Battery test</);
+  assert.match(h, /data-detail-close/);
+  assert.doesNotMatch(h, /undefined|NaN|\[object Object\]/);
+  // ✕, or the tile again, closes it
+  tap(p, { detailClose: "" });
+  assert.doesNotMatch(html(), /class="card pdetail"/);
+  tap(p, { detail: "ups:dev_ups" });
+  tap(p, { detail: "ups:dev_ups" });
+  assert.doesNotMatch(html(), /class="card pdetail"/);
+});
+
+test("a UPS without a battery test button or other sensors shows its four readings only", () => {
+  const ents = Object.fromEntries(Object.entries(clone(entities)).filter(([id, e]) => e.device_id !== "dev_ups" || !/voltage|battery_test/.test(id)));
+  const { p, html } = panel("/overview", { entities: ents, devices });
+  tap(p, { detail: "ups:dev_ups" });
+  assert.match(html(), /class="card pdetail"/);
+  assert.doesNotMatch(html(), /Battery test/);
+  assert.match(html(), /<span class="grow">Status<\/span><b>Online<\/b>/);
+});
+
+test("the router tile toggles its card, one card at a time (#44)", () => {
+  const wan = "sensor.box_connection_state";
+  const st = { ...clone(states), [wan]: { entity_id: wan, state: "up", attributes: {} } };
+  const ents = { ...clone(entities), [wan]: { entity_id: wan, device_id: "box", platform: "freebox", translation_key: "connection_state" } };
+  const { p, html } = panel("/overview", { states: st, entities: ents, devices: { ...clone(devices), box: { id: "box", name: "Freebox" } } });
+  assert.match(html(), /data-detail="router" aria-expanded="false"/);
+  tap(p, { detail: "router" });
+  assert.match(html(), /class="pnode on" data-detail="router"/);
+  assert.match(html(), /class="card pdetail"><h3>Freebox/);
+  tap(p, { detail: "ups:dev_ups" });
+  assert.doesNotMatch(html(), /class="pnode on" data-detail="router"/);
+  assert.match(html(), /class="pnode on" data-detail="ups:dev_ups"/);
+});
+
+test("on a phone the scene draws nothing under the title (#44)", () => {
+  const xs = (svg) => [...svg.matchAll(/<svg x="([\d.-]+)"/g)].map((m) => +m[1]);
+  const phone = lib.homelabScene({ width: 390, nas: [{ model: "DS923+", brand: "synology" }], ups: true });
+  assert.match(phone, /viewBox="0 0 390 90"/);
+  for (const x of xs(phone)) assert.ok(x >= 390 * 0.62, `drawing at ${x}`);
+  const wide = lib.homelabScene({ width: 1200, nas: [{ model: "DS923+", brand: "synology" }], ups: true });
+  assert.equal(xs(wide).length, 3, "rack, NAS and UPS on a wide screen");
+});
+
 // Synology DSM's NAS as the reporter of #32 has it: the security status a safety binary sensor (off is safe), the swap
 // available in MB and the 15-minute load average besides the CPU and memory usage in %
 const homelabSynology32 = (status = "off") => {
