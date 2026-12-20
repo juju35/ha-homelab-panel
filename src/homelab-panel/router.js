@@ -108,5 +108,5 @@ export const homelabRouter = (hass, settings = {}) => {
 
 export const homelabRouterArt = (box) => homelabRouterImages[box.picture] || `<svg viewBox="0 0 170 95" width="130" height="64" aria-hidden="true"><ellipse cx="85" cy="82" rx="72" ry="6" fill="#222" opacity=".14"/><rect x="10" y="35" rx="23" width="150" height="46" fill="#b9c3cc"/><rect x="10" y="18" rx="28" width="150" height="55" fill="#fafafa" stroke="#c1cbd2"/><rect x="58" y="35" width="54" height="18" rx="9" fill="#202830"/><text x="85" y="48" font-size="12" font-weight="bold" text-anchor="middle" fill="white">WAN</text><circle cx="85" cy="76" r="3" fill="${box.up ? "#1b9960" : "#df4332"}"/></svg>`;
 
-export const homelabRouterDetail = (box, restart) =>
-  `<div class="card"><h3>${homelabEsc(box.name)}${restart}</h3><div class="rows">${[["WAN", box.rates.join(" · ") || "—"], ...box.readings].map(([label, value]) => `<div class="row"><span class="grow">${homelabEsc(label)}</span><b>${homelabEsc(value)}</b></div>`).join("")}</div></div>`;
+export const homelabRouterDetail = (box, acts) =>
+  `<div class="card pdetail"><h3>${homelabEsc(box.name)}<span class="pdacts">${acts}</span></h3><div class="rows">${[["WAN", box.rates.join(" · ") || "—"], ...box.readings].map(([label, value]) => `<div class="row"><span class="grow">${homelabEsc(label)}</span><b>${homelabEsc(value)}</b></div>`).join("")}</div></div>`;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.3 - 2026-12-20
+
+### Fixes
+- Open the UPS's own card from its tile of the Overview plan, instead of the Storage tab that only lists the NAS: battery, load, runtime and power over the last 24 hours, its other sensors and its battery test button when the integration has one (#43).
+- Scroll the card of the internet box or the UPS into view when its tile is tapped on a phone, where it opened below every tile, out of sight; the open tile is marked, and ✕ or a second tap closes the card (#44).
+- Keep the top bar's drawings clear of the title and the alerts pill on a phone.
+
 ## 1.6.2 - 2026-12-17
 
 ### Fixes

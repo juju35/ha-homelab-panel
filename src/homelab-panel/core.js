@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "1.6.2";
+export const HOMELAB_PANEL_VERSION = "1.6.3";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "backups", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -112,6 +112,7 @@ export const HOMELAB_EN = {
   load: "Load",
   power: "Power",
   runtime: "Runtime",
+  battery_test: "Battery test",
   backups: "Backups",
   last: "Last",
   next: "Next",
@@ -192,6 +193,7 @@ export const HOMELAB_EN = {
   containers_n: "containers: {n}",
   no_problem: "Nothing needs attention.",
   dismiss: "Dismiss",
+  close: "Close",
   restore: "Restore",
   ignored_n: "Dismissed: {n}",
   host_updates_n: "Updates: {n}",

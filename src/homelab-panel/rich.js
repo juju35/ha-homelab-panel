@@ -327,8 +327,57 @@ export const homelabNasFigures = (c, n) => {
   };
 };
 
-const homelabPlanNode = (pic, name, lines, cls, label, tab) =>
-  `<button class="pnode" data-tab="${tab}"><span class="ppic">${pic}</span><b>${homelabEsc(name)}</b>${lines
+// ── UPS card (#43) ──────────────────────────────────────────────────────────────────────────────────────────────
+/** The key of a UPS's card in the overview (its inventory id). */
+const homelabUpsKey = (u) => `ups:${u.id}`;
+
+/** The UPS's other entities on its device (input voltage, battery voltage, last transfer…), not its five roles. */
+const homelabUpsExtra = (hass, u) => {
+  const own = new Set(Object.values(u.entities || {}));
+  return Object.values(hass.entities || {})
+    .filter((e) => e && e.device_id === u.id && !e.hidden && !own.has(e.entity_id) && /^(sensor|binary_sensor)\./.test(e.entity_id))
+    .map((e) => homelabState(hass, e.entity_id))
+    .filter((st) => st && !["unavailable", "unknown"].includes(st.state));
+};
+
+/** The UPS's battery test button, when its integration has one (NUT's quick test first). */
+const homelabUpsTest = (hass, u) => {
+  const ids = Object.values(hass.entities || {})
+    .filter((e) => e && e.device_id === u.id && e.entity_id.startsWith("button."))
+    .map((e) => [e.entity_id, `${e.translation_key || ""} ${e.entity_id}`.toLowerCase()])
+    .filter(([, k]) => /test_battery|battery_test|test\.battery|selftest|self_test/.test(k));
+  return (ids.find(([, k]) => /quick/.test(k)) || ids[0])?.[0] || null;
+};
+
+/** The card of a UPS: battery, load, runtime and power with their last 24 hours, then its other sensors. */
+const homelabUpsDetail = (u, c, art, acts) => {
+  const { t, lang, hass } = c;
+  const battery = u.battery === null ? "" : u.battery <= 20 ? "crit" : u.battery <= 50 ? "warn" : "ok";
+  const tiles = [
+    homelabGauge(c, u.entities.battery, t("battery"), homelabRichPct(u.battery, lang), battery),
+    homelabGauge(c, u.entities.load, t("load"), homelabRichPct(u.load, lang), homelabRichLevel(u.load, 70, 90)),
+    homelabGauge(c, u.entities.runtime, t("runtime"), homelabDuration(u.runtime, c.strings), u.onBattery ? "warn" : ""),
+    u.entities.power ? homelabGauge(c, u.entities.power, t("power"), u.power !== null ? `${homelabFmt(u.power, lang)} W` : "—", "", null) : "",
+  ].join("");
+  const name = String(u.name || "").toLowerCase();
+  const label = (st) => {
+    const full = String(st.attributes?.friendly_name || st.entity_id);
+    return full.toLowerCase().startsWith(`${name} `) ? full.slice(name.length + 1) : full;
+  };
+  const value = (st) => hass.formatEntityState?.(st) || [st.state, st.attributes?.unit_of_measurement].filter(Boolean).join(" ");
+  const rows = [
+    ...(u.entities.status ? [[t("role_status"), homelabValue(hass, u.entities.status) || "—", u.entities.status]] : []),
+    ...homelabUpsExtra(hass, u).map((st) => [label(st), value(st), st.entity_id]).sort((a, b) => a[0].localeCompare(b[0])).slice(0, 8),
+  ];
+  const chip = `<span class="chip ${u.onBattery ? "warn" : "ok"}">${homelabEsc(u.onBattery ? t("on_battery") : t("on_mains"))}</span>`;
+  return `<div class="card pdetail"><h3><span class="pdpic">${art.upsSmall}</span>${homelabEsc(u.name)}${chip}<span class="pdacts">${acts}</span></h3><div class="gauges">${tiles}</div>${
+    rows.length ? `<div class="rows">${rows.map(([l, v, id]) => `<button class="row more" data-more="${homelabEsc(id)}"><span class="grow">${homelabEsc(l)}</span><b>${homelabEsc(v)}</b></button>`).join("")}</div>` : ""
+  }</div>`;
+};
+
+// A tile of the plan: it opens a tab, or (`detail`, the router and each UPS) its card under the plan (#43, #44)
+const homelabPlanNode = (pic, name, lines, cls, label, tab, detail = null, open = false) =>
+  `<button class="pnode${open ? " on" : ""}" ${detail ? `data-detail="${homelabEsc(detail)}" aria-expanded="${open}"` : `data-tab="${tab}"`}><span class="ppic">${pic}</span><b>${homelabEsc(name)}</b>${lines
     .filter(Boolean)
     .map((l) => `<span class="pl">${homelabEsc(l)}</span>`)
     .join("")}<span class="chip ${cls}">${homelabEsc(label)}</span></button>`;
@@ -341,7 +390,7 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
   const { t, lang, hass } = c;
   const nodes = [];
   const box = c.box;
-  if (box) nodes.push(homelabPlanNode(homelabRouterArt(box), box.name, box.rates, box.up ? "ok" : "crit", "WAN · " + t(box.up ? "online" : "offline"), "router"));
+  if (box) nodes.push(homelabPlanNode(homelabRouterArt(box), box.name, box.rates, box.up ? "ok" : "crit", "WAN · " + t(box.up ? "online" : "offline"), "", "router", c.detail === "router"));
   if (m.hosts.length) {
     const up = m.hosts.filter((h) => h.up).length;
     const guests = m.guests.filter((g) => g.up).length;
@@ -366,7 +415,7 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
       [f.temp !== null ? `${homelabFmt(f.temp, lang)} °C` : "", f.pct !== null && f.cpu !== null ? `${t("cpu")} ${homelabRichPct(f.cpu, lang)}` : "", f.down !== null ? `↓ ${homelabRate(f.down, lang)}` : ""].filter(Boolean).join(" · "),
     ], f.healthy ? (f.pct !== null && f.pct >= 90 ? "warn" : "ok") : "warn", f.healthy ? t("healthy") : t("attention"), "storage"));
   for (const u of m.ups)
-    nodes.push(homelabPlanNode(art.ups, u.name, [`${homelabRichPct(u.battery, lang)} · ${homelabDuration(u.runtime, c.strings)}`, u.power !== null ? `${homelabFmt(u.power, lang)} W` : ""], u.onBattery ? "warn" : "ok", u.onBattery ? t("on_battery") : t("on_mains"), "storage"));
+    nodes.push(homelabPlanNode(art.ups, u.name, [`${homelabRichPct(u.battery, lang)} · ${homelabDuration(u.runtime, c.strings)}`, u.power !== null ? `${homelabFmt(u.power, lang)} W` : ""], u.onBattery ? "warn" : "ok", u.onBattery ? t("on_battery") : t("on_mains"), "", homelabUpsKey(u), c.detail === homelabUpsKey(u)));
   const plan = nodes.length ? `<div class="card plan"><div class="pnodes">${nodes.join('<span class="plink" aria-hidden="true"></span>')}</div></div>` : "";
 
   // What needs attention, the worst first, each with its action
@@ -457,7 +506,15 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
     rows.push(`<div class="row ${cls === "crit" ? "bad" : cls === "warn" ? "mid" : ""}"><span class="grow">${homelabEsc(x.name)}</span><span class="end ${cls}">${homelabEsc(x.days === null ? "—" : x.days < 0 ? t("expired") : t("in_days", { n: x.days }))}</span></div>`);
   }
   const health = rows.length ? `<div class="card"><h3>${homelabEsc(t("backups_power"))}</h3><div class="rows">${rows.join("")}</div></div>` : "";
-  const detail = box && c.routerOpen ? homelabRouterDetail(box, act("restart", box.restart, box.name, t("restart"), "danger")) : "";
+  // The card of the tile opened (one at a time), right under the plan; the panel scrolls it into view
+  const close = `<button class="btn ghost xs" data-detail-close aria-label="${homelabEsc(t("close"))}" title="${homelabEsc(t("close"))}">✕</button>`;
+  const openUps = m.ups.find((u) => c.detail === homelabUpsKey(u));
+  const detail =
+    box && c.detail === "router"
+      ? homelabRouterDetail(box, act("restart", box.restart, box.name, t("restart"), "danger") + close)
+      : openUps
+        ? homelabUpsDetail(openUps, c, art, act("press", homelabUpsTest(hass, openUps), openUps.name, t("battery_test")) + close)
+        : "";
   return `${plan}${detail}<div class="ovgrid"><div class="ovcol">${attention}${resources}</div><div class="ovcol">${services}${health}</div></div>`;
 };
 
@@ -473,5 +530,6 @@ export const homelabOverviewHistoryIds = (m, c, envs) => {
     const f = homelabNasFigures(c, n);
     ids.push(f.cpuId, f.downId);
   }
+  for (const u of m.ups) ids.push(u.entities.battery, u.entities.load, u.entities.power);
   return [...new Set(ids.filter((id) => id && c.hass.states[id]))];
 };

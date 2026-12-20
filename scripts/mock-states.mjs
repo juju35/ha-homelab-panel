@@ -122,6 +122,12 @@ item("dev_ups", "ups", "ups", "nut", "Office UPS", {
   load: pctSensor("sensor.office_ups_load", 31),
   power: set("sensor.office_ups_real_power", 186, { unit_of_measurement: "W" }),
 }, { model: "5E 850i", manufacturer: "EATON" });
+// Its device in the registry: its other sensors and its battery test button show in its card under the plan (#43)
+dev("dev_ups", "Office UPS", "5E 850i");
+for (const id of ["sensor.office_ups_status", "sensor.office_ups_battery_charge", "sensor.office_ups_battery_runtime", "sensor.office_ups_load", "sensor.office_ups_real_power"]) reg(id, "dev_ups", "nut");
+reg(set("sensor.office_ups_input_voltage", 231, { unit_of_measurement: "V", friendly_name: "Office UPS Input voltage" }), "dev_ups", "nut", "input_voltage");
+reg(set("sensor.office_ups_battery_voltage", 13.6, { unit_of_measurement: "V", friendly_name: "Office UPS Battery voltage" }), "dev_ups", "nut", "battery_voltage");
+reg(set("button.office_ups_start_a_quick_battery_test", "unknown", { friendly_name: "Office UPS Start a quick battery test" }), "dev_ups", "nut", "test_battery_start_quick");
 
 // ── Uptime Kuma monitors ──
 for (const [name, status, ms] of [
