@@ -2324,7 +2324,7 @@ localCards = localCards || [];
 if (!customElements.get("reverse-proxy-card")) {
   pickerDefine("reverse-proxy-card", ReverseProxyCard);
   localCards.push({ type: "reverse-proxy-card", name: "Reverse Proxy Card", description: "Status, controls, certificates and proxy rules of a Zoraxy, Traefik or Nginx Proxy Manager reverse proxy", preview: true, documentationURL: DOC_URL });
-  
+
 }
 if (!customElements.get("reverse-proxy-mini-card")) {
   pickerDefine("reverse-proxy-mini-card", ReverseProxyMiniCard);

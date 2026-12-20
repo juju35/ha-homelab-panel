@@ -12,3 +12,8 @@ model  # unused variable (custom_components/homelab_panel/discovery.py): Item fi
 manufacturer  # unused variable (custom_components/homelab_panel/discovery.py): Item field, sent through asdict
 url  # unused variable (custom_components/homelab_panel/discovery.py): Item field, sent through asdict
 loaded  # unused variable (custom_components/homelab_panel/discovery.py): SourceInfo field, sent through asdict
+vm  # unused variable (custom_components/homelab_panel/pve/discovery.py): Inventory field, filled through getattr
+container  # unused variable (custom_components/homelab_panel/pve/discovery.py): Inventory field, filled through getattr
+disk  # unused variable (custom_components/homelab_panel/pve/discovery.py): Inventory field, filled through getattr
+pbs  # unused variable (custom_components/homelab_panel/pve/discovery.py): Inventory field, filled through getattr
+entry_ids  # unused variable (custom_components/homelab_panel/pve/discovery.py): Item field, sent through asdict and read by panel.visible_instances

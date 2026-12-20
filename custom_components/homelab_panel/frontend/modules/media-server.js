@@ -2667,7 +2667,7 @@ const rcRegister = (card, editor, name, description) => {
 };
 
 if (!customElements.get("media-server-card")) {
-  
+
 }
 
 // ── Common styles ────────────────────────────────────────────────────────────
