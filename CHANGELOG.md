@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.0 - 2026-12-21
+
+### Features
+- Show OpenMediaVault servers in Storage (#49). Group disks with their server by configuration entry when Home Assistant provides no parent link.
+
 ## 2.0.1 - 2026-12-20
 
 ### Changes

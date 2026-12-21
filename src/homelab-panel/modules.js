@@ -20,7 +20,7 @@ export const homelabModules = (hass, model, settings, box) => {
   return {
     hosts: enabled("proxmox") && (model.hosts.length || has("proxmoxve proxmoxve_custom proxmox_sensors")) && [["proxmox-panel"]],
     containers: enabled("docker") && (model.containers.length || model.dockerHosts.length || has("monitor_docker arcane portainer dockhand")) && [["docker","environment",{show_containers:true,expand_containers:true,expand_stacks:true}]],
-    storage: enabled("nas") && (model.nas.length || has("asustor")) && [["nas","nas"]],
+    storage: enabled("nas") && (model.nas.length || has("asustor omv openmediavault")) && [["nas","nas"]],
     services: enabled("services") && (model.services.length || has("uptime_kuma ping healthchecksio")) && [["uptime"]],
     proxy: enabled("proxy") && (model.proxies.length || has("reverse_proxy")) && [["reverse-proxy","device"]],
     certificates: enabled("certificates") && (model.certificates.length || has("cert_expiry whois dnsip")) && [["certificate",null,{warning_days:model.certDays,critical_days:Math.min(7,model.certDays)}]],

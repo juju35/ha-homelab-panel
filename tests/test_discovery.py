@@ -353,3 +353,15 @@ async def test_unraid_server_with_its_disks(hass: HomeAssistant):
     assert all(d.parent == server.id for d in disks)
     assert items["Disk1"].entities == {"problem": d1_health, "temperature": d1_temp}
     assert items["Parity"].entities == {"temperature": p_temp}
+
+
+async def test_omv_server_with_sibling_disk(hass: HomeAssistant):
+    entry = _entry(hass, "omv")
+    server = _device(hass, entry, "server", "Storage", "OpenMediaVault")
+    disk = _device(hass, entry, "data", "Data", "Disk")
+    cpu = _entity(hass, entry, "sensor", "omv_storage_cpu_utilization", server, "cpu_utilization")
+    _entity(hass, entry, "sensor", "data_used", disk, "disk_used_percent")
+    items = _by_name(async_inventory(hass, ["nas"]))
+    assert items["Storage"].kind == "nas"
+    assert items["Storage"].entities["cpu"] == cpu
+    assert items["Data"].parent == server.id
