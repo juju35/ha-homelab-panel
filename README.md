@@ -20,6 +20,7 @@
   <a href="https://nas.ugreen.com"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/ugreen.svg" alt="UGREEN" height="40"></a>&nbsp;&nbsp;
   <a href="https://www.synology.com"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/synology.png" alt="Synology" height="40"></a>&nbsp;&nbsp;
   <a href="https://www.qnap.com"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/qnap.png" alt="QNAP" height="40"></a>&nbsp;&nbsp;
+  <a href="https://www.openmediavault.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/openmediavault.svg" alt="OpenMediaVault" height="40"></a>&nbsp;&nbsp;
   <a href="https://unraid.net"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/unraid.svg" alt="Unraid" height="40"></a>&nbsp;&nbsp;
   <a href="https://networkupstools.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/nut.png" alt="Network UPS Tools" height="40"></a>&nbsp;&nbsp;
   <a href="http://www.apcupsd.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/apcupsd.png" alt="apcupsd" height="40"></a>&nbsp;&nbsp;
@@ -32,7 +33,9 @@ Home Assistant integration that adds a **Homelab** panel to the sidebar: your Pr
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=juju35&repository=ha-homelab-panel&category=integration)
 
-## Version 2.0.1
+## Version 2.1.0
+
+**Storage** now discovers OpenMediaVault servers and groups their volumes by configuration entry.
 
 Each tab loads its own full-width sections. Measurements, histories and controls appear directly in the panel. No Lovelace cards or card editors are loaded. The old browser-specific card preferences are left untouched and no longer applied. **Summary** returns to the compact panel layout on supported tabs.
 
@@ -44,7 +47,7 @@ Run `npm ci`, `npm test` and `npm run previews` with Chromium available to gener
 
 ## Features
 
-- **Illustrated top bar**: a 90 px picture of your homelab — the Proxmox rack, one drawing per NAS (the UGREEN, Synology and QNAP models of the NAS card, a home-server tower for Unraid), the UPS, cables — by day with a light theme, by night with a dark one; the title with a status pill (All good, or how many alerts), the sources found, and a round **Refresh** button; pill tabs under it
+- **Illustrated top bar**: a 90 px picture of your homelab — the Proxmox rack, one drawing per NAS (the UGREEN, Synology and QNAP models of the NAS card, a home-server tower for OpenMediaVault and Unraid), the UPS, cables — by day with a light theme, by night with a dark one; the title with a status pill (All good, or how many alerts), the sources found, and a round **Refresh** button; pill tabs under it
 - **Overview**: the homelab drawn as a plan — the Proxmox rack, each Docker host, each NAS from its model and the UPS, linked, each with its figures and state (a click opens its tab; the internet box and each UPS show their details right under the plan instead, scrolled into view on a phone, the tile marked until ✕ or a second click closes it — [#43](https://github.com/juju35/ha-homelab-panel/issues/43), [#44](https://github.com/juju35/ha-homelab-panel/issues/44)) — then what needs attention, the worst first, with its action (start a stopped container, back up again, review the image updates) — Proxmox hosts with packages to update included ([#20](https://github.com/juju35/ha-homelab-panel/issues/20)); each alert can be **dismissed** (✕: a stack you only start now and then), no longer listed nor counted in the header, and **restored** from the *Dismissed* list at the foot of the card ([#21](https://github.com/juju35/ha-homelab-panel/issues/21)), the resources over the last 24 hours (CPU and memory of the hosts, the Docker hosts and the NAS, the NAS network), the services as a grid, the down ones first, and the backups with their age ring, the UPS and the certificates
 - **Hosts**: each Proxmox VE host with its gauges and uptime, then every virtual machine and LXC container with its status, host, CPU and RAM, and its start, restart or stop button
 - **Containers**: as in ha-docker-card, per Dockhand or Arcane environment or Portainer endpoint its CPU and memory with their last 24 hours, containers running, Docker version and platform, the stacks, images, volumes, networks and pending updates counters, the stacks (state, Git, sync error, update, start / stop) and the containers (state, health, status, image, CPU, memory, a search field, a sort by name, CPU or memory, a « needing attention » filter, and their image update, restart and start / stop buttons, confirmed first); Monitor Docker's containers keep their table with filters for all, stopped and updates. If Portainer provides no endpoint memory capacity, the RAM tile shows the sum of available container readings. This excludes host overhead.
@@ -70,6 +73,7 @@ Run `npm ci`, `npm test` and `npm run previews` with Chromium available to gener
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/ugreen.svg" alt="UGREEN" height="32"> | [UGREEN NAS](https://github.com/Tom-Bom-badil/home-assistant_ugreen-nas) | The NAS, its volumes and drives |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/synology.png" alt="Synology" height="32"> | [Synology DSM](https://www.home-assistant.io/integrations/synology_dsm/) (built in) | The NAS, its volumes and drives (SMART state, temperature) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/qnap.png" alt="QNAP" height="32"> | [QNAP](https://www.home-assistant.io/integrations/qnap/) (built in) | The NAS, its volumes and drives |
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/openmediavault.svg" alt="OpenMediaVault" height="32"> | [OpenMediaVault](https://github.com/tomaae/homeassistant-openmediavault) (`omv` or `openmediavault`) | One Storage card per server. Disks sharing its configuration entry appear as volumes, even without a parent device. |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/unraid.svg" alt="Unraid" height="32"> | [Unraid](https://github.com/ruaan-deysel/ha-unraid) and [Unraid Management Agent](https://github.com/ruaan-deysel/ha-unraid-management-agent) (custom) | The server (CPU, RAM, temperature, array usage and state) and its disks (parity, array disks, pools: temperature and health) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/nut.png" alt="Network UPS Tools" height="32"> | [Network UPS Tools](https://www.home-assistant.io/integrations/nut/) (built in) | The UPS: status, battery, runtime, load, power |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/apcupsd.png" alt="apcupsd" height="32"> | [APC UPS Daemon](https://www.home-assistant.io/integrations/apcupsd/) (built in) | The same, for APC UPS |
@@ -207,7 +211,9 @@ Contributions for additional languages are welcome!
 
 ## Trademark
 
-Proxmox®, Docker®, Portainer, Arcane, UGREEN, Synology®, QNAP®, Unraid®, APC and Uptime Kuma are trademarks of their respective owners. This project is not affiliated with or endorsed by any of them; their logos are used only to identify the integrations it works with.
+Proxmox®, Docker®, Portainer, Arcane, UGREEN, Synology®, QNAP®, OpenMediaVault, Unraid®, APC and Uptime Kuma are trademarks of their respective owners. This project is not affiliated with or endorsed by any of them; their logos are used only to identify the integrations it works with.
+
+The OpenMediaVault logo comes from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/openmediavault.svg).
 
 ## License
 
