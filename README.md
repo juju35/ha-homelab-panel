@@ -133,6 +133,8 @@ The **Homelab** entry of the sidebar, at `/homelab` (each tab has its own addres
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-services.png" alt="Services tab" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-services-dark.png" alt="Services tab dark" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-backups.png" alt="Backups tab" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-backups-dark.png" alt="Backups tab dark" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-settings.png" alt="Settings tab" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-settings-dark.png" alt="Settings tab dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/phone.png" alt="On a phone" width="260"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/phone-dark.png" alt="On a phone dark" width="260"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/phone-tall.png" alt="On a phone, tall header" width="260"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/phone-tall-dark.png" alt="On a phone, tall header dark" width="260"> |
 
 ### Settings
 
@@ -145,6 +147,7 @@ The **Settings** tab, also reached from the integration's **Configure** button (
 | Show stopped machines and containers | on | Off: the Hosts and Containers tabs list the running ones only |
 | Warn about certificates expiring within (days) | 14 | A certificate expiring sooner raises an alert (1–90) |
 | Warn about drives above (°C) | 45 | A hotter NAS drive raises an alert (30–80) |
+| Header on phones | Normal | Tall: a 118 px header on phones, with the skyline under the title and the buttons |
 
 **Devices**: every device the panel shows, filtered by kind, the edited and hidden ones marked. The selected device is shown or hidden from the panel, and each of its readings (status, CPU, memory, temperature, volume, uptime, update… depending on its kind) is either **Automatic** — the entity the panel found, written in the empty field — or any entity you type in (with suggestions), which replaces it; **Reset** goes back to automatic. **+ Add** takes a Home Assistant device the panel did not find, shown as a host, NAS, Docker host, container, UPS or service: its readings are guessed from its entities, then fixed the same way. The choices are kept in the integration's options.
 

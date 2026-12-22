@@ -13,6 +13,9 @@ const pairs = [
   { light: "panel-settings", dark: "panel-settings-dark", tab: "settings" },
   // Settings › Devices with nas-main selected, its CPU and memory read from Beszel: the card alone
   { light: "panel-devices", dark: "panel-devices-dark", tab: "settings", dev: "dev_nas1", clip: ".devs" },
+  // On a phone, with the normal header and the tall one (Settings › Header on phones)
+  { light: "phone", dark: "phone-dark", tab: "overview", width: 390, height: 620 },
+  { light: "phone-tall", dark: "phone-tall-dark", tab: "overview", width: 390, height: 620, settings: { phone_header: "tall" } },
 ];
 
 export const shots = pairs.flatMap(({ light, dark, ...setup }) => [

@@ -10,7 +10,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 async function open(s) {
   const page=await makePage(s,NOW,2);
   await page.evaluate(
-    async ({ s, states, inventory, entities, devices, history }) => {
+    async ({ s, states, inventory: mock, entities, devices, history }) => {
+      const inventory = { ...mock, settings: { ...mock.settings, ...s.settings } };
       const hass = {
         states,
         entities,
@@ -65,7 +66,7 @@ for (const s of shots) {
     clip = { x: Math.max(0, r.x - 14), y: Math.max(0, r.y - 14), width: r.w + 28, height: Math.min(r.h + 28, 1400) };
   } else {
     const height = await page.evaluate(() => Math.ceil(document.querySelector("homelab-panel").shadowRoot.querySelector("main").getBoundingClientRect().bottom));
-    clip = { x: 0, y: 0, width: s.width, height: Math.min(height, 1400) };
+    clip = { x: 0, y: 0, width: s.width, height: Math.min(height, s.height || 1400) };
   }
   const png = await page.screenshot({ clip, animations: "disabled" });
   // Rewritten only when the pixels change: an identical picture never shows up as a modified file.

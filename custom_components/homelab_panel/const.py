@@ -1,7 +1,7 @@
 """Constants for the Homelab Panel integration."""
 
 DOMAIN = "homelab_panel"
-VERSION = "2.2.0"
+VERSION = "2.3.0"
 
 # Files served by the integration, and the sidebar panel (its own path, not /homelab_panel, so the frontend's panel
 # route never shadows the files)
@@ -43,6 +43,9 @@ CONF_CONFIRM_ACTIONS = "confirm_actions"
 CONF_SHOW_STOPPED = "show_stopped"
 CONF_CERT_DAYS = "cert_warning_days"
 CONF_DISK_TEMP = "disk_warning_temperature"
+# The header on phones: "normal" (90 px) or "tall" (118 px, the scene under the title)
+CONF_PHONE_HEADER = "phone_header"
+PHONE_HEADERS = ("normal", "tall")
 # The alerts dismissed from the overview's "Needs attention" (#21), by key (kind and name): no longer counted nor
 # listed until restored
 CONF_DISMISSED = "dismissed_alerts"
@@ -63,5 +66,6 @@ DEFAULTS = {
     CONF_SHOW_STOPPED: True,
     CONF_CERT_DAYS: 14,
     CONF_DISK_TEMP: 45,
+    CONF_PHONE_HEADER: "normal",
     CONF_DISMISSED: [],
 }

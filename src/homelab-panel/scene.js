@@ -21,15 +21,18 @@ const homelabAspect = (svg) => {
 /**
  * The scene's SVG, `width` wide (the panel's width less its sidebar): the drawings stay at the right, the title over
  * the sky at the left. `nas` lists the NAS ({ model, brand }), `ups` and `rack` (Proxmox) draw those, `night` picks
- * the night palette.
+ * the night palette. `edge`: the strip kept free at the right of the screen; `tall`: the scene of a tall phone header,
+ * smaller, under the title and the buttons — the whole width is free.
  */
-export const homelabScene = ({ width = 1216, nas = [], ups = true, rack = true, night = false } = {}) => {
+export const homelabScene = ({ width = 1216, nas = [], ups = true, rack = true, night = false, edge = 0, tall = false } = {}) => {
   const c = night ? HOMELAB_SKY.night : HOMELAB_SKY.day;
-  const w = Math.max(320, Math.round(width));
-  const right = w - 120; // the refresh button sits over the sky at the far right
+  const zoom = tall ? 58 / 90 : 1;
+  const w = Math.max(320, Math.round(width / zoom));
+  const free = Math.round(edge / zoom);
+  const right = w - free - (tall ? 14 : 120); // the refresh button sits over the sky at the far right
   // The title, its subtitle and the alerts pill sit over the sky at the left: no drawing goes there. On a phone they
   // take most of the width (menu button, icon, title, pill): only what fits right of them is drawn.
-  const minX = w < 600 ? Math.round(w * 0.62) : Math.min(Math.round(w * 0.5), 480);
+  const minX = tall ? 16 : w < 600 ? Math.round(w * 0.62) : Math.min(Math.round(w * 0.5), 480);
   let x = right;
   const fits = (wd) => x - wd >= minX;
   const parts = [];
