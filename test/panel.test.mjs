@@ -161,11 +161,63 @@ test("each NAS model has its own drawing", () => {
   assert.notEqual(synology, qnap);
 });
 
-test("the header scene holds one drawing per NAS, a moon at night", () => {
-  const day = lib.homelabScene({ width: 1200, nas: [{ model: "DS923+", brand: "synology" }], ups: true, night: false });
-  const night = lib.homelabScene({ width: 1200, nas: [{ model: "DS923+", brand: "synology" }], ups: true, night: true });
-  assert.match(day, /^<svg/);
-  assert.notEqual(day, night);
+const TABS = ["overview", "hosts", "containers", "storage", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
+const sceneOf = (tab, extra = {}, o = {}) => {
+  const m = lib.homelabModel(inventory, { states }, inventory.settings);
+  return lib.homelabScene({ tab, data: { ...lib.homelabSceneData(tab, m, { hass: { states, entities: {} } }), ...extra }, ...o });
+};
+
+test("each tab has its own header scene, by day and by night, at any width", () => {
+  const seen = new Set();
+  for (const tab of TABS)
+    for (const o of [{ width: 1216 }, { width: 1900 }, { width: 800 }, { width: 390 }, { width: 466, edge: 84 }, { width: 466, edge: 84, tall: true }])
+      for (const night of [false, true]) {
+        const svg = sceneOf(tab, {}, { ...o, night });
+        assert.match(svg, /^<svg class="scene" viewBox="0 0 \d+ 90"/);
+        assert.doesNotMatch(svg, /NaN|undefined|null|Infinity/, `${tab} ${JSON.stringify(o)}`);
+        const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
+        assert.equal(new Set(ids).size, ids.length, `${tab}: ids of its own`);
+        for (const [, ref] of svg.matchAll(/(?:url\(#|href="#)([^)"]+)/g)) assert.ok(ids.includes(ref), `${tab}: ${ref}`);
+        seen.add(svg);
+      }
+  assert.equal(seen.size, TABS.length * 12);
+});
+
+test("the header scene shows the state of its tab", () => {
+  const count = (svg, re) => [...svg.matchAll(re)].length;
+  const RED = /#e5383b" class="bl"/g;
+  assert.equal(count(sceneOf("hosts", { hosts: [{ up: true, cpu: 20 }, { up: true, cpu: 5 }], guests: [] }), RED), 0);
+  assert.equal(count(sceneOf("hosts", { hosts: [{ up: false, cpu: null }], guests: [] }), RED), 1);
+  assert.equal(count(sceneOf("containers", { stopped: 0 }), RED), 0);
+  assert.equal(count(sceneOf("containers", { stopped: 1 }), RED), 1);
+  assert.equal(count(sceneOf("containers", { stopped: 7 }), RED), 2);
+  assert.match(sceneOf("storage", { nas: [{ model: "DS923+", brand: "synology", pct: 71.4, ok: true }] }), />71 %</);
+  assert.equal(count(sceneOf("services", { services: ["up", "down", "pending", null] }), /#ff5252/g), 1);
+  assert.match(sceneOf("proxy", { up: true, names: [] }), /rotate\(-52\)/);
+  assert.match(sceneOf("proxy", { up: false, names: [] }), /rotate\(0\)/);
+  assert.match(sceneOf("power", { onBattery: true, minutes: 48, battery: 80 }), /#ffd43b/);
+  assert.doesNotMatch(sceneOf("power", { onBattery: false, minutes: 48, battery: 80 }), /#ffd43b/);
+  assert.equal(count(sceneOf("network", { up: false, busy: false }), RED), 1);
+  assert.match(sceneOf("signins", { tries: 5, apps: [] }), /× 5/);
+  assert.doesNotMatch(sceneOf("signins", { tries: 0, apps: [] }), /×/);
+  // Names come from the states: escaped, and cut to their sign
+  const evil = sceneOf("certificates", { certificates: [{ name: "<img src=x>", days: 3, level: "warn" }] }) + sceneOf("proxy", { up: true, names: ["<b>x</b>"] }) + sceneOf("signins", { tries: 0, apps: [{ name: "<i>", color: "#123456" }] });
+  assert.doesNotMatch(evil, /<img|<b>|<i>/);
+});
+
+test("the header scene reads the panel's model", () => {
+  const m = lib.homelabModel(inventory, { states }, inventory.settings);
+  const entities = { "sensor.rules": { entity_id: "sensor.rules", platform: "reverse_proxy" }, "sensor.dl_download_speed": { entity_id: "sensor.dl_download_speed", platform: "qbittorrent" } };
+  const hass = { entities, states: { ...states, "sensor.rules": { state: "3", attributes: { rules: [{ domain: "photos.example.org", enabled: true }, { domain: "off.example.org", enabled: false }, { domain: "*.example.org", enabled: true }] } }, "sensor.dl_download_speed": { state: "3.2", attributes: {} } } };
+  assert.deepEqual(lib.homelabSceneData("proxy", m, { hass }).names, ["photos"]);
+  assert.deepEqual(lib.homelabSceneData("applications", m, { hass, views: { applications: [["immich"], ["seedbox"]] } }), { photos: true, media: false, downloads: true, playing: false, downloading: true });
+  assert.equal(lib.homelabSceneData("containers", m, { hass }).stopped, m.containers.filter((c) => !c.up).length);
+  const services = lib.homelabSceneData("services", m, { hass }).services;
+  assert.equal(services.at(-1), "down", "what is wrong at the end in sight on any width");
+  const certs = lib.homelabSceneData("certificates", m, { hass }).certificates;
+  assert.ok(certs[0].days <= certs.at(-1).days);
+  assert.deepEqual(lib.homelabSceneData("network", m, { hass, box: { up: true, rates: ["↓ 0 kB/s", "↑ 0 kB/s"] } }), { up: true, busy: false });
+  assert.deepEqual(lib.homelabSceneData("settings", m, { hass }), {});
 });
 
 const panel = (path = "/overview", extra = {}) => {
@@ -445,12 +497,14 @@ test("the router tile toggles its card, one card at a time (#44)", () => {
 });
 
 test("on a phone the scene draws nothing under the title (#44)", () => {
-  const xs = (svg) => [...svg.matchAll(/<svg x="([\d.-]+)"/g)].map((m) => +m[1]);
-  const phone = lib.homelabScene({ width: 390, nas: [{ model: "DS923+", brand: "synology" }], ups: true });
-  assert.match(phone, /viewBox="0 0 390 90"/);
-  for (const x of xs(phone)) assert.ok(x >= 390 * 0.62, `drawing at ${x}`);
-  const wide = lib.homelabScene({ width: 1200, nas: [{ model: "DS923+", brand: "synology" }], ups: true });
-  assert.equal(xs(wide).length, 3, "rack, NAS and UPS on a wide screen");
+  for (const tab of TABS) {
+    const svg = sceneOf(tab, {}, { width: 390 });
+    assert.match(svg, /viewBox="0 0 390 90"/);
+    // What stands in the scene starts where the title ends
+    const shift = +svg.match(/<g transform="translate\((-?[\d.]+) 0\)">/)[1];
+    const fades = [...svg.matchAll(/gradientUnits="userSpaceOnUse" x1="(-?[\d.]+)"/g)].map((x) => +x[1] + shift);
+    assert.ok(fades.some((x) => Math.abs(x - 234) < 1), `${tab}: ${fades}`);
+  }
 });
 
 // Synology DSM's NAS as the reporter of #32 has it: the security status a safety binary sensor (off is safe), the swap
@@ -741,12 +795,8 @@ test("phones: the header goes up to the screen's edges, its content clear of the
     globalThis.getComputedStyle = before;
   }
   assert.deepEqual(lib.homelabPhone(host(0), "tall"), { left: 0, right: 0, top: 0, width: 1216, tall: false });
-  // The tall scene has the whole width: the rack, two NAS and the UPS, none of them on the strip kept free
-  const nas = [{ model: "DS923+", brand: "synology" }, { model: "DXP4800", brand: "ugreen" }];
-  const xs = (svg) => [...svg.matchAll(/<svg x="(-?[\d.]+)" y="[\d.]+" width="([\d.]+)"/g)].map((m) => [+m[1], +m[1] + +m[2]]);
-  const tall = lib.homelabScene({ width: 466, edge: 84, tall: true, nas });
-  assert.equal(xs(tall).length, 4);
-  const free = (466 - 84) / (58 / 90);
-  for (const [from, to] of xs(tall)) assert.ok(from >= 0 && to <= free, `${from}-${to}`);
-  assert.ok(xs(lib.homelabScene({ width: 466, edge: 84, nas })).every(([, to]) => to <= 466 - 84));
+  // The tall scene has the whole width: nothing of it fades beside the title, its right end clear of the strip
+  const tall = sceneOf("overview", {}, { width: 466, edge: 84, tall: true });
+  assert.doesNotMatch(tall, /<mask/);
+  assert.match(tall, /viewBox="0 0 723 90"/);
 });

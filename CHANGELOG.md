@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.0 - 2026-12-22
+
+### Features
+- Give each tab its own illustrated header, by day and by night: the house with the devices found (Overview), the server room (Proxmox), the harbour (Docker), the shelves (Storage), the airport (Availability), the toll (Reverse proxy), the gallery (Certificates), the vault (Backups), the power line and the UPS (UPS), the living room (Applications), the street and its fibres (Network), the entrance hall (Sign-ins) and the workshop (Settings).
+- Show the state of the tab in its header: a node or a machine that is down, the stopped containers, the usage of each NAS, the services down, the days left on each certificate, the failed backup, the UPS on battery with its runtime, the Internet connection lost, repeated sign-in failures.
+- Animate the headers, still where the system asks for less motion.
+
 ## 2.4.0 - 2026-12-22
 
 ### Features

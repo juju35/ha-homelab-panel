@@ -22,9 +22,7 @@ export const homelabPhone = (host, choice) => {
 export const HOMELAB_PHONE_CSS = `
 .wrap { box-shadow:var(--ph-r,0px) 0 0 0 var(--hl-bg), calc(-1 * var(--ph-l,0px)) 0 0 0 var(--hl-bg); }
 :host([theme-background]) .wrap { box-shadow:none; }
-/* the scene's sky (HOMELAB_SKY), carried on above it */
-.banner { background:#E2F3F5; }
-.night .banner { background:#16263A; }
+/* the banner's own background: the top of the scene (homelabSceneTop), carried on above it */
 .banner { height:calc(90px + var(--ph-t,0px)); margin:calc(-1 * var(--ph-t,0px)) calc(-1 * var(--ph-r,0px)) 0 calc(-1 * var(--ph-l,0px)); }
 .banner .scene { inset:auto 0 0; }
 .htext { top:var(--ph-t,0px); left:calc(16px + var(--ph-l,0px)); right:calc(72px + var(--ph-r,0px)); }

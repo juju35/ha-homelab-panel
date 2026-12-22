@@ -86,11 +86,9 @@ test("no provider, no tab and no question asked", async () => {
   assert.ok(!asked.includes("homelab_panel/sso"));
 });
 
-test("the login screen stands in the top bar when there is room beside the title", () => {
-  const nas = [{ model: "DS923+", brand: "synology" }];
-  const has = (o) => lib.homelabScene({ nas, ...o }).includes("#fd7e14");
-  assert.ok(has({ width: 1200, sso: true }));
-  assert.ok(!has({ width: 1200 }));
-  assert.ok(!has({ width: 390, sso: true }));
-  assert.ok(!has({ width: 466, sso: true, tall: true }));
+test("the login screen stands in the header of its own tab", () => {
+  const has = (tab, o) => lib.homelabScene({ tab, data: { tries: 0, apps: [], rack: true, nas: [], ups: true }, ...o }).includes("#fd7e14");
+  assert.ok(has("signins", { width: 1200 }));
+  assert.ok(has("signins", { width: 466, tall: true }));
+  assert.ok(!has("overview", { width: 1200 }));
 });
