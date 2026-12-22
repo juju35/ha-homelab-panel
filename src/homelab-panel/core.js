@@ -12,8 +12,8 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "2.3.0";
-export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "proxy", "certificates", "backups", "power", "applications", "network", "settings"];
+export const HOMELAB_PANEL_VERSION = "2.4.0";
+export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
 export const HOMELAB_PLATFORM_NAMES = {
@@ -62,6 +62,7 @@ export const HOMELAB_EN = {
   tab_storage: "Storage",
   tab_services: "Services",
   tab_backups: "Backups",
+  tab_signins: "Sign-ins",
   tab_settings: "Settings",
   refresh: "Refresh",
   loading: "Loading…",
@@ -256,6 +257,40 @@ export const HOMELAB_EN = {
   kind_proxy: "Reverse proxy",
   kind_backup: "Backup",
   kind_certificate: "Certificate",
+  sso_logins: "Sign-ins over 24 h",
+  sso_failures: "Failures over 24 h",
+  sso_sessions: "Active sessions",
+  sso_users: "Users signed in",
+  sso_hours: "Last 24 hours",
+  sso_ok: "successful",
+  sso_ko: "failed",
+  sso_banned: "blocked",
+  sso_night: "night",
+  sso_failed: "Failures",
+  sso_none: "No failed sign-in.",
+  sso_no_sessions: "No active session.",
+  sso_sessions_denied: "The token may not list the sessions.",
+  sso_unknown: "unknown account",
+  sso_no_name: "no name",
+  sso_local: "local network",
+  sso_internet: "Internet",
+  sso_then_ok: "then signed in",
+  sso_tries: "Attempts: {n}",
+  sso_accounts: "Accounts: {n}",
+  sso_apps: "By application",
+  sso_opened: "opened: {n}",
+  sso_no_app: "No application opened.",
+  sso_alert: "Failed sign-ins: {n}",
+  sso_first: "Password",
+  sso_second: "Second factor",
+  sso_counts_title: "Authelia only publishes counters",
+  sso_counts_note: "No user name, IP address or session: only the totals are shown.",
+  sso_since: "Counted since {date}.",
+  sso_partial: "Too many events to read them all: the counts are a minimum.",
+  sso_err_cannot_connect: "no answer from its address.",
+  sso_err_invalid_auth: "the token was refused.",
+  sso_err_not_authelia: "this address does not give Authelia's metrics.",
+  sso_err_hint: "Check it in Settings → Devices & services → Homelab Panel → Configure.",
   role_status: "Status",
   role_temperature: "Temperature",
   role_uptime: "Uptime",

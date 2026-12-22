@@ -10,6 +10,9 @@ const pairs = [
   { light: "panel-storage", dark: "panel-storage-dark", tab: "storage" },
   { light: "panel-services", dark: "panel-services-dark", tab: "services" },
   { light: "panel-backups", dark: "panel-backups-dark", tab: "backups" },
+  // The sign-ins of the single sign-on: Authentik, then Authelia and its counters
+  { light: "panel-signins", dark: "panel-signins-dark", tab: "signins", sso: "authentik" },
+  { light: "panel-signins-authelia", dark: "panel-signins-authelia-dark", tab: "signins", sso: "authelia" },
   { light: "panel-settings", dark: "panel-settings-dark", tab: "settings" },
   // Settings › Devices with nas-main selected, its CPU and memory read from Beszel: the card alone
   { light: "panel-devices", dark: "panel-devices-dark", tab: "settings", dev: "dev_nas1", clip: ".devs" },

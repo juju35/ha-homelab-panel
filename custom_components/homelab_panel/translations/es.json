@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Fuentes mostradas",
+          "sso": "Accesos (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Fuentes mostradas",
         "description": "Las integraciones que lee el panel.",
         "data": {
           "sources": "Fuentes mostradas"
         }
+      },
+      "sso": {
+        "title": "Accesos del inicio de sesión único",
+        "description": "Solo lectura: el panel gana una pestaña **Accesos** con las últimas 24 horas. La dirección y el token se quedan en Home Assistant y nunca se envían al navegador.",
+        "data": {
+          "sso_provider": "Proveedor",
+          "sso_url": "Dirección",
+          "sso_token": "Token de API (Authentik)",
+          "sso_verify_ssl": "Verificar el certificado"
+        },
+        "data_description": {
+          "sso_url": "Authentik: su dirección, por ejemplo https://auth.example.com. Authelia: sus métricas, por ejemplo http://192.168.1.10:9959/metrics (telemetry.metrics activado en su configuración).",
+          "sso_token": "De un usuario de Authentik que pueda ver los eventos y las sesiones autenticadas. Si se deja vacío, se conserva el token guardado."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Sin respuesta de esta dirección.",
+      "invalid_auth": "El token fue rechazado o no puede ver los eventos.",
+      "not_authelia": "Esta dirección no da las métricas de Authelia.",
+      "invalid_url": "La dirección debe empezar por http:// o https://.",
+      "token_needed": "Authentik necesita un token de API."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Proxy inverso",
         "backups": "Copias de seguridad",
         "certificates": "Certificados"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Ninguno",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

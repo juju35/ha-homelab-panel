@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Sources affichées",
+          "sso": "Connexions (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Sources affichées",
         "description": "Les intégrations lues par le panneau.",
         "data": {
           "sources": "Sources affichées"
         }
+      },
+      "sso": {
+        "title": "Connexions de l'authentification unique",
+        "description": "En lecture seule : le panneau gagne un onglet **Connexions** avec les dernières 24 heures. L'adresse et le jeton restent dans Home Assistant et ne sont jamais envoyés au navigateur.",
+        "data": {
+          "sso_provider": "Fournisseur",
+          "sso_url": "Adresse",
+          "sso_token": "Jeton d'API (Authentik)",
+          "sso_verify_ssl": "Vérifier le certificat"
+        },
+        "data_description": {
+          "sso_url": "Authentik : son adresse, par exemple https://auth.example.com. Authelia : ses métriques, par exemple http://192.168.1.10:9959/metrics (telemetry.metrics activé dans sa configuration).",
+          "sso_token": "D'un utilisateur Authentik autorisé à voir les événements et les sessions authentifiées. Laissé vide, le jeton déjà enregistré est gardé."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Pas de réponse à cette adresse.",
+      "invalid_auth": "Le jeton a été refusé ou ne peut pas voir les événements.",
+      "not_authelia": "Cette adresse ne donne pas les métriques d'Authelia.",
+      "invalid_url": "Il faut une adresse qui commence par http:// ou https://.",
+      "token_needed": "Authentik a besoin d'un jeton d'API."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Proxy inverse",
         "backups": "Sauvegardes",
         "certificates": "Certificats"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Aucun",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

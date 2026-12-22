@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Megjelenített források",
+          "sso": "Bejelentkezések (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Megjelenített források",
         "description": "A panel által olvasott integrációk.",
         "data": {
           "sources": "Megjelenített források"
         }
+      },
+      "sso": {
+        "title": "Az egyszeri bejelentkezés eseményei",
+        "description": "Csak olvasás: a panel új **Bejelentkezések** lapot kap az utolsó 24 órával. A cím és a token a Home Assistantban marad, a böngésző soha nem kapja meg.",
+        "data": {
+          "sso_provider": "Szolgáltató",
+          "sso_url": "Cím",
+          "sso_token": "API-token (Authentik)",
+          "sso_verify_ssl": "Tanúsítvány ellenőrzése"
+        },
+        "data_description": {
+          "sso_url": "Authentik: a címe, például https://auth.example.com. Authelia: a mérőszámai, például http://192.168.1.10:9959/metrics (telemetry.metrics bekapcsolva a konfigurációban).",
+          "sso_token": "Olyan Authentik-felhasználóé, aki láthatja az eseményeket és a hitelesített munkameneteket. Üresen hagyva a mentett token megmarad."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Ez a cím nem válaszol.",
+      "invalid_auth": "A tokent elutasították, vagy nem láthatja az eseményeket.",
+      "not_authelia": "Ez a cím nem az Authelia mérőszámait adja.",
+      "invalid_url": "A címnek http:// vagy https:// előtaggal kell kezdődnie.",
+      "token_needed": "Az Authentikhez API-token szükséges."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Fordított proxy",
         "backups": "Biztonsági mentések",
         "certificates": "Tanúsítványok"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Nincs",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

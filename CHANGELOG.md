@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0 - 2026-12-22
+
+### Features
+- Add a **Sign-ins** tab for Authentik: sign-ins and failures over the last 24 hours, hour by hour, the active sessions with their device and address, the failures by account and address (Internet or local network, unknown account), and the applications opened. Five failures or more from one address raise an alert in the overview.
+- Show Authelia's counters in the same tab: password and second factor, successful, failed and blocked, kept by hour from its metrics.
+- Set the provider up in **Configure → Sign-ins**: read only, administrators only, its address and token never sent to the browser.
+
 ## 2.3.0 - 2026-12-22
 
 ### Features

@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Fontes mostradas",
+          "sso": "Acessos (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Fontes mostradas",
         "description": "As integrações que o painel lê.",
         "data": {
           "sources": "Fontes mostradas"
         }
+      },
+      "sso": {
+        "title": "Acessos do início de sessão único",
+        "description": "Só de leitura: o painel ganha um separador **Acessos** com as últimas 24 horas. O endereço e o token ficam no Home Assistant e nunca são enviados ao navegador.",
+        "data": {
+          "sso_provider": "Fornecedor",
+          "sso_url": "Endereço",
+          "sso_token": "Token de API (Authentik)",
+          "sso_verify_ssl": "Verificar o certificado"
+        },
+        "data_description": {
+          "sso_url": "Authentik: o seu endereço, por exemplo https://auth.example.com. Authelia: as suas métricas, por exemplo http://192.168.1.10:9959/metrics (telemetry.metrics ativado na configuração).",
+          "sso_token": "De um utilizador do Authentik autorizado a ver os eventos e as sessões autenticadas. Se ficar vazio, o token guardado é mantido."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Sem resposta deste endereço.",
+      "invalid_auth": "O token foi recusado ou não pode ver os eventos.",
+      "not_authelia": "Este endereço não dá as métricas do Authelia.",
+      "invalid_url": "O endereço deve começar por http:// ou https://.",
+      "token_needed": "O Authentik precisa de um token de API."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Proxy inverso",
         "backups": "Cópias de segurança",
         "certificates": "Certificados"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Nenhum",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

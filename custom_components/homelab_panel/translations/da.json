@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Viste kilder",
+          "sso": "Logins (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Viste kilder",
         "description": "De integrationer, panelet læser.",
         "data": {
           "sources": "Viste kilder"
         }
+      },
+      "sso": {
+        "title": "Logins fra single sign-on",
+        "description": "Kun læsning: panelet får fanen **Logins** med de seneste 24 timer. Adressen og tokenet bliver i Home Assistant og sendes aldrig til browseren.",
+        "data": {
+          "sso_provider": "Udbyder",
+          "sso_url": "Adresse",
+          "sso_token": "API-token (Authentik)",
+          "sso_verify_ssl": "Kontrollér certifikatet"
+        },
+        "data_description": {
+          "sso_url": "Authentik: dens adresse, f.eks. https://auth.example.com. Authelia: dens målinger, f.eks. http://192.168.1.10:9959/metrics (telemetry.metrics slået til i konfigurationen).",
+          "sso_token": "Fra en Authentik-bruger, der må se hændelser og godkendte sessioner. Lades feltet tomt, beholdes det gemte token."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Intet svar fra denne adresse.",
+      "invalid_auth": "Tokenet blev afvist eller må ikke se hændelserne.",
+      "not_authelia": "Denne adresse giver ikke Authelias målinger.",
+      "invalid_url": "Adressen skal begynde med http:// eller https://.",
+      "token_needed": "Authentik kræver et API-token."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Reverse proxy",
         "backups": "Sikkerhedskopier",
         "certificates": "Certifikater"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Ingen",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

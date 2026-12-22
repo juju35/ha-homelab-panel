@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Getoonde bronnen",
+          "sso": "Aanmeldingen (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Getoonde bronnen",
         "description": "De integraties die het paneel leest.",
         "data": {
           "sources": "Getoonde bronnen"
         }
+      },
+      "sso": {
+        "title": "Aanmeldingen van de single sign-on",
+        "description": "Alleen lezen: het paneel krijgt een tabblad **Aanmeldingen** met de laatste 24 uur. Het adres en het token blijven in Home Assistant en gaan nooit naar de browser.",
+        "data": {
+          "sso_provider": "Provider",
+          "sso_url": "Adres",
+          "sso_token": "API-token (Authentik)",
+          "sso_verify_ssl": "Certificaat controleren"
+        },
+        "data_description": {
+          "sso_url": "Authentik: het adres, bijvoorbeeld https://auth.example.com. Authelia: de statistieken, bijvoorbeeld http://192.168.1.10:9959/metrics (telemetry.metrics ingeschakeld in de configuratie).",
+          "sso_token": "Van een Authentik-gebruiker die gebeurtenissen en aangemelde sessies mag bekijken. Leeg gelaten blijft het opgeslagen token behouden."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Geen antwoord van dit adres.",
+      "invalid_auth": "Het token is geweigerd of mag de gebeurtenissen niet bekijken.",
+      "not_authelia": "Dit adres geeft geen Authelia-statistieken.",
+      "invalid_url": "Het adres moet beginnen met http:// of https://.",
+      "token_needed": "Authentik heeft een API-token nodig."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Reverse proxy",
         "backups": "Back-ups",
         "certificates": "Certificaten"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Geen",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

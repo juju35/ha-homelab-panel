@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Показываемые источники",
+          "sso": "Входы (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Показываемые источники",
         "description": "Интеграции, которые читает панель.",
         "data": {
           "sources": "Показываемые источники"
         }
+      },
+      "sso": {
+        "title": "Входы через единый вход",
+        "description": "Только чтение: в панели появится вкладка **Входы** с последними 24 часами. Адрес и токен остаются в Home Assistant и никогда не отправляются в браузер.",
+        "data": {
+          "sso_provider": "Провайдер",
+          "sso_url": "Адрес",
+          "sso_token": "Токен API (Authentik)",
+          "sso_verify_ssl": "Проверять сертификат"
+        },
+        "data_description": {
+          "sso_url": "Authentik: его адрес, например https://auth.example.com. Authelia: её метрики, например http://192.168.1.10:9959/metrics (telemetry.metrics включён в конфигурации).",
+          "sso_token": "Пользователя Authentik, которому разрешено видеть события и сеансы. Если оставить пустым, сохранённый токен останется."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Этот адрес не отвечает.",
+      "invalid_auth": "Токен отклонён или ему нельзя видеть события.",
+      "not_authelia": "Этот адрес не отдаёт метрики Authelia.",
+      "invalid_url": "Адрес должен начинаться с http:// или https://.",
+      "token_needed": "Authentik нужен токен API."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Обратный прокси",
         "backups": "Резервные копии",
         "certificates": "Сертификаты"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Нет",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

@@ -1,6 +1,7 @@
 // The illustrated header, 90 px high, as on the cards: a sky, two hills, and the homelab standing on a 10 px floor —
 // the Proxmox rack, every NAS (drawn from its model, up to three), the UPS and a plant, linked by dashed cables. Night
 // (moon, stars, darker sky) with a dark theme. The drawings are those of the cards (drawings.js).
+import { homelabSsoScene } from "./sso.js";
 import { HOMELAB_PVE_SVG, HOMELAB_UPS_SVG, homelabNasSvg, homelabUid } from "./drawings.js";
 
 const HOMELAB_SKY = {
@@ -24,7 +25,7 @@ const homelabAspect = (svg) => {
  * the night palette. `edge`: the strip kept free at the right of the screen; `tall`: the scene of a tall phone header,
  * smaller, under the title and the buttons — the whole width is free.
  */
-export const homelabScene = ({ width = 1216, nas = [], ups = true, rack = true, night = false, edge = 0, tall = false } = {}) => {
+export const homelabScene = ({ width = 1216, nas = [], ups = true, rack = true, night = false, edge = 0, tall = false, sso = false } = {}) => {
   const c = night ? HOMELAB_SKY.night : HOMELAB_SKY.day;
   const zoom = tall ? 58 / 90 : 1;
   const w = Math.max(320, Math.round(width / zoom));
@@ -63,7 +64,11 @@ export const homelabScene = ({ width = 1216, nas = [], ups = true, rack = true, 
         .map((f, i) => `<circle cx="${Math.round(w * f)}" cy="${10 + ((i * 17) % 34)}" r="${i % 3 ? 0.9 : 1.3}" fill="#FFFFFF" opacity=".8"/>`)
         .join("")
     : "";
-  const sunX = w < 600 ? w - 150 : Math.round(Math.max(420, x - 150));
+  // The single sign-on's login screen, left of the rack when there is room beside the title and its pill; the sun moves
+  const screenX = x - 217;
+  const screen = sso && !tall && screenX >= minX + 60;
+  if (screen) parts.push(homelabSsoScene(screenX));
+  const sunX = w < 600 ? w - 150 : screen ? screenX - 34 : Math.round(Math.max(420, x - 150));
   const sky = night
     ? `<circle cx="${sunX}" cy="24" r="12" fill="#F4E7C4"/><circle cx="${sunX + 6}" cy="20" r="10" fill="${c.sky}"/>`
     : `<circle cx="${sunX}" cy="24" r="20.64" fill="#ffce40" opacity=".17"/><circle cx="${sunX}" cy="24" r="12" fill="#ffbe14"/><g transform="translate(${sunX} 24) scale(1.2)"><path d="M0 -12v-4M0 12v4M-12 0h-4M12 0h4M-8.5 -8.5l-2.8 -2.8M8.5 -8.5l2.8 -2.8M-8.5 8.5l-2.8 2.8M8.5 8.5l2.8 2.8" fill="none" stroke="#ffb512" stroke-width="2.2" stroke-linecap="round"/><path d="M-7 -3Q-5 -8 1 -8" fill="none" stroke="#fff5bf" stroke-linecap="round" stroke-width="1.5"/></g>`;

@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Показвани източници",
+          "sso": "Влизания (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Показвани източници",
         "description": "Интеграциите, които панелът чете.",
         "data": {
           "sources": "Показвани източници"
         }
+      },
+      "sso": {
+        "title": "Влизания чрез единен вход",
+        "description": "Само за четене: панелът получава раздел **Влизания** с последните 24 часа. Адресът и токенът остават в Home Assistant и никога не се изпращат към браузъра.",
+        "data": {
+          "sso_provider": "Доставчик",
+          "sso_url": "Адрес",
+          "sso_token": "API токен (Authentik)",
+          "sso_verify_ssl": "Проверка на сертификата"
+        },
+        "data_description": {
+          "sso_url": "Authentik: неговият адрес, напр. https://auth.example.com. Authelia: нейните метрики, напр. http://192.168.1.10:9959/metrics (telemetry.metrics включено в конфигурацията).",
+          "sso_token": "На потребител на Authentik, който може да вижда събитията и удостоверените сесии. Ако е празно, запазеният токен остава."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Няма отговор от този адрес.",
+      "invalid_auth": "Токенът е отхвърлен или не може да вижда събитията.",
+      "not_authelia": "Този адрес не дава метриките на Authelia.",
+      "invalid_url": "Адресът трябва да започва с http:// или https://.",
+      "token_needed": "Authentik изисква API токен."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Обратен прокси",
         "backups": "Резервни копия",
         "certificates": "Сертификати"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Няма",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

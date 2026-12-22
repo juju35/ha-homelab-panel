@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -9,7 +10,35 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
-from .const import CONF_SOURCES, DEFAULTS, DOMAIN, SOURCES
+from .const import (
+    CONF_SOURCES,
+    CONF_SSO_PROVIDER,
+    CONF_SSO_TOKEN,
+    CONF_SSO_URL,
+    CONF_SSO_VERIFY_SSL,
+    DEFAULTS,
+    DOMAIN,
+    SOURCES,
+    SSO_AUTHENTIK,
+    SSO_PROVIDERS,
+)
+from .sso import SsoError, client
+
+SSO_NONE = "none"
+SSO_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_SSO_PROVIDER, default=SSO_NONE): selector.SelectSelector(
+            selector.SelectSelectorConfig(options=[SSO_NONE, *SSO_PROVIDERS], translation_key=CONF_SSO_PROVIDER)
+        ),
+        vol.Optional(CONF_SSO_URL): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.URL)
+        ),
+        vol.Optional(CONF_SSO_TOKEN): selector.TextSelector(
+            selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+        ),
+        vol.Required(CONF_SSO_VERIFY_SSL, default=True): bool,
+    }
+)
 
 
 def detected(hass: HomeAssistant) -> list[str]:
@@ -51,12 +80,57 @@ class HomelabPanelConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class HomelabPanelOptionsFlow(OptionsFlow):
-    """The sources shown; the other settings are in the panel's Settings tab."""
+    """The sources shown and the single sign-on provider; the other settings are in the panel's Settings tab."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="init", menu_options=["sources", "sso"])
+
+    async def async_step_sources(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         current = {**DEFAULTS, **self.config_entry.options}
         if user_input is None:
-            return self.async_show_form(step_id="init", data_schema=_schema(current[CONF_SOURCES]))
+            return self.async_show_form(step_id="sources", data_schema=_schema(current[CONF_SOURCES]))
         return self.async_create_entry(
             data={**current, CONF_SOURCES: [s for s in SOURCES if s in user_input[CONF_SOURCES]]}
         )
+
+    async def async_step_sso(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Authentik or Authelia: checked before it is saved. The token saved is never shown again: empty keeps it."""
+        options = self.config_entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            kept = {key: value for key, value in options.items() if not key.startswith("sso_")}
+            if user_input[CONF_SSO_PROVIDER] == SSO_NONE:
+                return self.async_create_entry(data=kept)
+            chosen = {**user_input, CONF_SSO_URL: user_input.get(CONF_SSO_URL, "").strip()}
+            token = user_input.get(CONF_SSO_TOKEN, "").strip()
+            # The token saved only goes to the address it was given for
+            if not token and chosen[CONF_SSO_URL] == options.get(CONF_SSO_URL):
+                token = options.get(CONF_SSO_TOKEN, "")
+            chosen.pop(CONF_SSO_TOKEN, None)
+            if chosen[CONF_SSO_PROVIDER] == SSO_AUTHENTIK:
+                chosen[CONF_SSO_TOKEN] = token
+            if error := await self._sso_error(chosen):
+                errors = error
+            else:
+                return self.async_create_entry(data={**kept, **chosen})
+        shown = {**options, **(user_input or {})}
+        shown.pop(CONF_SSO_TOKEN, None)
+        return self.async_show_form(
+            step_id="sso",
+            data_schema=self.add_suggested_values_to_schema(SSO_SCHEMA, shown),
+            errors=errors,
+        )
+
+    async def _sso_error(self, chosen: dict[str, Any]) -> dict[str, str]:
+        """Why the provider can't be saved, by field."""
+        if not re.match(r"https?://[^/]", chosen[CONF_SSO_URL]):
+            return {CONF_SSO_URL: "invalid_url"}
+        if chosen[CONF_SSO_PROVIDER] == SSO_AUTHENTIK and not chosen[CONF_SSO_TOKEN]:
+            return {CONF_SSO_TOKEN: "token_needed"}
+        try:
+            await client(self.hass, chosen).check()
+        except SsoError as err:
+            return {"base": str(err)}
+        except ValueError:
+            return {CONF_SSO_URL: "invalid_url"}
+        return {}
