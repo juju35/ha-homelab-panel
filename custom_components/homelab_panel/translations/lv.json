@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Rādītie avoti",
+          "sso": "Pieteikšanās (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Rādītie avoti",
         "description": "Integrācijas, ko panelis nolasa.",
         "data": {
           "sources": "Rādītie avoti"
         }
+      },
+      "sso": {
+        "title": "Vienotās pieteikšanās notikumi",
+        "description": "Tikai lasīšana: panelis iegūst cilni **Pieteikšanās** ar pēdējām 24 stundām. Adrese un pilnvara paliek Home Assistant un nekad netiek sūtīta pārlūkam.",
+        "data": {
+          "sso_provider": "Nodrošinātājs",
+          "sso_url": "Adrese",
+          "sso_token": "API pilnvara (Authentik)",
+          "sso_verify_ssl": "Pārbaudīt sertifikātu"
+        },
+        "data_description": {
+          "sso_url": "Authentik: tā adrese, piemēram, {authentik_url}. Authelia: tās metrika, piemēram, {authelia_url} (konfigurācijā ieslēgts telemetry.metrics).",
+          "sso_token": "Authentik lietotāja, kurš drīkst skatīt notikumus un autentificētās sesijas. Ja lauks ir tukšs, saglabātā pilnvara paliek."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Šī adrese neatbild.",
+      "invalid_auth": "Pilnvara tika noraidīta vai nedrīkst skatīt notikumus.",
+      "not_authelia": "Šī adrese nesniedz Authelia metriku.",
+      "invalid_url": "Adresei jāsākas ar http:// vai https://.",
+      "token_needed": "Authentik nepieciešama API pilnvara."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Reversais starpniekserveris",
         "backups": "Rezerves kopijas",
         "certificates": "Sertifikāti"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Nav",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

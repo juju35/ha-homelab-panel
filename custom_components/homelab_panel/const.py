@@ -1,7 +1,7 @@
 """Constants for the Homelab Panel integration."""
 
 DOMAIN = "homelab_panel"
-VERSION = "2.3.0"
+VERSION = "2.4.0"
 
 # Files served by the integration, and the sidebar panel (its own path, not /homelab_panel, so the frontend's panel
 # route never shadows the files)
@@ -53,6 +53,15 @@ CONF_DISMISSED = "dismissed_alerts"
 # device the panel found, plus {"added": true, "kind": kind} for a device added by hand. Kept in the options beside the
 # settings, outside DEFAULTS.
 CONF_DEVICES = "devices"
+# The single sign-on provider whose sign-ins are shown (sso.py), kept in the options outside DEFAULTS so that its
+# address and token are never part of the settings sent to the panel
+CONF_SSO_PROVIDER = "sso_provider"
+CONF_SSO_URL = "sso_url"
+CONF_SSO_TOKEN = "sso_token"
+CONF_SSO_VERIFY_SSL = "sso_verify_ssl"
+SSO_AUTHENTIK = "authentik"
+SSO_AUTHELIA = "authelia"
+SSO_PROVIDERS = (SSO_AUTHENTIK, SSO_AUTHELIA)
 DEFAULTS = {
     "router_wan": "",
     "router_ports": "",

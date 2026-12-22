@@ -1,10 +1,12 @@
 """Sidebar panel and its WebSocket commands.
 
 The panel (``frontend/homelab-panel.js``) has seven tabs: Overview, Hosts, Containers, Storage, Services, Backups
-and Settings. It reads the states of the entities of the sources it shows, so it only needs:
+and Settings, plus Sign-ins once a single sign-on provider is set up. It reads the states of the entities of the
+sources it shows, so it only needs:
 
 - ``homelab_panel/inventory``: the devices of each source, their kind and their entities by role;
 - ``homelab_panel/settings`` / ``homelab_panel/update_settings``: the settings (options of the entry);
+- ``homelab_panel/sso``: the sign-ins of the single sign-on provider over 24 hours (sso.py);
 - ``homelab_panel/update_device`` / ``homelab_panel/add_device``: the devices chosen by hand in the Settings tab.
 
 The panel and its commands are for administrators only.
@@ -45,6 +47,7 @@ from .const import (
 )
 from .discovery import async_inventory
 from .overrides import ADDABLE_KINDS, apply_overrides
+from .sso import SSO_KEY, configured
 
 
 def settings(entry: ConfigEntry | None) -> dict[str, Any]:
@@ -110,7 +113,7 @@ def cached_inventory(hass: HomeAssistant) -> dict[str, Any]:
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
     """The panel's WebSocket commands, and the inventory dropped when the registries change."""
-    for command in (_ws_inventory, _ws_settings, _ws_update_settings, _ws_update_device, _ws_add_device):
+    for command in (_ws_inventory, _ws_settings, _ws_update_settings, _ws_update_device, _ws_add_device, _ws_sso):
         websocket_api.async_register_command(hass, command)
 
     @callback
@@ -138,8 +141,17 @@ def inventory_payload(hass: HomeAssistant) -> dict[str, Any]:
     entry = _entry(hass)
     current = settings(entry)
     inv = cached_inventory(hass)
+    # Its name only: the address and the token stay on the server
+    provider = configured(entry.options) if entry else None
     items, devices = apply_overrides(hass, inv, _devices(entry), current[CONF_SOURCES])
-    return {**inv, "items": items, "devices": devices, "addable": list(ADDABLE_KINDS), "settings": current}
+    return {
+        **inv,
+        "items": items,
+        "devices": devices,
+        "addable": list(ADDABLE_KINDS),
+        "settings": current,
+        "sso": provider,
+    }
 
 
 def _save_devices(hass: HomeAssistant, entry: ConfigEntry, devices: dict[str, Any]) -> None:
@@ -210,6 +222,14 @@ def _ws_add_device(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     devices[msg["device_id"]] = {**(devices.get(msg["device_id"]) or {}), "added": True, "kind": msg["kind"]}
     _save_devices(hass, entry, devices)
     connection.send_result(msg["id"], {"ok": True, **inventory_payload(hass)})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/sso"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_sso(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    sso = hass.data.get(SSO_KEY)
+    connection.send_result(msg["id"], await sso.summary() if sso else {"provider": None})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings"})

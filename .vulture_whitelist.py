@@ -5,6 +5,9 @@ async_unload_entry  # unused function (custom_components/homelab_panel/__init__.
 config  # unused variable (custom_components/homelab_panel/__init__.py)
 HomelabPanelConfigFlow  # unused class (custom_components/homelab_panel/config_flow.py)
 _.async_step_user  # unused method (custom_components/homelab_panel/config_flow.py)
+async_remove_entry  # unused function (custom_components/homelab_panel/__init__.py)
+_.async_step_sources  # unused method (custom_components/homelab_panel/config_flow.py)
+_.async_step_sso  # unused method (custom_components/homelab_panel/config_flow.py)
 _.async_step_init  # unused method (custom_components/homelab_panel/config_flow.py)
 _.async_get_options_flow  # unused method (custom_components/homelab_panel/config_flow.py)
 platforms  # unused variable (custom_components/homelab_panel/discovery.py): SourceInfo field, sent through asdict

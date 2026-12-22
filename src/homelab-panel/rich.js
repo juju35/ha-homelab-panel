@@ -3,6 +3,7 @@
 // (model, temperature, state, hours) and fans, with its restart and shutdown buttons; per Docker host its CPU and
 // memory over 24 hours, containers running, counters, stacks and containers (search, sort, attention only) with
 // their start / stop, restart and image update buttons. Every value read from a state is escaped (homelabEsc).
+import { homelabSsoAlerts, homelabSsoTarget } from "./sso.js";
 import { HOMELAB_PLATFORM_NAMES, homelabAgo, homelabBar, homelabBinaryHealthy, homelabBytes, homelabDuration, homelabEsc, homelabFmt, homelabNum, homelabPctNum, homelabState, homelabValue } from "./core.js";
 import { HOMELAB_BK_MAX_AGE, homelabBackupState } from "./backup.js";
 import { homelabContainerStats, homelabDockerClass, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
@@ -424,6 +425,7 @@ export const homelabOverviewRich = (m, c, envs, sources, started, art) => {
   // Each row: [level, text, action, key] — the key names the alert for dismissing it (#21)
   const key = homelabAlertKey;
   for (const a of box?.alerts || []) att.push([a.level, `<b>${homelabEsc(box.name)}</b> · ${homelabEsc(a.label)} · ${homelabEsc(t(a.level === "crit" ? "offline" : "attention"))}`, "", key("router", a.id)]);
+  for (const a of homelabSsoAlerts(c.sso)) att.push(["crit", `<b>${homelabEsc(t("sso_alert", { n: a.count }))}</b> · ${homelabEsc(homelabSsoTarget(a, t))} · ${homelabEsc(a.ip)}`, `<button class="btn" data-tab="signins">${homelabEsc(t("review"))}</button>`, a.key]);
   for (const h of m.hosts.filter((x) => !x.up)) att.push(["crit", `<b>${homelabEsc(h.name)}</b> · ${homelabEsc(t("offline"))}`, "", key("host", h.name)]);
   for (const env of envs)
     for (const ct of env.containers) {

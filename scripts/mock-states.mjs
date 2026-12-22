@@ -329,3 +329,43 @@ export const inventory = {
   addable: ["host", "nas", "docker_host", "container", "ups", "service"],
   settings: { sources: Object.keys(sources), confirm_actions: true, show_stopped: true, cert_warning_days: 14, disk_warning_temperature: 45 },
 };
+
+// What homelab_panel/sso answers: Authentik with an attack at night, then Authelia, which only has counters. Made-up
+// people, documentation addresses (RFC 5737).
+const HOUR = 3600e3;
+const hourStart = Math.floor(NOW / HOUR) * HOUR;
+const hoursOf = (ok, ko) => ok.map((n, i) => ({ at: hourStart - (23 - i) * HOUR, ok: n, ko: ko[i] || 0 }));
+const signIns = [3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 3, 5, 3, 1, 1, 1, 2, 1, 2, 3, 4, 4];
+const minutesAgo = (n) => NOW - n * 60e3;
+export const ssoAuthentik = {
+  provider: "authentik",
+  logins: 38,
+  failures: 7,
+  hours: hoursOf(signIns, { 8: 5, 13: 2 }),
+  failed: [
+    { name: "admin", ip: "203.0.113.24", local: false, known: false, count: 5, last: hourStart - 15 * HOUR + 12 * 60e3, recovered: false },
+    { name: "alex", ip: "192.168.1.31", local: true, known: true, count: 2, last: hourStart - 10 * HOUR, recovered: true },
+  ],
+  attacks: [{ ip: "203.0.113.24", name: "admin", accounts: 1, count: 5, peak: hourStart - 15 * HOUR, last: hourStart - 15 * HOUR + 12 * 60e3 }],
+  local: 2,
+  internet: 5,
+  apps: [["Home Assistant", 14], ["Immich", 9], ["Grafana", 6], ["Jellyfin", 5], ["Nextcloud", 4]].map(([name, count]) => ({ name, count })),
+  sessions: [
+    { user: "alex", browser: "Mobile Safari", system: "iPhone", mobile: true, ip: "192.168.1.31", local: true, city: "", last: minutesAgo(4) },
+    { user: "alex", browser: "Chrome", system: "Mac OS X", mobile: false, ip: "192.168.1.12", local: true, city: "", last: minutesAgo(22) },
+    { user: "sam", browser: "Chrome Mobile", system: "Android", mobile: true, ip: "198.51.100.7", local: false, city: "Springfield", last: minutesAgo(64) },
+    { user: "sam", browser: "Firefox", system: "Windows", mobile: false, ip: "192.168.1.18", local: true, city: "", last: minutesAgo(185) },
+    { user: "robin", browser: "Mobile Safari", system: "iPad", mobile: true, ip: "192.168.1.40", local: true, city: "", last: minutesAgo(1390) },
+  ],
+  sessions_total: 5,
+  users: 3,
+  partial: false,
+};
+export const ssoAuthelia = {
+  provider: "authelia",
+  logins: 38,
+  failures: 4,
+  hours: hoursOf(signIns, { 8: 3, 13: 1 }),
+  since: NOW - 20 * 24 * HOUR,
+  factors: { first: { ok: 38, ko: 3, banned: 0 }, second: { ok: 18, ko: 1, banned: 0 } },
+};

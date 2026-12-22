@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Prikazani izvori",
+          "sso": "Prijave (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Prikazani izvori",
         "description": "Integracije koje panel čita.",
         "data": {
           "sources": "Prikazani izvori"
         }
+      },
+      "sso": {
+        "title": "Prijave jedinstvenog prijavljivanja",
+        "description": "Samo za čitanje: panel dobija karticu **Prijave** sa poslednja 24 sata. Adresa i token ostaju u Home Assistant-u i nikada se ne šalju pregledaču.",
+        "data": {
+          "sso_provider": "Provajder",
+          "sso_url": "Adresa",
+          "sso_token": "API token (Authentik)",
+          "sso_verify_ssl": "Proveri sertifikat"
+        },
+        "data_description": {
+          "sso_url": "Authentik: njegova adresa, npr. {authentik_url}. Authelia: njene metrike, npr. {authelia_url} (telemetry.metrics uključen u konfiguraciji).",
+          "sso_token": "Korisnika Authentik-a koji sme da vidi događaje i prijavljene sesije. Ako je prazno, sačuvani token se zadržava."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Nema odgovora sa ove adrese.",
+      "invalid_auth": "Token je odbijen ili ne sme da vidi događaje.",
+      "not_authelia": "Ova adresa ne daje metrike Authelia.",
+      "invalid_url": "Adresa mora početi sa http:// ili https://.",
+      "token_needed": "Authentik-u je potreban API token."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Reverzni proksi",
         "backups": "Rezervne kopije",
         "certificates": "Sertifikati"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Nijedan",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

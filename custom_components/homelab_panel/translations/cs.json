@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Zobrazené zdroje",
+          "sso": "Přihlášení (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Zobrazené zdroje",
         "description": "Integrace, které panel čte.",
         "data": {
           "sources": "Zobrazené zdroje"
         }
+      },
+      "sso": {
+        "title": "Přihlášení jednotného přihlašování",
+        "description": "Pouze ke čtení: panel získá kartu **Přihlášení** s posledními 24 hodinami. Adresa a token zůstávají v Home Assistantu a nikdy se neposílají do prohlížeče.",
+        "data": {
+          "sso_provider": "Poskytovatel",
+          "sso_url": "Adresa",
+          "sso_token": "API token (Authentik)",
+          "sso_verify_ssl": "Ověřit certifikát"
+        },
+        "data_description": {
+          "sso_url": "Authentik: jeho adresa, např. {authentik_url}. Authelia: její metriky, např. {authelia_url} (telemetry.metrics zapnuté v konfiguraci).",
+          "sso_token": "Uživatele Authentik, který smí vidět události a ověřené relace. Zůstane-li prázdné, uložený token se zachová."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Tato adresa neodpovídá.",
+      "invalid_auth": "Token byl odmítnut nebo nesmí vidět události.",
+      "not_authelia": "Tato adresa neposkytuje metriky Authelia.",
+      "invalid_url": "Adresa musí začínat http:// nebo https://.",
+      "token_needed": "Authentik potřebuje API token."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Reverzní proxy",
         "backups": "Zálohy",
         "certificates": "Certifikáty"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Žádný",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

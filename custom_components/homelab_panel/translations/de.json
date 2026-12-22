@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Angezeigte Quellen",
+          "sso": "Anmeldungen (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Angezeigte Quellen",
         "description": "Die Integrationen, die das Panel liest.",
         "data": {
           "sources": "Angezeigte Quellen"
         }
+      },
+      "sso": {
+        "title": "Anmeldungen des Single Sign-on",
+        "description": "Nur lesend: Das Panel erhält den Tab **Anmeldungen** mit den letzten 24 Stunden. Adresse und Token bleiben in Home Assistant und werden nie an den Browser gesendet.",
+        "data": {
+          "sso_provider": "Anbieter",
+          "sso_url": "Adresse",
+          "sso_token": "API-Token (Authentik)",
+          "sso_verify_ssl": "Zertifikat prüfen"
+        },
+        "data_description": {
+          "sso_url": "Authentik: die Adresse, z. B. {authentik_url}. Authelia: die Metriken, z. B. {authelia_url} (telemetry.metrics in der Konfiguration aktiviert).",
+          "sso_token": "Von einem Authentik-Benutzer, der Ereignisse und angemeldete Sitzungen sehen darf. Leer gelassen bleibt das gespeicherte Token erhalten."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Keine Antwort von dieser Adresse.",
+      "invalid_auth": "Das Token wurde abgelehnt oder darf die Ereignisse nicht sehen.",
+      "not_authelia": "Diese Adresse liefert keine Authelia-Metriken.",
+      "invalid_url": "Die Adresse muss mit http:// oder https:// beginnen.",
+      "token_needed": "Authentik benötigt ein API-Token."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Reverse Proxy",
         "backups": "Backups",
         "certificates": "Zertifikate"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Keiner",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Εμφανιζόμενες πηγές",
+          "sso": "Συνδέσεις (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Εμφανιζόμενες πηγές",
         "description": "Οι ενσωματώσεις που διαβάζει ο πίνακας.",
         "data": {
           "sources": "Εμφανιζόμενες πηγές"
         }
+      },
+      "sso": {
+        "title": "Συνδέσεις της ενιαίας σύνδεσης",
+        "description": "Μόνο ανάγνωση: ο πίνακας αποκτά την καρτέλα **Συνδέσεις** με τις τελευταίες 24 ώρες. Η διεύθυνση και το διακριτικό μένουν στο Home Assistant και δεν στέλνονται ποτέ στο πρόγραμμα περιήγησης.",
+        "data": {
+          "sso_provider": "Πάροχος",
+          "sso_url": "Διεύθυνση",
+          "sso_token": "Διακριτικό API (Authentik)",
+          "sso_verify_ssl": "Έλεγχος πιστοποιητικού"
+        },
+        "data_description": {
+          "sso_url": "Authentik: η διεύθυνσή του, π.χ. {authentik_url}. Authelia: οι μετρήσεις του, π.χ. {authelia_url} (telemetry.metrics ενεργό στις ρυθμίσεις του).",
+          "sso_token": "Ενός χρήστη Authentik που μπορεί να βλέπει τα συμβάντα και τις πιστοποιημένες συνεδρίες. Αν μείνει κενό, διατηρείται το αποθηκευμένο διακριτικό."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "Καμία απάντηση από αυτή τη διεύθυνση.",
+      "invalid_auth": "Το διακριτικό απορρίφθηκε ή δεν μπορεί να βλέπει τα συμβάντα.",
+      "not_authelia": "Αυτή η διεύθυνση δεν δίνει τις μετρήσεις του Authelia.",
+      "invalid_url": "Η διεύθυνση πρέπει να αρχίζει με http:// ή https://.",
+      "token_needed": "Το Authentik χρειάζεται διακριτικό API."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Αντίστροφος διακομιστής μεσολάβησης",
         "backups": "Αντίγραφα ασφαλείας",
         "certificates": "Πιστοποιητικά"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "Κανένας",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

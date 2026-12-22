@@ -24,7 +24,9 @@
   <a href="https://unraid.net"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/unraid.svg" alt="Unraid" height="40"></a>&nbsp;&nbsp;
   <a href="https://networkupstools.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/nut.png" alt="Network UPS Tools" height="40"></a>&nbsp;&nbsp;
   <a href="http://www.apcupsd.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/apcupsd.png" alt="apcupsd" height="40"></a>&nbsp;&nbsp;
-  <a href="https://uptime.kuma.pet"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/uptime_kuma.png" alt="Uptime Kuma" height="40"></a>
+  <a href="https://uptime.kuma.pet"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/uptime_kuma.png" alt="Uptime Kuma" height="40"></a>&nbsp;&nbsp;
+  <a href="https://goauthentik.io"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/authentik.svg" alt="Authentik" height="40"></a>&nbsp;&nbsp;
+  <a href="https://www.authelia.com"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/authelia.svg" alt="Authelia" height="40"></a>
 </p>
 
 Home Assistant integration that adds a **Homelab** panel to the sidebar: your Proxmox VE hosts and machines, Docker containers, NAS (several side by side), UPS, monitored services, reverse proxy, backups and certificates on one page, read from the integrations you already have — and the restart, start and stop of a machine or a container one click away.
@@ -54,11 +56,12 @@ Run `npm ci`, `npm test` and `npm run previews` with Chromium available to gener
 - **Storage**: as in ha-nas-card, one section per NAS with its drawing, status, OS version and update, uptime and CPU model, its restart and shutdown buttons (confirmed first), CPU, memory, temperatures and network rates with their last 24 hours, the volumes (RAID level, file system, state, used space), the disks (model, temperature, state, size, power-on hours, hot drives flagged) and the fans — UGREEN, Synology DSM, QNAP and Unraid
 - **Services**: the Uptime Kuma monitors (up first collapsed, down and pending listed), the reverse proxy and its hosts, and the certificates with their days left
 - **Backups**: as in ha-backup-card, a summary (worst status, newest backup, failed and late sources, next backup, total size), then each source — Home Assistant's own backups, the Google Drive Backup, Samba Backup and OneDrive Backup add-ons, Proxmox VE, Auto Backup, Duplicati, Backrest, Veeam or any « last backup » sensor — with a ring that empties as its last good backup gets older, its status (up to date, late, failed, running), size, next backup and a « Back up » button
+- **Sign-ins** (once Authentik or Authelia is set up): with **Authentik**, the sign-ins and failures of the last 24 hours, hour by hour with the night shaded, the active sessions (browser, device, address, last use), the failures by account and address — unknown account, Internet or local network, followed by a sign-in or not — and the applications opened; five failures or more from one address raise an alert in the overview. **Authelia** only publishes counters: password and second factor, successful, failed and blocked, by hour
 - **Confirmation** before a restart or a stop, in a dialog
 - **Settings**: the sources shown (with their state: connected, not loaded, not set up, entities found), the confirmation, stopped machines shown or not, and the warning thresholds of certificates (days) and drives (°C); a **Devices** card to hide a device, read any of its readings from another entity (Beszel, Glances…) or add a device the panel did not find
 - **Administrators only**: the panel and its commands are kept for administrators
 - Light and dark themes, phones and desktops, 22 languages
-- No connection of its own: the panel reads the entities of the integrations below and presses their buttons
+- No connection of its own but the optional sign-ins: the panel reads the entities of the integrations below and presses their buttons
 
 ## Supported integrations
 
@@ -81,6 +84,13 @@ Run `npm ci`, `npm test` and `npm run previews` with Chromium available to gener
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/reverse_proxy.png" alt="Reverse Proxy" height="32"> | [Reverse Proxy](https://github.com/juju35/ha-reverse-proxy) | The reverse proxy (Zoraxy, Traefik, Nginx Proxy Manager): state and hosts |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/home_assistant.png" alt="Home Assistant" height="32"> | [Backup](https://www.home-assistant.io/integrations/backup/) (built in) | Home Assistant's last and next automatic backup |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/cert_expiry.svg" alt="Certificate Expiry" height="32"> | [Certificate Expiry](https://www.home-assistant.io/integrations/cert_expiry/) (built in) | The certificates and their expiry |
+
+And, without an integration of their own, read by the panel itself once set up ([Sign-ins](#sign-ins)):
+
+| | Service | What it is used for |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/authentik.svg" alt="Authentik" height="32"> | [Authentik](https://goauthentik.io) | Sign-ins, failures, active sessions and applications, from its API |
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/authelia.svg" alt="Authelia" height="32"> | [Authelia](https://www.authelia.com) | Sign-ins and failures counted, from its metrics |
 
 None is required: the panel shows the sources it finds, and says what to add when it finds none.
 
@@ -120,7 +130,7 @@ The panel is an integration, not a dashboard card: it adds no resource under `/l
 
 ## Panel
 
-The **Homelab** entry of the sidebar, at `/homelab` (each tab has its own address: `/homelab/hosts`, `/homelab/containers`, `/homelab/storage`, `/homelab/services`, `/homelab/backups`, `/homelab/settings`). It is for administrators only: other users do not see it in the sidebar, and its commands refuse them.
+The **Homelab** entry of the sidebar, at `/homelab` (each tab has its own address: `/homelab/hosts`, `/homelab/containers`, `/homelab/storage`, `/homelab/services`, `/homelab/backups`, `/homelab/signins`, `/homelab/settings`). It is for administrators only: other users do not see it in the sidebar, and its commands refuse them.
 
 | Light | Dark |
 |---|---|
@@ -132,13 +142,15 @@ The **Homelab** entry of the sidebar, at `/homelab` (each tab has its own addres
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-storage.png" alt="Storage tab" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-storage-dark.png" alt="Storage tab dark" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-services.png" alt="Services tab" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-services-dark.png" alt="Services tab dark" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-backups.png" alt="Backups tab" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-backups-dark.png" alt="Backups tab dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-signins.png" alt="Sign-ins tab, Authentik" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-signins-dark.png" alt="Sign-ins tab, Authentik dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-signins-authelia.png" alt="Sign-ins tab, Authelia" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-signins-authelia-dark.png" alt="Sign-ins tab, Authelia dark" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-settings.png" alt="Settings tab" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-settings-dark.png" alt="Settings tab dark" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/phone.png" alt="On a phone" width="260"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/phone-dark.png" alt="On a phone dark" width="260"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/phone-tall.png" alt="On a phone, tall header" width="260"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/phone-tall-dark.png" alt="On a phone, tall header dark" width="260"> |
 
 ### Settings
 
-The **Settings** tab, also reached from the integration's **Configure** button (sources only):
+The **Settings** tab, also reached from the integration's **Configure** button (**Sources shown** only):
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -154,6 +166,15 @@ The **Settings** tab, also reached from the integration's **Configure** button (
 | Light | Dark |
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-devices.png" alt="Devices card, a NAS whose CPU and memory come from Beszel" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/screenshots/panel-devices-dark.png" alt="Devices card dark" width="400"> |
+
+### Sign-ins
+
+**Settings → Devices & services → Homelab Panel → Configure → Sign-ins**. The address and the token are checked before they are saved, stay in Home Assistant and are never sent to the browser; the panel only reads, and only for administrators.
+
+- **Authentik**: its address (`https://auth.example.com`) and an API token (**Directory → Tokens and App passwords**, intent *API Token*) of a user allowed to view the events and the authenticated sessions. Without the second permission, the sessions are left out. Its sessions do not say which application they opened: the applications are counted apart, from its authorization events.
+- **Authelia**: the address of its metrics (`http://192.168.1.10:9959/metrics`), which it only opens with `telemetry.metrics.enabled: true`. It gives no user name, address or session. Home Assistant reads the counters every five minutes and keeps what they gained by hour: the first day fills up as it goes. After more than an hour without reading them (Home Assistant stopped), it counts again from then, rather than putting everything on one hour.
+
+The panel asks again every two minutes. A failure followed by a sign-in from the same address of the local network is taken for a typing error and raises no alert.
 
 ## How it works
 
@@ -214,9 +235,9 @@ Contributions for additional languages are welcome!
 
 ## Trademark
 
-Proxmox®, Docker®, Portainer, Arcane, UGREEN, Synology®, QNAP®, OpenMediaVault, Unraid®, APC and Uptime Kuma are trademarks of their respective owners. This project is not affiliated with or endorsed by any of them; their logos are used only to identify the integrations it works with.
+Proxmox®, Docker®, Portainer, Arcane, UGREEN, Synology®, QNAP®, OpenMediaVault, Unraid®, APC, Uptime Kuma, Authentik and Authelia are trademarks of their respective owners. This project is not affiliated with or endorsed by any of them; their logos are used only to identify the integrations it works with.
 
-The OpenMediaVault logo comes from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/openmediavault.svg).
+The Authentik and Authelia logos come from the same [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons). The OpenMediaVault logo comes from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/openmediavault.svg).
 
 ## License
 

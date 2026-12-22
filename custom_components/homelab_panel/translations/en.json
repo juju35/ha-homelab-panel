@@ -19,12 +19,40 @@
   "options": {
     "step": {
       "init": {
+        "title": "Homelab Panel",
+        "menu_options": {
+          "sources": "Sources shown",
+          "sso": "Sign-ins (Authentik, Authelia)"
+        }
+      },
+      "sources": {
         "title": "Sources shown",
         "description": "The integrations the panel reads.",
         "data": {
           "sources": "Sources shown"
         }
+      },
+      "sso": {
+        "title": "Sign-ins of the single sign-on",
+        "description": "Read only: the panel gets a **Sign-ins** tab with the last 24 hours. The address and the token stay in Home Assistant and are never sent to the browser.",
+        "data": {
+          "sso_provider": "Provider",
+          "sso_url": "Address",
+          "sso_token": "API token (Authentik)",
+          "sso_verify_ssl": "Verify the certificate"
+        },
+        "data_description": {
+          "sso_url": "Authentik: its address, such as {authentik_url}. Authelia: its metrics, such as {authelia_url} (telemetry.metrics enabled in its configuration).",
+          "sso_token": "From an Authentik user allowed to view the events and the authenticated sessions. Left empty, the token already saved is kept."
+        }
       }
+    },
+    "error": {
+      "cannot_connect": "No answer from this address.",
+      "invalid_auth": "The token was refused, or may not view the events.",
+      "not_authelia": "This address does not give Authelia's metrics.",
+      "invalid_url": "An address starting with http:// or https:// is needed.",
+      "token_needed": "Authentik needs an API token."
     }
   },
   "selector": {
@@ -38,6 +66,13 @@
         "proxy": "Reverse proxy",
         "backups": "Backups",
         "certificates": "Certificates"
+      }
+    },
+    "sso_provider": {
+      "options": {
+        "none": "None",
+        "authentik": "Authentik",
+        "authelia": "Authelia"
       }
     }
   }

@@ -2,7 +2,7 @@
 // Usage: npm run screenshots (CHROMIUM_PATH=/path/to/chrome to use an installed browser)
 import { fileURLToPath } from "node:url";
 import {browser,makePage} from "./preview-browser.mjs";
-import { devices, entities, historyOf, inventory, NOW, states } from "./mock-states.mjs";
+import { devices, entities, historyOf, inventory, NOW, ssoAuthelia, ssoAuthentik, states } from "./mock-states.mjs";
 import { shots } from "./screenshot-shots.mjs";
 import { writeIfChanged } from "./screenshot-write.mjs";
 
@@ -10,8 +10,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 async function open(s) {
   const page=await makePage(s,NOW,2);
   await page.evaluate(
-    async ({ s, states, inventory: mock, entities, devices, history }) => {
-      const inventory = { ...mock, settings: { ...mock.settings, ...s.settings } };
+    async ({ s, sso, states, inventory: mock, entities, devices, history }) => {
+      const inventory = { ...mock, sso: s.sso || null, settings: { ...mock.settings, ...s.settings } };
       const hass = {
         states,
         entities,
@@ -20,7 +20,7 @@ async function open(s) {
         locale: { language: "en" },
         user: { is_admin: true },
         themes: { darkMode: s.theme === "dark" },
-        callWS: async (msg) => (msg.type === "homelab_panel/inventory" ? inventory : msg.type === "history/history_during_period" ? history : { settings: inventory.settings }),
+        callWS: async (msg) => (msg.type === "homelab_panel/inventory" ? inventory : msg.type === "history/history_during_period" ? history : msg.type === "homelab_panel/sso" ? sso : { settings: inventory.settings }),
         callService: async () => {},
       };
       await customElements.whenDefined("homelab-panel");
@@ -46,7 +46,7 @@ async function open(s) {
           el._render(true);
         }, 300);
     },
-    { s, states, inventory, entities, devices, history: historyOf(Object.keys(states)) },
+    { s, sso: s.sso === "authelia" ? ssoAuthelia : ssoAuthentik, states, inventory, entities, devices, history: historyOf(Object.keys(states)) },
   );
   await page.waitForTimeout(700);
   return page;
