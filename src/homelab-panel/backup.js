@@ -17,7 +17,7 @@ const HOMELAB_BK_PLATFORMS = {
   backrest: { name: "Backrest", run: "button" },
   veeam_br: { name: "Veeam", run: "button" },
 };
-const HOMELAB_BK_PROXMOX = new Set(["proxmoxve", "proxmoxve_custom"]);
+export const HOMELAB_BK_PROXMOX = new Set(["proxmoxve", "proxmoxve_custom"]);
 /** A backup is late after 26 hours (a daily one and two hours) or its scheduled one missed by an hour. */
 export const HOMELAB_BK_MAX_AGE = 26 * 3.6e6;
 

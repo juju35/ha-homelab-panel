@@ -6,7 +6,7 @@ import { homelabAlertKey } from "./model.js";
 
 export const HOMELAB_SSO_NAMES = { authentik: "Authentik", authelia: "Authelia" };
 const HOMELAB_SSO_COLORS = ["#1277a8", "#a63a50", "#b5520a", "#6b4fa0", "#0f6db3", "#2f7d4f", "#8a5a00", "#5b646d"];
-const homelabSsoColor = (name) => HOMELAB_SSO_COLORS[[...String(name)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % HOMELAB_SSO_COLORS.length];
+export const homelabSsoColor = (name) => HOMELAB_SSO_COLORS[[...String(name)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % HOMELAB_SSO_COLORS.length];
 const HOMELAB_SSO_ICONS = {
   key: "M12 15.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM10.8 12.7 19.5 4M15.5 8l3 3",
   warn: "M12 4 3 19.500h18zM12 10v4M12 17h.01",

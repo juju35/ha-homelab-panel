@@ -8,6 +8,9 @@ import "./model.js";
 import "./detail.js";
 import "./backup.js";
 import "./sso.js";
+import "./scene-kit.js";
+import "./scenes-outdoors.js";
+import "./scenes-rooms.js";
 import "./scene.js";
 import "./styles.js";
 import "./tabs.js";
@@ -26,7 +29,7 @@ export { homelabContainerStats, homelabDockerEnvs, homelabDockerStats, homelabNa
 export { homelabRouter, homelabRouterArt } from "./router.js";
 export { homelabSelectBackups, homelabBackupSources, homelabBackupState } from "./backup.js";
 export { homelabBackupsRich, homelabContainersRich, homelabStorageRich } from "./rich.js";
-export { homelabScene } from "./scene.js";
+export { homelabScene, homelabSceneData } from "./scene.js";
 export { homelabSso, homelabSsoAlerts, homelabSsoChart } from "./sso.js";
 export { HOMELAB_STYLE } from "./styles.js";
 export { homelabPhone } from "./phone.js";

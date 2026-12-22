@@ -5,7 +5,8 @@ import { HOMELAB_TABS, homelabEsc, homelabLang, homelabLoadStrings, homelabPill,
 import { HOMELAB_SSO_CSS, HOMELAB_SSO_NAMES, homelabSso, homelabSsoAlerts } from "./sso.js";
 import { homelabRouter } from "./router.js";
 import { homelabAlertKey, homelabModel } from "./model.js";
-import { homelabScene } from "./scene.js";
+import { homelabScene, homelabSceneData, homelabSceneTop } from "./scene.js";
+import { HOMELAB_SCENE_CSS } from "./scene-kit.js";
 import { homelabDockerEnvs, homelabNasDetail } from "./detail.js";
 import { homelabBackupState, homelabSelectBackups, homelabBackupSources } from "./backup.js";
 import { homelabBackupsRich, homelabContainersRich, homelabHistoryIds, homelabOverviewHistoryIds, homelabOverviewRich, homelabStorageRich } from "./rich.js";
@@ -270,6 +271,9 @@ export class HomelabPanel extends HTMLElement {
       }[tab]?.() || "";
     if (choice) body = `<div class="hl-mode"><button class="btn" data-mode="${tab}">${t(this._live ? "view_summary" : "view_detail")}</button></div>${body}`;
     this._watch = tab === "overview" && this._hass.entities ? [...this._watchIds(m, ctx, envs, "storage"), ...this._watchIds(m, ctx, envs, "containers"), ...(bkSources || []).flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean)] : tab === "storage" || tab === "containers" ? this._watchIds(m, ctx, envs, tab) : tab === "backups" && bkSources ? bkSources.flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean) : [];
+    // The header's scene follows the players, the downloads and the proxy rules
+    const followed = { applications: /^(plex|jellyfin|emby|transmission|qbittorrent|deluge)$/, proxy: /^reverse_proxy$/ }[tab];
+    if (followed) this._watch.push(...Object.values(this._hass.entities || {}).filter((e) => followed.test(e?.platform)).map((e) => e.entity_id));
     this._watch.push(...(box?.watch || []), ...(bkSources || []).flatMap((src) => src.watch || []));
     // The open UPS card shows its device's other sensors: they render it again too (#43)
     if (tab === "overview" && this._detail?.startsWith("ups:")) {
@@ -280,20 +284,30 @@ export class HomelabPanel extends HTMLElement {
     if (!this._live && (tab === "storage" || tab === "containers")) this._loadHistory(homelabHistoryIds(tab === "storage" ? m : { nas: [] }, ctx, tab === "containers" ? envs : []));
     const alerts = m.alerts.length;
     const pill = this._inv ? homelabPill(alerts ? t("pill_alerts", { n: alerts }) : t("pill_ok"), alerts ? (m.alerts.some((a) => ["host", "service", "ups", "sso"].includes(a.kind)) ? "crit" : "warn") : "ok") : "";
+    const phone = homelabPhone(this, this._settings?.phone_header);
+    this._phoneWidth = phone.width;
+    const drawn = this._inv ? homelabSceneData(tab, m, { hass: this._hass, views, sources: bkSources, started: this._bkStarted, sso: ctx.sso, box, now: ctx.now }) : null;
+    // Until the inventory is known, the scene of the settings: it says nothing of the homelab
+    const scene = homelabScene({ tab: drawn ? tab : "settings", data: drawn || {}, width: phone.width, edge: phone.right, tall: phone.tall, night });
     if (updateOnly && this._live) {
       const status = this.shadowRoot.querySelector(".htext .htitle + *");
       if (status) status.outerHTML = pill;
+      const old = this.shadowRoot.querySelector(".banner .scene");
+      if (old && scene !== this._scene) {
+        old.outerHTML = scene;
+        this._scene = scene;
+        this._sceneTime();
+      }
       return;
     }
     const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", m.ups.length && "UPS", m.services.length && "Uptime Kuma", HOMELAB_SSO_NAMES[this._inv?.sso]].filter(Boolean).join(" · ");
-    const phone = homelabPhone(this, this._settings?.phone_header);
-    this._phoneWidth = phone.width;
-    const scene = homelabScene({ width: phone.width, edge: phone.right, tall: phone.tall, nas: m.nas.map((n) => ({ model: n.model, brand: n.brand })), ups: m.ups.length > 0 || !this._inv?.configured, sso: !!this._inv?.sso, rack: m.hosts.length > 0 || !this._inv?.configured, night });
     const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(labels[k] || t(`tab_${k}`))}</button>`).join("");
     const focus = this.shadowRoot.activeElement?.dataset?.ct;
     const caret = focus ? this.shadowRoot.activeElement.selectionStart : null;
     const folded = Boolean(this.hasAttribute?.("pf-folded"));
-    this.shadowRoot.innerHTML = `<style>${HOMELAB_STYLE}${HOMELAB_SSO_CSS}${HOMELAB_PHONE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    this.shadowRoot.innerHTML = `<style>${HOMELAB_STYLE}${HOMELAB_SSO_CSS}${HOMELAB_PHONE_CSS}${HOMELAB_SCENE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner" style="background:${homelabSceneTop(drawn ? tab : "settings", night)}">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    this._scene = scene;
+    this._sceneTime();
     if (this._live) this.shadowRoot.querySelectorAll(".hl-slot").forEach((el,i) => { void homelabMount(el,views[tab][i],this); });
     const nav = this.shadowRoot.querySelector(".tabs");
     const selected = nav?.querySelector(".on");
@@ -308,6 +322,11 @@ export class HomelabPanel extends HTMLElement {
         if (caret !== null) input.setSelectionRange(caret, caret);
       }
     }
+  }
+
+  /** The scene's animations go on from where they were in the one before (HOMELAB_SCENE_CSS). */
+  _sceneTime() {
+    this.shadowRoot.querySelector(".banner .scene")?.style?.setProperty("--t", `${-((Date.now() / 1000) % 3600).toFixed(2)}s`);
   }
 
   connectedCallback() {
