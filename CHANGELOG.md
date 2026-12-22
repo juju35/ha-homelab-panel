@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0 - 2026-12-22
+
+### Features
+- Add detail to the homelab skyline in the illustrated header.
+
 ## 2.1.0 - 2026-12-21
 
 ### Features
