@@ -726,3 +726,27 @@ test("Portainer RAM shows container bytes without endpoint capacity and a percen
   sensor("dev_docker", "memory_total", "400", "MB");
   assert.match(tile(), />RAM<\/span><b>50 %<\/b>/);
 });
+
+test("phones: the header goes up to the screen's edges, its content clear of them, taller when chosen", () => {
+  const set = {};
+  const host = (width) => ({ clientWidth: width, parentElement: {}, style: { setProperty: (k, v) => { set[k] = v; } }, toggleAttribute: (k, v) => { set[k] = v; } });
+  const before = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = () => ({ paddingTop: "47px", paddingRight: "84px", paddingLeft: "0px" });
+  try {
+    assert.deepEqual(lib.homelabPhone(host(382), "tall"), { left: 0, right: 84, top: 47, width: 466, tall: true });
+    assert.deepEqual([set["--ph-t"], set["--ph-r"], set["--ph-l"], set["ph-tall"]], ["47px", "84px", "0px", true]);
+    assert.equal(lib.homelabPhone(host(382), "normal").tall, false);
+    assert.equal(lib.homelabPhone(host(1200), "tall").tall, false);
+  } finally {
+    globalThis.getComputedStyle = before;
+  }
+  assert.deepEqual(lib.homelabPhone(host(0), "tall"), { left: 0, right: 0, top: 0, width: 1216, tall: false });
+  // The tall scene has the whole width: the rack, two NAS and the UPS, none of them on the strip kept free
+  const nas = [{ model: "DS923+", brand: "synology" }, { model: "DXP4800", brand: "ugreen" }];
+  const xs = (svg) => [...svg.matchAll(/<svg x="(-?[\d.]+)" y="[\d.]+" width="([\d.]+)"/g)].map((m) => [+m[1], +m[1] + +m[2]]);
+  const tall = lib.homelabScene({ width: 466, edge: 84, tall: true, nas });
+  assert.equal(xs(tall).length, 4);
+  const free = (466 - 84) / (58 / 90);
+  for (const [from, to] of xs(tall)) assert.ok(from >= 0 && to <= free, `${from}-${to}`);
+  assert.ok(xs(lib.homelabScene({ width: 466, edge: 84, nas })).every(([, to]) => to <= 466 - 84));
+});

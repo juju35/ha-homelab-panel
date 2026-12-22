@@ -128,6 +128,17 @@ async def test_update_settings(hass: HomeAssistant, hass_ws_client):
     assert res["success"] and res["result"]["settings"]["dismissed_alerts"] == ["container:watchtower"]
     await hass.async_block_till_done()
     assert entry.options["dismissed_alerts"] == ["container:watchtower"]
+
+    # The header on phones: one of its two sizes, and the inventory is not scanned again for it
+    hass.data[INVENTORY_KEY] = ("key", {})
+    await client.send_json_auto_id({"type": f"{DOMAIN}/update_settings", "phone_header": "tall"})
+    res = await client.receive_json()
+    assert res["success"] and res["result"]["settings"]["phone_header"] == "tall"
+    await hass.async_block_till_done()
+    assert entry.options["phone_header"] == "tall"
+    assert INVENTORY_KEY in hass.data
+    await client.send_json_auto_id({"type": f"{DOMAIN}/update_settings", "phone_header": "huge"})
+    assert not (await client.receive_json())["success"]
     # A dismissed alert does not scan the inventory again
     await client.send_json_auto_id({"type": f"{DOMAIN}/inventory"})
     await client.receive_json()

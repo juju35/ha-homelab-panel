@@ -12,6 +12,7 @@ import { HOMELAB_DOCKER_SVG, HOMELAB_MDI_DOCKER, HOMELAB_MDI_HASS, HOMELAB_PVE_S
 import { homelabDevicesCard } from "./devices.js";
 import { HOMELAB_STYLE } from "./styles.js";
 import { homelabPanelFold } from "./fold.js";
+import { HOMELAB_PHONE_CSS, homelabPhone } from "./phone.js";
 import { homelabBackups, homelabContainers, homelabHosts, homelabOverview, homelabServices, homelabSettings, homelabStorage } from "./tabs.js";
 
 // Contrast (ha-* charter: soft-shadowed cards): the cards stand out from the page and their rows from the cards, in a
@@ -265,12 +266,14 @@ export class HomelabPanel extends HTMLElement {
       return;
     }
     const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", m.ups.length && "UPS", m.services.length && "Uptime Kuma"].filter(Boolean).join(" · ");
-    const scene = homelabScene({ width: this.clientWidth || 1216, nas: m.nas.map((n) => ({ model: n.model, brand: n.brand })), ups: m.ups.length > 0 || !this._inv?.configured, rack: m.hosts.length > 0 || !this._inv?.configured, night });
+    const phone = homelabPhone(this, this._settings?.phone_header);
+    this._phoneWidth = phone.width;
+    const scene = homelabScene({ width: phone.width, edge: phone.right, tall: phone.tall, nas: m.nas.map((n) => ({ model: n.model, brand: n.brand })), ups: m.ups.length > 0 || !this._inv?.configured, rack: m.hosts.length > 0 || !this._inv?.configured, night });
     const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(labels[k] || t(`tab_${k}`))}</button>`).join("");
     const focus = this.shadowRoot.activeElement?.dataset?.ct;
     const caret = focus ? this.shadowRoot.activeElement.selectionStart : null;
     const folded = Boolean(this.hasAttribute?.("pf-folded"));
-    this.shadowRoot.innerHTML = `<style>${HOMELAB_STYLE}</style><div class="wrap${night ? " night" : ""}"><header class="banner">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    this.shadowRoot.innerHTML = `<style>${HOMELAB_STYLE}${HOMELAB_PHONE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
     if (this._live) this.shadowRoot.querySelectorAll(".hl-slot").forEach((el,i) => { void homelabMount(el,views[tab][i],this); });
     const nav = this.shadowRoot.querySelector(".tabs");
     const selected = nav?.querySelector(".on");
@@ -289,9 +292,15 @@ export class HomelabPanel extends HTMLElement {
 
   connectedCallback() {
     if (!this._fold && this.shadowRoot?.querySelector?.(".banner")) this._attachFold();
+    // A phone turned, a window resized: the header drawn again for its new width
+    this._onResize = () => {
+      if (this._phoneWidth && homelabPhone(this, this._settings?.phone_header).width !== this._phoneWidth) this._render(true);
+    };
+    globalThis.addEventListener?.("resize", this._onResize);
   }
 
   disconnectedCallback() {
+    globalThis.removeEventListener?.("resize", this._onResize);
     this._fold?.detach();
     this._fold = null;
   }
@@ -471,6 +480,7 @@ export class HomelabPanel extends HTMLElement {
     const d = el.dataset;
     if (d.mode) { this._summary = this._live ? d.mode : null; this._render(true); return; }
     if (d.policy) return this._save({ backup_source: d.policy });
+    if (d.phone) return this._save({ phone_header: d.phone });
     if (d.detail !== undefined || d.detailClose !== undefined) {
       // A tile's card under the plan: one at a time, the same tile or ✕ closes it; opened, it is scrolled into view (#44)
       this._detail = d.detail && d.detail !== this._detail ? d.detail : null;

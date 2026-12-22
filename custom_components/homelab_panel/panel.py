@@ -29,6 +29,7 @@ from .const import (
     CONF_DEVICES,
     CONF_DISK_TEMP,
     CONF_DISMISSED,
+    CONF_PHONE_HEADER,
     CONF_SHOW_STOPPED,
     CONF_SOURCES,
     DEFAULTS,
@@ -38,6 +39,7 @@ from .const import (
     PANEL_PATH,
     PANEL_TITLE,
     PANEL_URL,
+    PHONE_HEADERS,
     SOURCES,
     VERSION,
 )
@@ -54,8 +56,8 @@ def settings(entry: ConfigEntry | None) -> dict[str, Any]:
 
 
 def inventory_options(options: Mapping[str, Any]) -> dict[str, Any]:
-    """The options the inventory depends on: all of them but the dismissed alerts."""
-    return {key: value for key, value in options.items() if key != CONF_DISMISSED}
+    """The options the inventory depends on: all of them but the dismissed alerts and the header's size."""
+    return {key: value for key, value in options.items() if key not in (CONF_DISMISSED, CONF_PHONE_HEADER)}
 
 
 def _entry(hass: HomeAssistant) -> ConfigEntry | None:
@@ -232,6 +234,7 @@ def _ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         vol.Optional("backup_hours"): vol.All(int, vol.Range(min=1, max=1440)),
         vol.Optional(CONF_CERT_DAYS): vol.All(int, vol.Range(min=1, max=90)),
         vol.Optional(CONF_DISK_TEMP): vol.All(int, vol.Range(min=30, max=80)),
+        vol.Optional(CONF_PHONE_HEADER): vol.In(PHONE_HEADERS),
         vol.Optional(CONF_DISMISSED): vol.All([vol.All(str, vol.Length(min=1, max=300))], vol.Length(max=500)),
     }
 )
