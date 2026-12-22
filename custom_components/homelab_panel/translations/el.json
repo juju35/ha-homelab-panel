@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Έλεγχος πιστοποιητικού"
         },
         "data_description": {
-          "sso_url": "Authentik: η διεύθυνσή του, π.χ. https://auth.example.com. Authelia: οι μετρήσεις του, π.χ. http://192.168.1.10:9959/metrics (telemetry.metrics ενεργό στις ρυθμίσεις του).",
+          "sso_url": "Authentik: η διεύθυνσή του, π.χ. {authentik_url}. Authelia: οι μετρήσεις του, π.χ. {authelia_url} (telemetry.metrics ενεργό στις ρυθμίσεις του).",
           "sso_token": "Ενός χρήστη Authentik που μπορεί να βλέπει τα συμβάντα και τις πιστοποιημένες συνεδρίες. Αν μείνει κενό, διατηρείται το αποθηκευμένο διακριτικό."
         }
       }

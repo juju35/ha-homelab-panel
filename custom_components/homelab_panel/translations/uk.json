@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Перевіряти сертифікат"
         },
         "data_description": {
-          "sso_url": "Authentik: його адреса, наприклад https://auth.example.com. Authelia: її метрики, наприклад http://192.168.1.10:9959/metrics (telemetry.metrics увімкнено в конфігурації).",
+          "sso_url": "Authentik: його адреса, наприклад {authentik_url}. Authelia: її метрики, наприклад {authelia_url} (telemetry.metrics увімкнено в конфігурації).",
           "sso_token": "Користувача Authentik, якому дозволено бачити події та сеанси. Якщо залишити порожнім, збережений токен залишиться."
         }
       }

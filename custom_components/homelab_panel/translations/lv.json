@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Pārbaudīt sertifikātu"
         },
         "data_description": {
-          "sso_url": "Authentik: tā adrese, piemēram, https://auth.example.com. Authelia: tās metrika, piemēram, http://192.168.1.10:9959/metrics (konfigurācijā ieslēgts telemetry.metrics).",
+          "sso_url": "Authentik: tā adrese, piemēram, {authentik_url}. Authelia: tās metrika, piemēram, {authelia_url} (konfigurācijā ieslēgts telemetry.metrics).",
           "sso_token": "Authentik lietotāja, kurš drīkst skatīt notikumus un autentificētās sesijas. Ja lauks ir tukšs, saglabātā pilnvara paliek."
         }
       }

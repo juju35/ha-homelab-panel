@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Verificar el certificado"
         },
         "data_description": {
-          "sso_url": "Authentik: su dirección, por ejemplo https://auth.example.com. Authelia: sus métricas, por ejemplo http://192.168.1.10:9959/metrics (telemetry.metrics activado en su configuración).",
+          "sso_url": "Authentik: su dirección, por ejemplo {authentik_url}. Authelia: sus métricas, por ejemplo {authelia_url} (telemetry.metrics activado en su configuración).",
           "sso_token": "De un usuario de Authentik que pueda ver los eventos y las sesiones autenticadas. Si se deja vacío, se conserva el token guardado."
         }
       }

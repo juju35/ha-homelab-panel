@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Preveri potrdilo"
         },
         "data_description": {
-          "sso_url": "Authentik: njegov naslov, npr. https://auth.example.com. Authelia: njene metrike, npr. http://192.168.1.10:9959/metrics (telemetry.metrics vklopljen v konfiguraciji).",
+          "sso_url": "Authentik: njegov naslov, npr. {authentik_url}. Authelia: njene metrike, npr. {authelia_url} (telemetry.metrics vklopljen v konfiguraciji).",
           "sso_token": "Uporabnika Authentik, ki sme videti dogodke in overjene seje. Če ostane prazno, se shranjeni žeton ohrani."
         }
       }

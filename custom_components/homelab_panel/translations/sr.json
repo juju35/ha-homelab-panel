@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Провери сертификат"
         },
         "data_description": {
-          "sso_url": "Authentik: његова адреса, нпр. https://auth.example.com. Authelia: њене метрике, нпр. http://192.168.1.10:9959/metrics (telemetry.metrics укључен у конфигурацији).",
+          "sso_url": "Authentik: његова адреса, нпр. {authentik_url}. Authelia: њене метрике, нпр. {authelia_url} (telemetry.metrics укључен у конфигурацији).",
           "sso_token": "Корисника Authentik-а који сме да види догађаје и пријављене сесије. Ако је празно, сачувани токен се задржава."
         }
       }

@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Tanúsítvány ellenőrzése"
         },
         "data_description": {
-          "sso_url": "Authentik: a címe, például https://auth.example.com. Authelia: a mérőszámai, például http://192.168.1.10:9959/metrics (telemetry.metrics bekapcsolva a konfigurációban).",
+          "sso_url": "Authentik: a címe, például {authentik_url}. Authelia: a mérőszámai, például {authelia_url} (telemetry.metrics bekapcsolva a konfigurációban).",
           "sso_token": "Olyan Authentik-felhasználóé, aki láthatja az eseményeket és a hitelesített munkameneteket. Üresen hagyva a mentett token megmarad."
         }
       }

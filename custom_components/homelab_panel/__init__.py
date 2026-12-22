@@ -14,7 +14,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN, I18N_URL, INVENTORY_KEY, PANEL_PATH, PANEL_URL
 from .panel import async_register_commands, async_register_panel, inventory_options
 from .pve.panel import async_register_commands as register_pve
-from .sso import async_setup_sso, store
+from .sso import STORE_KEY, async_setup_sso, store
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 # The options the inventory was last read with
@@ -78,3 +78,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Delete the sign-ins counted for Authelia."""
     await store(hass).async_remove()
+    # Set up again, it starts from nothing
+    hass.data.pop(STORE_KEY, None)

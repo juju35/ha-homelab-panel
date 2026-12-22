@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Overiť certifikát"
         },
         "data_description": {
-          "sso_url": "Authentik: jeho adresa, napr. https://auth.example.com. Authelia: jej metriky, napr. http://192.168.1.10:9959/metrics (telemetry.metrics zapnuté v konfigurácii).",
+          "sso_url": "Authentik: jeho adresa, napr. {authentik_url}. Authelia: jej metriky, napr. {authelia_url} (telemetry.metrics zapnuté v konfigurácii).",
           "sso_token": "Používateľa Authentik, ktorý smie vidieť udalosti a overené relácie. Ak zostane prázdne, uložený token sa zachová."
         }
       }

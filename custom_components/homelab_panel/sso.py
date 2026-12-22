@@ -41,10 +41,13 @@ from .const import (
 )
 
 SSO_KEY = f"{DOMAIN}_sso"
+STORE_KEY = f"{DOMAIN}_sso_store"
 HOURS = 24
 # The answer kept for the panels open at the same time
 FRESH = timedelta(seconds=60)
 SAMPLE_EVERY = timedelta(minutes=5)
+# Counters not read for longer than this (Home Assistant stopped, Authelia out of reach): what they gained has no hour
+MAX_GAP = timedelta(hours=1)
 TIMEOUT = aiohttp.ClientTimeout(total=15)
 PAGE_SIZE = 100
 # A brute force writes thousands of events: past this many pages the counts are a floor, and the panel says so
@@ -67,6 +70,10 @@ MOBILE = re.compile(r"iphone|ipad|ios|android|mobile|phone|tablet", re.IGNORECAS
 
 class SsoError(Exception):
     """A provider that does not answer as expected; the message is the reason shown by the panel."""
+
+
+class SsoMissing(SsoError):
+    """What was asked for does not exist (404)."""
 
 
 def configured(options: dict[str, Any] | Any) -> str | None:
@@ -112,6 +119,9 @@ async def _get(hass: HomeAssistant, url: URL, token: str, verify_ssl: bool) -> a
     if response.status in (401, 403):
         response.release()
         raise SsoError("invalid_auth")
+    if response.status == 404:
+        response.release()
+        raise SsoMissing("cannot_connect")
     if response.status != 200:
         response.release()
         raise SsoError("cannot_connect")
@@ -185,6 +195,9 @@ class Authentik:
         for pk in list(pks)[:MAX_ROWS]:
             try:
                 names[pk] = str((await self._json(f"core/users/{pk}/")).get("username") or "")
+            except SsoMissing:
+                # Deleted since: the others still have their name
+                continue
             except SsoError:
                 break
         return names
@@ -372,6 +385,10 @@ class Authelia:
         data = self._data
         counters = await self._read()
         last = data.get("counters")
+        if last is not None and _ms(now) - data["read"] > MAX_GAP / timedelta(milliseconds=1):
+            # Not put on the current hour, where it would look like a burst: counted again from now
+            last = None
+        data["read"] = _ms(now)
         if last is None:
             data["since"] = _ms(now)
         hours = data.setdefault("hours", {})
@@ -443,8 +460,9 @@ class Sso:
 
 
 def store(hass: HomeAssistant) -> Store:
-    """Where Authelia's hours are kept."""
-    return Store(hass, 1, f"{DOMAIN}.sso")
+    """Where Authelia's hours are kept: one store, so that a save still waiting is known to the next reader, and dropped
+    when the file is removed."""
+    return hass.data.setdefault(STORE_KEY, Store(hass, 1, f"{DOMAIN}.sso"))
 
 
 def client(hass: HomeAssistant, options: Any) -> Authentik | Authelia:

@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Verifică certificatul"
         },
         "data_description": {
-          "sso_url": "Authentik: adresa sa, de exemplu https://auth.example.com. Authelia: metricile sale, de exemplu http://192.168.1.10:9959/metrics (telemetry.metrics activat în configurație).",
+          "sso_url": "Authentik: adresa sa, de exemplu {authentik_url}. Authelia: metricile sale, de exemplu {authelia_url} (telemetry.metrics activat în configurație).",
           "sso_token": "Al unui utilizator Authentik care poate vedea evenimentele și sesiunile autentificate. Lăsat gol, tokenul salvat este păstrat."
         }
       }

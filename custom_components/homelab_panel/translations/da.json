@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Kontrollér certifikatet"
         },
         "data_description": {
-          "sso_url": "Authentik: dens adresse, f.eks. https://auth.example.com. Authelia: dens målinger, f.eks. http://192.168.1.10:9959/metrics (telemetry.metrics slået til i konfigurationen).",
+          "sso_url": "Authentik: dens adresse, f.eks. {authentik_url}. Authelia: dens målinger, f.eks. {authelia_url} (telemetry.metrics slået til i konfigurationen).",
           "sso_token": "Fra en Authentik-bruger, der må se hændelser og godkendte sessioner. Lades feltet tomt, beholdes det gemte token."
         }
       }

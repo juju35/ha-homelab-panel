@@ -42,7 +42,7 @@
           "sso_verify_ssl": "Certificaat controleren"
         },
         "data_description": {
-          "sso_url": "Authentik: het adres, bijvoorbeeld https://auth.example.com. Authelia: de statistieken, bijvoorbeeld http://192.168.1.10:9959/metrics (telemetry.metrics ingeschakeld in de configuratie).",
+          "sso_url": "Authentik: het adres, bijvoorbeeld {authentik_url}. Authelia: de statistieken, bijvoorbeeld {authelia_url} (telemetry.metrics ingeschakeld in de configuratie).",
           "sso_token": "Van een Authentik-gebruiker die gebeurtenissen en aangemelde sessies mag bekijken. Leeg gelaten blijft het opgeslagen token behouden."
         }
       }

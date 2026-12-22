@@ -25,6 +25,11 @@ from .const import (
 from .sso import SsoError, client
 
 SSO_NONE = "none"
+# The addresses the form gives as examples (translations hold no URL)
+SSO_EXAMPLES = {
+    "authentik_url": "https://auth.example.com",
+    "authelia_url": "http://192.168.1.10:9959/metrics",
+}
 SSO_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_SSO_PROVIDER, default=SSO_NONE): selector.SelectSelector(
@@ -119,6 +124,7 @@ class HomelabPanelOptionsFlow(OptionsFlow):
             step_id="sso",
             data_schema=self.add_suggested_values_to_schema(SSO_SCHEMA, shown),
             errors=errors,
+            description_placeholders=SSO_EXAMPLES,
         )
 
     async def _sso_error(self, chosen: dict[str, Any]) -> dict[str, str]:

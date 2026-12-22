@@ -172,7 +172,7 @@ The **Settings** tab, also reached from the integration's **Configure** button (
 **Settings → Devices & services → Homelab Panel → Configure → Sign-ins**. The address and the token are checked before they are saved, stay in Home Assistant and are never sent to the browser; the panel only reads, and only for administrators.
 
 - **Authentik**: its address (`https://auth.example.com`) and an API token (**Directory → Tokens and App passwords**, intent *API Token*) of a user allowed to view the events and the authenticated sessions. Without the second permission, the sessions are left out. Its sessions do not say which application they opened: the applications are counted apart, from its authorization events.
-- **Authelia**: the address of its metrics (`http://192.168.1.10:9959/metrics`), which it only opens with `telemetry.metrics.enabled: true`. It gives no user name, address or session. Home Assistant reads the counters every five minutes and keeps what they gained by hour: the first day fills up as it goes.
+- **Authelia**: the address of its metrics (`http://192.168.1.10:9959/metrics`), which it only opens with `telemetry.metrics.enabled: true`. It gives no user name, address or session. Home Assistant reads the counters every five minutes and keeps what they gained by hour: the first day fills up as it goes. After more than an hour without reading them (Home Assistant stopped), it counts again from then, rather than putting everything on one hour.
 
 The panel asks again every two minutes. A failure followed by a sign-in from the same address of the local network is taken for a typing error and raises no alert.
 

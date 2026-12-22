@@ -1,7 +1,7 @@
 """The sign-ins of the single sign-on provider: Authentik's events and sessions, Authelia's counters, their setup."""
 
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import aiohttp
 import pytest
@@ -187,6 +187,37 @@ async def test_authelia_counts_by_hour_across_restarts(hass: HomeAssistant, aioc
     # A day later, only the new hours are left
     res = await read(_metrics(2, 0, banned=1), 60 * 26)
     assert (res["logins"], res["failures"]) == (0, 0)
+
+
+async def test_authelia_gap_is_not_a_burst(hass: HomeAssistant, aioclient_mock):
+    """Home Assistant stopped for hours: what was counted meanwhile has no hour, the hours known before stay."""
+    client = sso.Authelia(hass, AUTHELIA, sso.store(hass))
+    for minutes, total, logins in ((0, 100, 0), (5, 103, 3), (60 * 5, 400, 3), (60 * 5 + 5, 402, 5)):
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(METRICS, text=_metrics(total))
+        res = await client.summary(NOW + timedelta(minutes=minutes))
+        assert res["logins"] == logins, minutes
+    assert res["since"] == int((NOW + timedelta(hours=5)).timestamp() * 1000)
+
+
+async def test_removed_for_good(hass: HomeAssistant, hass_ws_client, aioclient_mock):
+    """The store removed is the one with a save waiting, which Home Assistant then drops: the file never comes back."""
+    aioclient_mock.get(METRICS, text=_metrics(3))
+    entry = await _setup(hass, AUTHELIA)
+    store = sso.store(hass)
+    await _ask(await hass_ws_client(hass), "sso")
+    assert store._delay_handle is not None
+    with patch.object(store, "async_remove", AsyncMock()) as remove:
+        await hass.config_entries.async_remove(entry.entry_id)
+    remove.assert_awaited_once()
+    # Set up again, it starts from nothing
+    assert sso.store(hass) is not store
+
+
+async def test_a_deleted_user_leaves_the_others_named(hass: HomeAssistant, aioclient_mock):
+    aioclient_mock.get(f"{API}/core/users/7/", status=404)
+    aioclient_mock.get(f"{API}/core/users/9/", json={"username": "sam"})
+    assert await sso.Authentik(hass, AUTHENTIK)._names([7, 9]) == {9: "sam"}
 
 
 async def test_authelia_wrong_address(hass: HomeAssistant, aioclient_mock):
