@@ -198,7 +198,7 @@ The panel (`homelab-panel.js`) is a plain JavaScript module served by the integr
 
 1. Bump the version in `custom_components/homelab_panel/manifest.json`, `const.py` (`VERSION`), `src/homelab-panel/core.js` (`HOMELAB_PANEL_VERSION`) and `package.json` (`npm install` updates `package-lock.json`)
 2. Add a `## <version>` section at the top of [CHANGELOG.md](https://github.com/juju35/ha-homelab-panel/blob/main/CHANGELOG.md)
-3. Merge to `main`: the **Release** workflow checks that the versions agree, creates the tag and the GitHub release with the changelog section as notes, and attaches `homelab_panel.zip`
+3. Merge to `main`, then run the **Release** workflow by hand (`gh workflow run release.yml`): it checks that the versions agree, creates the tag and the GitHub release with the changelog section as notes, and attaches `homelab_panel.zip`
 
 ## Translations
 
