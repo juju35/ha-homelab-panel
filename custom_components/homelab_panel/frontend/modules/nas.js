@@ -3050,7 +3050,7 @@ const discoverUgreen = (hass, nasId) => {
       const pool = (nas.pools[m[1]] ??= { volumes: {}, disks: {} });
       set(pool, m[2], id);
     } else if ((m = obj.match(RE_FAN))) {
-      set(nas.fans, m[1] ?? "", id);
+      set(nas.fans, m[1] ?? 1, id);
     } else {
       for (const [k, re] of SCALAR_RE) {
         if (re.test(obj)) {
@@ -4967,7 +4967,9 @@ class NasView extends NasBase {
     const sc = nas.scalars;
     const fans = [];
     if (sc.cpu_fan) fans.push([sc.cpu_fan, this._t("cpu_fan")]);
-    for (const [n, id] of Object.entries(nas.fans)) fans.push([id, `${this._t("device_fan")} ${n}`.trim()]);
+    // A lone fan needs no number.
+    const cased = Object.entries(nas.fans);
+    for (const [n, id] of cased) fans.push([id, cased.length > 1 ? `${this._t("device_fan")} ${n}` : this._t("device_fan")]);
     if (!fans.length) return "";
     const tiles = fans.map(([id, label]) => {
       const rpm = num(this._s(id));
