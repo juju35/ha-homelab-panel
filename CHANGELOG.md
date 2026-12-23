@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.1 - 2026-12-23
+
+### Fixes
+- Proxmox: the *Settings* sub-tab is no longer empty once something was clicked in the section (`this._dirty is not a function`) (#55).
+- Proxmox: the cluster device of the custom integration is no longer counted as a host: one node, one server in the header (#55).
+- Storage: the disks of a UGREEN NAS are listed by bay (Disk 1, 2, 3, 4, then the M.2 drives), whatever the order they joined their pool in (#55).
+- Storage: the case fan of a UGREEN NAS that has only one (`device_fan`) is shown beside the CPU fan (#55).
+- Network: the *Internet speed* section shows with Speedtest Tracker, Ookla Speedtest or iperf3 alone, without Speedtest.net or Fast.com (#55).
+
 ## 2.5.0 - 2026-12-22
 
 ### Features

@@ -25,7 +25,8 @@ const HOMELAB_UG_SCALARS = {
   shutdown: "power_action_shutdown",
 };
 const HOMELAB_UG_SCALAR_RE = Object.entries(HOMELAB_UG_SCALARS).map(([k, key]) => [k, new RegExp(`(?:^|_)${key}${HOMELAB_UG_SFX}`)]);
-const HOMELAB_UG_FAN = new RegExp(`(?:^|_)device_fan_(\\d+)${HOMELAB_UG_SFX}`);
+// A single case fan has no number (`device_fan`)
+const HOMELAB_UG_FAN = new RegExp(`(?:^|_)device_fan(?:_\\d+)?${HOMELAB_UG_SFX}`);
 const HOMELAB_UG_POOL = new RegExp(`(?:^|_)pool_(\\d+)_(label|level|status|total_size|used_size|disk_count)${HOMELAB_UG_SFX}`);
 const HOMELAB_UG_VOLUME = new RegExp(
   `(?:^|_)pool_(\\d+)_volume_(\\d+)_(label|status|health|total_size_raw|used_size_raw|available_size_raw|total_size|used_size|filesystem)${HOMELAB_UG_SFX}`,
@@ -103,6 +104,7 @@ export const homelabNasDetail = (hass, nas, items) => {
         if (!known.has(id) && ug.has(st?.attributes?.UGNAS_device_id)) ents.push({ entity_id: id });
       ents = ents.sort((a, b) => a.entity_id.localeCompare(b.entity_id));
     }
+    const bay = (disk) => homelabValue(hass, disk.label) || disk.fallback;
     const pools = {};
     const pool = (n) => (pools[n] ??= { volumes: {}, disks: {} });
     for (const e of ents) {
@@ -132,7 +134,9 @@ export const homelabNasDetail = (hass, nas, items) => {
           });
         const disks = Object.keys(p.disks)
           .sort((a, b) => a - b)
-          .map((k) => ({ ...p.disks[k], fallback: `Disk ${k}` }));
+          .map((k) => ({ ...p.disks[k], fallback: `Disk ${k}` }))
+          // By bay: a pool numbers its disks in the order they joined it, their label has the bay's number
+          .sort((a, b) => bay(a).localeCompare(bay(b), "en", { numeric: true }));
         return { ...p, volumes: vols, disks, fallback: `Pool ${n}` };
       });
   } else {

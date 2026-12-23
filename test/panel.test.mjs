@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import vm from "node:vm";
 import { devices, entities, inventory, NOW, states } from "../scripts/mock-states.mjs";
 import { lib } from "./load.mjs";
 
@@ -799,4 +800,53 @@ test("phones: the header goes up to the screen's edges, its content clear of the
   const tall = sceneOf("overview", {}, { width: 466, edge: 84, tall: true });
   assert.doesNotMatch(tall, /<mask/);
   assert.match(tall, /viewBox="0 0 723 90"/);
+});
+
+test("a method of an embedded view is never overwritten by a field of the same name (#55)", () => {
+  // The Proxmox section's _dirty() was replaced by the « draw pending » flag of proxmoxHoldUnderPress: its Settings
+  // sub-tab stayed empty from the first press on.
+  const dir = new URL("../custom_components/homelab_panel/frontend/modules/", import.meta.url);
+  const read = (f) => readFileSync(new URL(f, dir), "utf8");
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".js"))) {
+    const source = read(file);
+    const shared = file === "proxmox-panel.js" ? read("proxmox-common.js") : "";
+    const methods = new Set([...source.matchAll(/^ {2}(?:async )?(_\w+)\([^)]*\) \{$/gm)].map((m) => m[1]));
+    const fields = new Set([...`${source}\n${shared}`.matchAll(/\b(?:this|host|card)\.(_\w+)(?:\s*(?:\?\?|\|\||&&)?=)(?![=>])/g)].map((m) => m[1]));
+    assert.deepEqual([...methods].filter((m) => fields.has(m)), [], file);
+  }
+});
+
+test("a UGREEN NAS: its disks by bay, its single case fan without a number (#55)", () => {
+  const ents = {};
+  const sts = {};
+  const add = (key, state) => {
+    const id = `sensor.ugreen_nas_${key}`;
+    ents[id] = { entity_id: id, device_id: "nas", platform: "ugreen" };
+    sts[id] = { entity_id: id, state: String(state), attributes: { UGNAS_device_id: "u1" } };
+  };
+  add("cpu_fan", 0);
+  add("device_fan", 700);
+  for (const [i, label] of ["Disk 1", "Disk 3", "Disk 2", "Disk 4"].entries()) add(`pool_1_disk_${i + 1}_label`, label);
+  add("pool_2_disk_1_label", "M.2 SSD 1");
+  const hass = { states: sts, entities: ents, devices: {} };
+  const nas = { id: "nas", kind: "nas", platform: "ugreen", name: "NAS", entities: {} };
+  const d = lib.homelabNasDetail(hass, nas, [nas]);
+  assert.deepEqual([...d.fans], ["sensor.ugreen_nas_device_fan"]);
+  assert.deepEqual(d.pools[0].disks.map((k) => sts[k.label].state), ["Disk 1", "Disk 2", "Disk 3", "Disk 4"]);
+  // The Storage tab's own view
+  const source = readFileSync(new URL("../custom_components/homelab_panel/frontend/modules/nas.js", import.meta.url), "utf8").split("export const instances")[0];
+  const { discover, NasView } = vm.runInNewContext(`${source}\n({ discover, NasView })`, { HTMLElement: class {}, Intl });
+  const view = Object.create(NasView.prototype);
+  Object.assign(view, { _hass: hass, _config: {}, _t: (k) => ({ disk_n: "Disk {n}", cpu_fan: "CPU fan", device_fan: "Fan", rpm: "rpm" })[k] || k, _loc: () => "en", _level: () => "" });
+  const found = discover(hass, "u1");
+  const disks = [...view._disks(found).matchAll(/<span>((?:Disk|M\.2)[^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(disks, ["Disk 1", "Disk 2", "Disk 3", "Disk 4", "M.2 SSD 1"]);
+  assert.match(view._fans(found), />CPU fan<\/div><div class="v">0 rpm<[\s\S]*>Fan<\/div><div class="v">700 rpm</);
+});
+
+test("the Internet speed section shows with any speed test integration, Speedtest.net or not (#55)", () => {
+  const model = lib.homelabModel({ items: [] }, { states: {} });
+  const network = (platform) => lib.homelabModules({ entities: { "sensor.a": { platform } }, states: {} }, model, {}, null).network.map((v) => v[0]);
+  for (const platform of ["speedtestdotnet", "speedtest_tracker", "ookla_speedtest", "fastdotcom", "iperf3"]) assert.deepEqual([...network(platform)], ["speedtest"], platform);
+  assert.deepEqual([...network("sun")], []);
 });
