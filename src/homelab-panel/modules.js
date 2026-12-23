@@ -16,7 +16,7 @@ export const homelabModules = (hass, model, settings, box) => {
   if (box || has("freebox livebox fritz bbox sfr_box sfr_box_plus vodafone_station swisscom sagemcom_fast huawei_lte zte_hyperbox starlink cable_modem_monitor")) network.push(["internet-box","box"]);
   if (has("firewalla_local opnsense pfsense unifi tplink_omada tplink_deco tplink_router mikrotik_router mikrotik_extended mikrotik asuswrt asusrouter netgear openwrt openwrt_ubus luci glinet glinet_router miwifi cudy_router eero linksys_velop ruckus_unleashed")) network.push(["router","device"]);
   if (has("adguard pi_hole technitiumdns")) network.push(["dns-filter","device"]);
-  if (has("speedtestdotnet fastdotcom")) network.push(["speedtest"]);
+  if (has("speedtestdotnet speedtest_tracker ookla_speedtest fastdotcom iperf3")) network.push(["speedtest"]);
   return {
     hosts: enabled("proxmox") && (model.hosts.length || has("proxmoxve proxmoxve_custom proxmox_sensors")) && [["proxmox-panel"]],
     containers: enabled("docker") && (model.containers.length || model.dockerHosts.length || has("monitor_docker arcane portainer dockhand")) && [["docker","environment",{show_containers:true,expand_containers:true,expand_stacks:true}]],

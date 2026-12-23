@@ -219,7 +219,10 @@ def _roles(kind: str, entries: Iterable[er.RegistryEntry]) -> dict[str, str]:
     return found
 
 
-def _proxmox_kind(device: dr.DeviceEntry) -> str:
+def _proxmox_kind(device: dr.DeviceEntry) -> str | None:
+    # The custom integration's cluster-wide device (« Proxmox Cluster ») is no host
+    if str(device.model or "").strip().lower() == "cluster":
+        return None
     text = " ".join(
         str(x) for x in (device.model, device.name, *(i for ident in device.identifiers for i in ident)) if x
     ).lower()

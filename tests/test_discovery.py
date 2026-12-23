@@ -365,3 +365,14 @@ async def test_omv_server_with_sibling_disk(hass: HomeAssistant):
     assert items["Storage"].kind == "nas"
     assert items["Storage"].entities["cpu"] == cpu
     assert items["Data"].parent == server.id
+
+
+async def test_proxmox_cluster_device_is_no_host(hass: HomeAssistant):
+    """The custom integration's "Proxmox Cluster" device was a second server in the header (#55)."""
+    entry = _entry(hass, "proxmoxve_custom")
+    cluster = _device(hass, entry, "e1_cluster", "Proxmox Cluster", "Cluster")
+    node = _device(hass, entry, "e1_NODE_cluster-1", "Node cluster-1", "Intel Core i5-1235U")
+    _entity(hass, entry, "sensor", "e1_cluster_nodes_online", cluster, "nodes_online")
+    _entity(hass, entry, "sensor", "cluster_1_cpu", node, "node_cpu")
+    hosts = [i for i in async_inventory(hass, ["proxmox"]).items if i.kind == "host"]
+    assert [h.name for h in hosts] == ["Node cluster-1"]
