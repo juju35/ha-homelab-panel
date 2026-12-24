@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "2.5.1";
+export const HOMELAB_PANEL_VERSION = "2.6.0";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -47,6 +47,7 @@ export const HOMELAB_EN = {
   router_temp: "Router temperature warning (°C)",
   backup_source: "Backup source",
   backup_vm: "VM backup timestamp",
+  backup_vm_status: "VM backup succeeded (optional)",
   backup_hours: "Maximum age (hours)",
   both: "Both",
   auto_mode: "Automatic",

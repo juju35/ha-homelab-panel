@@ -266,6 +266,7 @@
   "router_temp": "Router temperature warning (°C)",
   "backup_source": "Backup source",
   "backup_vm": "VM backup timestamp",
+  "backup_vm_status": "Успешно архивиране на VM (по избор)",
   "backup_hours": "Maximum age (hours)",
   "both": "Both",
   "auto_mode": "Automatic"

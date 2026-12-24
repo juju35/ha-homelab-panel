@@ -104,6 +104,17 @@ async def test_administrators_only(hass: HomeAssistant, hass_ws_client, hass_adm
         assert not res["success"] and res["error"]["code"] == "unauthorized", command
 
 
+async def test_vm_backup_status_setting(hass: HomeAssistant, hass_ws_client):
+    """The sensor of the VM backup's success (#59): a binary sensor, or nothing."""
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+    for value, accepted in (("binary_sensor.vm_backup_ok", True), ("sensor.x", False), ("<b>", False), ("", True)):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/update_settings", "backup_vm_status": value})
+        assert (await client.receive_json())["success"] is accepted
+        await hass.async_block_till_done()
+        assert entry.options["backup_vm_status"] == ("" if value == "" else "binary_sensor.vm_backup_ok")
+
+
 async def test_update_settings(hass: HomeAssistant, hass_ws_client):
     entry = await _setup(hass)
     client = await hass_ws_client(hass)
