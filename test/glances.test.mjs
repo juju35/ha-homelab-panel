@@ -83,3 +83,19 @@ test("Glances: a machine the panel does not show as a NAS stays out of the Stora
   assert.equal(listNas(filter({ items: [], devices: [{ id: "zima", hidden: true }] })).length, 0);
   assert.equal(filter(null), hass);
 });
+
+test("Glances: a file system seen under two paths counts once in the overview", () => {
+  const { homelabDistinctVolumes, homelabModel, homelabNasFigures } = lib;
+  const hass = homelab();
+  const inv = inventory();
+  inv.items.push(part("volume", "/mnt/data", { used: "sensor.zima_data_used", total: "sensor.zima_data_size" }));
+  const [nas] = homelabModel(inv, hass).nas;
+  assert.equal(nas.total, 4000 * 1024 ** 3);
+  assert.equal(nas.volumes.length, 3);
+  assert.equal(homelabNasFigures({ hass, items: inv.items }, nas).total, 4000 * 1024 ** 3);
+  // Two new drives of one model, or another integration's equal volumes: both count
+  const drives = (used) => [{ used, total: 4e12 }, { used, total: 4e12 }];
+  assert.equal(homelabDistinctVolumes("glances", drives(5e8)).length, 2);
+  assert.equal(homelabDistinctVolumes("glances", drives(5e11)).length, 1);
+  assert.equal(homelabDistinctVolumes("synology_dsm", drives(5e11)).length, 2);
+});
