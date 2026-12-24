@@ -1,7 +1,7 @@
 {
   "domain": "homelab_panel",
   "name": "Homelab Panel",
-  "after_dependencies": ["apcupsd", "backup", "cert_expiry", "nut", "portainer", "proxmoxve", "qnap", "synology_dsm", "uptime_kuma"],
+  "after_dependencies": ["apcupsd", "backup", "cert_expiry", "glances", "nut", "portainer", "proxmoxve", "qnap", "synology_dsm", "uptime_kuma"],
   "codeowners": ["@juju35"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom"],
@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/juju35/ha-homelab-panel/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "2.6.0"
+  "version": "2.7.0"
 }

@@ -14,7 +14,7 @@ from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -372,6 +372,114 @@ def _unraid_disks(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[list[Item]
     return items, {e.entity_id for e in disk_ents}
 
 
+# Glances keeps a server on one device: its file systems, sensors and network interfaces are entities of it, whose
+# unique ids are "<entry id>-<what it is about>-<reading>".
+GLANCES = "glances"
+GLANCES_ROLES = {"cpu_usage": "cpu", "memory_usage": "ram", "uptime": "uptime"}
+GLANCES_VOLUME_ROLES = {"disk_use_percent": "used_pct", "disk_use": "used", "disk_size": "total"}
+# Mounts of the system itself, or of files bound into the Glances container (/etc/hosts…): no storage of the NAS
+GLANCES_SYSTEM_MOUNT = re.compile(
+    r"^(/rootfs)?/(boot|dev|etc|nix|overlay|proc|run|snap|sys|tmp|usr|var|mnt/(boot|overlay))(/|$)"
+)
+GLANCES_DISK = re.compile(r"^(/dev/)?(sd[a-z]+|hd[a-z]+|nvme\d+\w*|(drivetemp|composite)( \d+)?)$", re.IGNORECASE)
+# The temperature of the server: the whole CPU package before a single core, then the board
+GLANCES_TEMPERATURES = (r"\bpackage\b", r"\b(tctl|tdie)\b", r"^(cpu|soc|coretemp|k10temp|x86_pkg)", r"\bcore\b") + (
+    r"\b(acpitz|systin|motherboard|mainboard|board|pch\w*)\b",
+)
+GLANCES_PHYSICAL_NET = re.compile(r"^(eth\d+|en[opsx]\w+|bond\d+|br\d+|wl\w+)$", re.IGNORECASE)
+GLANCES_VIRTUAL_NET = re.compile(r"^(lo$|hassio$|docker|veth|br-|virbr|vnet|zt|tailscale|wg|tun|tap)", re.IGNORECASE)
+
+
+def _natural(text: str) -> list[tuple[int, int, str]]:
+    return [(0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.split(r"(\d+)", text) if p]
+
+
+def _glances(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[dict[str, str], list[Item]]:
+    """The roles of a server watched by Glances, and its file systems and drives as items of their own."""
+    roles: dict[str, str] = {}
+    readings: dict[str, dict[str, str]] = {}
+    for e in sorted(ents, key=lambda e: e.entity_id):
+        if role := GLANCES_ROLES.get(e.translation_key or ""):
+            roles.setdefault(role, e.entity_id)
+        label, _, reading = str(e.unique_id).removeprefix(f"{e.config_entry_id}-").rpartition("-")
+        if label:
+            readings.setdefault(reading, {})[label] = e.entity_id
+
+    volumes: dict[str, dict[str, str]] = {}
+    for reading, role in GLANCES_VOLUME_ROLES.items():
+        for mount, entity_id in readings.get(reading, {}).items():
+            volumes.setdefault(mount, {})[role] = entity_id
+    mounts = sorted(volumes, key=_natural)
+    # Glances in a container without the host's mounts only sees bound files: one of them still tells the host's disk
+    mounts = [m for m in mounts if not GLANCES_SYSTEM_MOUNT.search(m)] or mounts[:1]
+
+    temps = {**readings.get("temperature_core", {}), **readings.get("temperature_hdd", {})}
+    hdd = set(readings.get("temperature_hdd", {}))
+    disks = sorted((label for label in temps if label in hdd or GLANCES_DISK.search(label)), key=_natural)
+    others = sorted((label for label in temps if label not in disks), key=_natural)
+    for pattern in GLANCES_TEMPERATURES:
+        if found := next((label for label in others if re.search(pattern, label, re.IGNORECASE)), None):
+            roles["temperature"] = temps[found]
+            break
+
+    # The first physical interface, else the first that is not a container's, a bridge's or a VPN's
+    for reading, role in (("rx", "lan_down"), ("tx", "lan_up")):
+        nets = readings.get(reading, {})
+        names = sorted(nets, key=_natural)
+        name = next((n for n in names if GLANCES_PHYSICAL_NET.search(n)), None) or next(
+            (n for n in names if not GLANCES_VIRTUAL_NET.search(n)), None
+        )
+        if name:
+            roles[role] = nets[name]
+
+    def part(kind: str, label: str, name: str, entities: dict[str, str]) -> Item:
+        return Item(
+            id=f"{nas_id}:{label}",
+            kind=kind,
+            source="nas",
+            platform=GLANCES,
+            name=name,
+            parent=nas_id,
+            entities=entities,
+        )
+
+    # "Composite" is the name the Linux driver gives the temperature of an NVMe drive
+    parts = [part("volume", m, m, volumes[m]) for m in mounts]
+    parts += [
+        part("disk", d, re.sub("^composite", "NVMe", d, flags=re.IGNORECASE), {"temperature": temps[d]}) for d in disks
+    ]
+    return roles, parts
+
+
+def device_roles(kind: str, item_id: str, ents: list[er.RegistryEntry]) -> tuple[dict[str, str], list[Item]]:
+    """The roles of a device's entities, and the parts it carries as entities (Unraid's disks, Glances' volumes)."""
+    if kind == "nas" and ents:
+        if ents[0].platform == GLANCES:
+            return _glances(item_id, ents)
+        if ents[0].platform in UNRAID_PLATFORMS:
+            disks, taken = _unraid_disks(item_id, ents)
+            return _roles(kind, [e for e in ents if e.entity_id not in taken]), disks
+    return _roles(kind, ents), []
+
+
+def _host(entry: ConfigEntry) -> str:
+    return str(entry.data.get("host") or "").strip().lower()
+
+
+def _glances_doubles(hass: HomeAssistant, sources: Iterable[str]) -> set[str]:
+    """The Glances entries of a machine another integration already shows (a Proxmox VE host, a NAS): same address."""
+    shown = {
+        host
+        for source in ("proxmox", "nas")
+        if source in sources
+        for domain in SOURCES[source]
+        if domain != GLANCES
+        for entry in hass.config_entries.async_entries(domain)
+        if (host := _host(entry))
+    }
+    return {e.entry_id for e in hass.config_entries.async_entries(GLANCES) if _host(e) in shown}
+
+
 KIND_OF_SOURCE = {
     "ups": "ups",
     "services": "service",
@@ -388,6 +496,7 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
     inv = Inventory()
+    doubles = _glances_doubles(hass, wanted)
     for source in wanted:
         platforms = SOURCES.get(source)
         if not platforms:
@@ -404,6 +513,8 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
                 continue
             # Left over by a removed or replaced integration entry: not a live item
             if entry.config_entry_id and hass.config_entries.async_get_entry(entry.config_entry_id) is None:
+                continue
+            if entry.config_entry_id in doubles:
                 continue
             info.entities += 1
             # An entity without a device (Monitor Docker, Certificate Expiry…) is its own item
@@ -445,11 +556,8 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
                 kind = KIND_OF_SOURCE[source]
             if kind is None:
                 continue
-            own = ents
-            if kind == "nas" and platform in UNRAID_PLATFORMS:
-                disks, taken = _unraid_disks(dev_id, ents)
-                inv.items.extend(disks)
-                own = [e for e in ents if e.entity_id not in taken]
+            roles, parts = device_roles(kind, dev_id, ents)
+            inv.items.extend(parts)
             name = (
                 (device.name_by_user or device.name)
                 if device
@@ -466,7 +574,7 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
                     manufacturer=str(device.manufacturer or "") if device else "",
                     parent=parent,
                     url=device.configuration_url if device else None,
-                    entities=_roles(kind, own),
+                    entities=roles,
                 )
             )
     _merge_proxmox_sensors(inv)

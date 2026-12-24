@@ -1,6 +1,7 @@
 """The inventory read from the device and entity registries."""
 
 import inspect
+import re
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -8,6 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.homelab_panel.discovery import async_inventory
+from custom_components.homelab_panel.overrides import apply_overrides
 
 # Recent Home Assistant takes the parent's id (via_device_id), older releases its identifier (via_device)
 VIA_ID = "via_device_id" in inspect.signature(dr.DeviceRegistry.async_get_or_create).parameters
@@ -376,3 +378,96 @@ async def test_proxmox_cluster_device_is_no_host(hass: HomeAssistant):
     _entity(hass, entry, "sensor", "cluster_1_cpu", node, "node_cpu")
     hosts = [i for i in async_inventory(hass, ["proxmox"]).items if i.kind == "host"]
     assert [h.name for h in hosts] == ["Node cluster-1"]
+
+
+def _glances_server(hass, host="192.168.1.20"):
+    """A server of the core integration: every entity on one device, "<entry id>-<label>-<reading>" as unique id."""
+    entry = MockConfigEntry(domain="glances", title=host, data={"host": host})
+    entry.add_to_hass(hass)
+    device = _device(hass, entry, entry.entry_id, host, None)
+
+    def add(label, reading, key):
+        slug = re.sub(r"\W+", "_", f"{host}_{label}_{reading}".lower())
+        return (
+            er.async_get(hass)
+            .async_get_or_create(
+                "sensor",
+                "glances",
+                f"{entry.entry_id}-{label}-{reading}",
+                config_entry=entry,
+                device_id=device.id,
+                translation_key=key,
+                suggested_object_id=slug,
+            )
+            .entity_id
+        )
+
+    return device, add
+
+
+async def test_glances_server(hass: HomeAssistant):
+    """A ZimaOS NAS watched by Glances (#60): its readings, file systems and drives, all on one device."""
+    device, add = _glances_server(hass)
+    add("", "docker_cpu_use", "container_cpu_usage")
+    cpu = add("", "cpu_use_percent", "cpu_usage")
+    ram = add("", "memory_use_percent", "memory_usage")
+    uptime = add("", "uptime", "uptime")
+    for mount in ("/etc/hosts", "/DATA", "/media/HDD-Storage 1"):
+        add(mount, "disk_free", "disk_free")
+        add(mount, "disk_size", "disk_size")
+        add(mount, "disk_use", "disk_used")
+        add(mount, "disk_use_percent", "disk_usage")
+    add("Core 0", "temperature_core", "temperature")
+    package = add("Package id 0", "temperature_core", "temperature")
+    nvme = add("Composite", "temperature_core", "temperature")
+    add("/dev/sda", "temperature_hdd", "temperature")
+    add("T400 (GPU 0)", "temperature", "temperature")
+    nets = {(n, r): add(n, r, f"network_{r}") for n in ("docker0", "eth0", "lo", "veth1-a") for r in ("rx", "tx")}
+
+    items = _by_name(async_inventory(hass, ["nas"]))
+    assert set(items) == {"192.168.1.20", "/DATA", "/media/HDD-Storage 1", "/dev/sda", "NVMe"}
+    assert items["192.168.1.20"].kind == "nas"
+    assert items["192.168.1.20"].entities == {
+        "cpu": cpu,
+        "ram": ram,
+        "uptime": uptime,
+        "temperature": package,
+        "lan_down": nets["eth0", "rx"],
+        "lan_up": nets["eth0", "tx"],
+    }
+    assert set(items["/DATA"].entities) == {"used_pct", "used", "total"}
+    assert (items["/DATA"].kind, items["/DATA"].parent) == ("volume", device.id)
+    assert (items["NVMe"].kind, items["NVMe"].entities) == ("disk", {"temperature": nvme})
+
+
+async def test_glances_bound_files_only(hass: HomeAssistant):
+    """Glances in a container that only sees files bound into it: one of them stands for the host's disk."""
+    _, add = _glances_server(hass)
+    add("", "cpu_use_percent", "cpu_usage")
+    for mount in ("/etc/hosts", "/etc/hostname"):
+        add(mount, "disk_use_percent", "disk_usage")
+    assert [i.name for i in async_inventory(hass, ["nas"]).items if i.kind == "volume"] == ["/etc/hostname"]
+
+
+async def test_glances_on_a_machine_already_shown(hass: HomeAssistant):
+    """Glances running on a Proxmox VE host the panel shows is not a NAS beside it."""
+    _, add = _glances_server(hass, "PVE.local")
+    add("", "cpu_use_percent", "cpu_usage")
+    MockConfigEntry(domain="proxmoxve", data={"host": "pve.local"}).add_to_hass(hass)
+    inv = async_inventory(hass, ["proxmox", "nas"])
+    assert inv.items == []
+    assert inv.sources["nas"].entities == 0
+    assert [i.kind for i in async_inventory(hass, ["nas"]).items] == ["nas"]
+
+
+async def test_glances_added_by_hand(hass: HomeAssistant):
+    """A Glances device already added as a host keeps that kind; one added as a NAS has its volumes."""
+    device, add = _glances_server(hass)
+    add("", "cpu_use_percent", "cpu_usage")
+    add("/DATA", "disk_use_percent", "disk_usage")
+    inv = async_inventory(hass).as_dict()
+    sources = ["proxmox", "nas"]
+    shown, _ = apply_overrides(hass, inv, {device.id: {"added": True, "kind": "host"}}, sources)
+    assert [(i["id"], i["kind"], i["source"]) for i in shown] == [(device.id, "host", "proxmox")]
+    shown, _ = apply_overrides(hass, {"items": []}, {device.id: {"added": True, "kind": "nas"}}, sources)
+    assert [i["kind"] for i in shown] == ["nas", "volume"]

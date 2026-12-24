@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "2.6.0";
+export const HOMELAB_PANEL_VERSION = "2.7.0";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -29,6 +29,7 @@ export const HOMELAB_PLATFORM_NAMES = {
   qnap: "QNAP",
   omv: "OpenMediaVault",
   openmediavault: "OpenMediaVault",
+  glances: "Glances",
   unraid: "Unraid",
   unraid_management_agent: "Unraid Management Agent",
   nut: "NUT",

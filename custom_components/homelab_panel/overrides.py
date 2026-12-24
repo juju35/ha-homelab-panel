@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .discovery import Item, _roles
+from .discovery import Item, device_roles
 
 # The source of each kind, and the kinds a device added by hand can be shown as
 KIND_SOURCE = {
@@ -37,25 +37,25 @@ KIND_SOURCE = {
 ADDABLE_KINDS = ("host", "nas", "docker_host", "container", "ups", "service")
 
 
-def _added_item(hass: HomeAssistant, device_id: str, kind: str) -> dict[str, Any] | None:
-    """A device added by hand, as an inventory item: its roles guessed from its own enabled entities."""
+def _added_items(hass: HomeAssistant, device_id: str, kind: str) -> list[dict[str, Any]]:
+    """A device added by hand, as an inventory item: its roles guessed from its own enabled entities, and its parts."""
     device = dr.async_get(hass).async_get(device_id)
     if device is None:
-        return None
+        return []
     ents = [e for e in er.async_entries_for_device(er.async_get(hass), device_id) if e.disabled_by is None]
-    return asdict(
-        Item(
-            id=device_id,
-            kind=kind,
-            source=KIND_SOURCE.get(kind, "nas"),
-            platform=ents[0].platform if ents else "",
-            name=str(device.name_by_user or device.name or device_id),
-            model=str(device.model or ""),
-            manufacturer=str(device.manufacturer or ""),
-            url=device.configuration_url,
-            entities=_roles(kind, ents),
-        )
+    roles, parts = device_roles(kind, device_id, ents)
+    item = Item(
+        id=device_id,
+        kind=kind,
+        source=KIND_SOURCE.get(kind, "nas"),
+        platform=ents[0].platform if ents else "",
+        name=str(device.name_by_user or device.name or device_id),
+        model=str(device.model or ""),
+        manufacturer=str(device.manufacturer or ""),
+        url=device.configuration_url,
+        entities=roles,
     )
+    return [asdict(i) for i in (item, *parts)]
 
 
 @callback
@@ -64,16 +64,15 @@ def apply_overrides(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """The items the panel shows (hidden ones left out, roles replaced) and every item for the Settings editor."""
     items = [dict(i) for i in inventory.get("items", [])]
-    known = {i["id"] for i in items}
+    known = {i["id"]: i["kind"] for i in items}
     for device_id, choice in devices.items():
-        if not choice.get("added") or device_id in known:
-            continue
         kind = choice.get("kind") or "host"
-        if KIND_SOURCE.get(kind) not in sources:
+        # Added by hand before the panel found it by itself: the kind chosen then stays
+        if not choice.get("added") or known.get(device_id) == kind:
             continue
-        if (item := _added_item(hass, device_id, kind)) is not None:
-            items.append(item)
-            known.add(device_id)
+        items = [i for i in items if device_id not in (i["id"], i.get("parent"))]
+        if KIND_SOURCE.get(kind) in sources:
+            items.extend(_added_items(hass, device_id, kind))
     editor: list[dict[str, Any]] = []
     for item in items:
         choice = devices.get(item["id"]) or {}

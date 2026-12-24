@@ -25,6 +25,8 @@ const HOMELAB_NAS_PALETTES = {
   qnap: { top: "#3c3f44", bottom: "#1c1e21", front: "#17181b", tray: "#24262a", handle: "#3a3d42", mark: "#8d9196", accent: "#c8a46a" },
   // Unraid runs on any hardware: a dark home-server tower with Unraid's orange strip
   omv: { top: "#374659", bottom: "#101823", front: "#172333", tray: "#243348", handle: "#425972", mark: "#98bbd9", accent: "#48b2ed" },
+  // Glances runs on any hardware too: a neutral dark tower with Glances' green strip
+  glances: { top: "#3d4340", bottom: "#141816", front: "#121614", tray: "#212724", handle: "#3a433e", mark: "#7f8a84", accent: "#57cb6a" },
   unraid: { top: "#3a3c40", bottom: "#151618", front: "#121315", tray: "#212326", handle: "#383b40", mark: "#7a7e84", accent: "#f15a2c" },
 };
 
@@ -109,7 +111,7 @@ const homelabQnapBays = (m) => {
 export const homelabNasBrand = (model) =>
   /^(DXP|DH)\d/.test(model) ? "ugreen" : /^(DS|RS|FS|SA|DVA)\d/.test(model) ? "synology" : /^(TS|TVS|TBS|HS|TR)-?\w*\d/.test(model) ? "qnap" : null;
 // The brand of a NAS integration
-export const HOMELAB_NAS_PLATFORM_BRAND = { ugreen: "ugreen", synology_dsm: "synology", qnap: "qnap", unraid: "unraid", unraid_management_agent: "unraid", omv: "omv", openmediavault: "omv" };
+export const HOMELAB_NAS_PLATFORM_BRAND = { ugreen: "ugreen", synology_dsm: "synology", qnap: "qnap", unraid: "unraid", unraid_management_agent: "unraid", omv: "omv", openmediavault: "omv", glances: "glances" };
 
 /** The drawing of a NAS from its model (the brand of its integration backing up a model not recognized). */
 export const homelabNasSvg = (model, brand) => {
@@ -117,6 +119,7 @@ export const homelabNasSvg = (model, brand) => {
   const b = homelabNasBrand(m) || brand || "ugreen";
   if (b === "synology") return /^RS/.test(m) ? homelabNasRack(homelabSynoRackBays(m), HOMELAB_NAS_PALETTES.synology) : homelabNasTower(homelabSynoBays(m), HOMELAB_NAS_PALETTES.synology);
   if (b === "omv") return homelabNasTower(4, HOMELAB_NAS_PALETTES.omv);
+  if (b === "glances") return homelabNasTower(4, HOMELAB_NAS_PALETTES.glances);
   if (b === "unraid") return homelabNasTower(4, HOMELAB_NAS_PALETTES.unraid);
   if (b === "qnap") return /U(-RP)?$/.test(m) ? homelabNasRack(homelabQnapBays(m), HOMELAB_NAS_PALETTES.qnap) : homelabNasTower(homelabQnapBays(m), HOMELAB_NAS_PALETTES.qnap);
   if (/480T/.test(m)) return homelabNasFlat();
