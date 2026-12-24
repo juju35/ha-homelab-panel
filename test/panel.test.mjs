@@ -708,6 +708,33 @@ test("#35: a recent VM can cover a missing HA backup, but a node timestamp alone
   assert.equal(lib.homelabBackupState(h,chosen[0],NOW).status,"ok");
 });
 
+test("#59: the sensor of the VM backup's success, chosen by hand", () => {
+  const id = "sensor.vm_backup";
+  const ok = "binary_sensor.vm_backup_ok";
+  const at = (ms) => new Date(NOW - ms).toISOString();
+  const h = { states: { [id]: { state: at(36e5) }, [ok]: { state: "on" }, "sensor.ha": { state: at(72e5) } } };
+  const src = [{ platform: "backup", name: "Home Assistant", parts: { last: "sensor.ha" } }];
+  const set = { backup_source: "proxmox", backup_vm: id, backup_vm_status: ok };
+  const read = (settings) => {
+    const [first] = lib.homelabSelectBackups(h, src, settings, NOW);
+    return [first, lib.homelabBackupState(h, first, NOW).status];
+  };
+  assert.equal(read(set)[1], "ok");
+  assert.ok(read(set)[0].watch.includes(ok));
+  // Failed, or not known: a problem, though the timestamp is recent
+  for (const state of ["off", "unavailable"]) {
+    h.states[ok] = { state, last_changed: at(6e4) };
+    assert.equal(read(set)[1], "failed", state);
+  }
+  delete h.states[ok];
+  assert.equal(read(set)[1], "failed");
+  // Both: Home Assistant's own good backup is kept; automatic: back to the original list
+  assert.equal(read({ ...set, backup_source: "both" })[1], "ok");
+  assert.equal(read({ ...set, backup_source: "auto" })[0].name, "Home Assistant");
+  // Without the sensor, the timestamp alone, as before
+  assert.equal(read({ ...set, backup_vm_status: "" })[1], "ok");
+});
+
 test("Freebox artwork follows the hardware even when renamed", () => {
   const wan = "sensor.router_connection_state";
   const device = { name_by_user: "Salon" };

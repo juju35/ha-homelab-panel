@@ -183,8 +183,10 @@ export const homelabBackupState = (hass, src, now = Date.now(), started = 0) => 
     const attempt = time(p.attempt);
     const failure = time(p.failure);
     out.running = st(p.running)?.state === "on" || HOMELAB_BK_RUNNING.test(text);
-    out.failed = st(p.failed)?.state === "on" || HOMELAB_BK_FAILED.test(text) || (attempt !== null && attempt > (out.last ?? 0) + 6e4) || (failure !== null && failure > (out.last ?? 0));
-    if (out.failed) out.failedAt = failure ?? attempt ?? homelabBkTime(st(p.status)?.last_changed);
+    // `succeeded`: the sensor chosen by hand, on after a good backup; anything else, unavailable included, is a failure
+    const unsuccessful = p.succeeded ? st(p.succeeded)?.state !== "on" : false;
+    out.failed = unsuccessful || st(p.failed)?.state === "on" || HOMELAB_BK_FAILED.test(text) || (attempt !== null && attempt > (out.last ?? 0) + 6e4) || (failure !== null && failure > (out.last ?? 0));
+    if (out.failed) out.failedAt = failure ?? attempt ?? homelabBkTime(st(unsuccessful ? p.succeeded : p.status)?.last_changed);
   }
   if (started && now - started < 120e3 && (out.last ?? 0) < started) out.running = true;
   out.limit = src.limit || HOMELAB_BK_MAX_AGE;
@@ -210,7 +212,7 @@ export const homelabSelectBackups = (hass, sources, settings = {}, now = Date.no
   const id = settings.backup_vm || (mode === "auto" && candidates.length === 1 ? candidates[0].parts.last : "");
   if (!id) return all;
   const detected = all.find((s) => s.parts.last === id && s !== native);
-  const vm = { ...detected, name: "Proxmox VE · " + (detected?.name || id), key: id, parts: { ...detected?.parts, last: id }, limit, platform: "proxmoxve" };
+  const vm = { ...detected, name: "Proxmox VE · " + (detected?.name || id), key: id, parts: { ...detected?.parts, last: id, succeeded: settings.backup_vm_status || null }, limit, platform: "proxmoxve" };
   const state = homelabBackupState(hass, vm, now);
   if (mode === "auto" && state.status !== "ok") return all;
   const both = mode === "both" && native;
@@ -220,7 +222,7 @@ export const homelabSelectBackups = (hass, sources, settings = {}, now = Date.no
   const stamp = (s) => s?.last ? new Date(s.last).toISOString().slice(0,16).replace("T"," ") + " UTC" : "—";
   const combined = { ...selected, name: "Home Assistant · " + (preferHA ? "HA" : vm.name),
     dates: both ? "HA " + stamp(own) + " · Proxmox VE " + stamp(state) : "",
-    watch: [native?.parts.last, native?.parts.attempt, id, vm.parts.status, vm.parts.failed].filter(Boolean),
+    watch: [native?.parts.last, native?.parts.attempt, id, vm.parts.status, vm.parts.failed, vm.parts.succeeded].filter(Boolean),
     required: true };
   return [combined, ...all.filter((x) => x !== native && x !== detected)];
 };

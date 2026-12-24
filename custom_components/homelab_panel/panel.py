@@ -251,6 +251,7 @@ def _ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         vol.Optional("router_temp"): vol.All(int, vol.Range(min=30, max=110)),
         vol.Optional("backup_source"): vol.In(["ha", "proxmox", "both", "auto"]),
         vol.Optional("backup_vm"): vol.Match(r"^(?:sensor\.[a-z0-9_]+)?$"),
+        vol.Optional("backup_vm_status"): vol.Match(r"^(?:binary_sensor\.[a-z0-9_]+)?$"),
         vol.Optional("backup_hours"): vol.All(int, vol.Range(min=1, max=1440)),
         vol.Optional(CONF_CERT_DAYS): vol.All(int, vol.Range(min=1, max=90)),
         vol.Optional(CONF_DISK_TEMP): vol.All(int, vol.Range(min=30, max=80)),

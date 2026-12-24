@@ -624,7 +624,7 @@ export class HomelabPanel extends HTMLElement {
     const el = ev.target;
     const d = el?.dataset || {};
     if (d.setting) {
-      if (["backup_vm", "router_wan"].includes(d.setting) && el.value && !this._hass.states[el.value]) return;
+      if (["backup_vm", "backup_vm_status", "router_wan"].includes(d.setting) && el.value && !this._hass.states[el.value]) return;
       this._save({ [d.setting]: el.value.trim() });
     } else if (d.src) {
       const set = new Set(this._settings?.sources || []);

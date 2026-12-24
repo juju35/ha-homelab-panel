@@ -266,6 +266,7 @@
   "router_temp": "Température limite de la box (°C)",
   "backup_source": "Source de sauvegarde",
   "backup_vm": "Dernière sauvegarde de la VM",
+  "backup_vm_status": "Sauvegarde de la VM réussie (facultatif)",
   "backup_hours": "Âge maximal (heures)",
   "both": "Les deux",
   "auto_mode": "Automatique"

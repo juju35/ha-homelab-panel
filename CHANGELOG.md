@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.6.0 - 2026-12-24
+
+### Features
+- **Backups**: a **VM backup succeeded** sensor beside the VM backup timestamp, in Settings. When it is not on (backup failed, sensor unavailable), the backup is shown as failed, even a recent one (#59).
+
 ## 2.5.1 - 2026-12-23
 
 ### Fixes

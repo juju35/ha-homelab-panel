@@ -1,7 +1,7 @@
 """Constants for the Homelab Panel integration."""
 
 DOMAIN = "homelab_panel"
-VERSION = "2.5.1"
+VERSION = "2.6.0"
 
 # Files served by the integration, and the sidebar panel (its own path, not /homelab_panel, so the frontend's panel
 # route never shadows the files)
@@ -69,6 +69,7 @@ DEFAULTS = {
     "router_temp": 75,
     "backup_source": "ha",
     "backup_vm": "",
+    "backup_vm_status": "",
     "backup_hours": 26,
     CONF_SOURCES: list(SOURCES),
     CONF_CONFIRM_ACTIONS: True,
