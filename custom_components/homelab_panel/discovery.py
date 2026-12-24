@@ -383,7 +383,11 @@ GLANCES_SYSTEM_MOUNT = re.compile(
 )
 GLANCES_DISK = re.compile(r"^(/dev/)?(sd[a-z]+|hd[a-z]+|nvme\d+\w*|(drivetemp|composite)( \d+)?)$", re.IGNORECASE)
 # The temperature of the server: the whole CPU package before a single core, then the board
-GLANCES_TEMPERATURES = (r"\bpackage\b", r"\b(tctl|tdie)\b", r"^(cpu|soc|coretemp|k10temp|x86_pkg)", r"\bcore\b") + (
+GLANCES_TEMPERATURES = (
+    r"\bpackage\b",
+    r"\b(tctl|tdie)\b",
+    r"^(cpu|soc|coretemp|k10temp|x86_pkg)",
+    r"\bcore\b",
     r"\b(acpitz|systin|motherboard|mainboard|board|pch\w*)\b",
 )
 GLANCES_PHYSICAL_NET = re.compile(r"^(eth\d+|en[opsx]\w+|bond\d+|br\d+|wl\w+)$", re.IGNORECASE)
