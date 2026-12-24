@@ -377,9 +377,11 @@ def _unraid_disks(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[list[Item]
 GLANCES = "glances"
 GLANCES_ROLES = {"cpu_usage": "cpu", "memory_usage": "ram", "uptime": "uptime"}
 GLANCES_VOLUME_ROLES = {"disk_use_percent": "used_pct", "disk_use": "used", "disk_size": "total"}
-# Mounts of the system itself, or of files bound into the Glances container (/etc/hosts…): no storage of the NAS
+# Mounts of the system itself, or of files bound into the Glances container (/etc/hosts…): no storage of the NAS.
+# Drives mounted under /run/media or /var/mnt, as some distributions do, are.
 GLANCES_SYSTEM_MOUNT = re.compile(
-    r"^(/rootfs)?/(boot|dev|etc|nix|overlay|proc|run|snap|sys|tmp|usr|var|mnt/(boot|overlay))(/|$)"
+    r"^(/rootfs)?/(boot|dev|etc|nix|overlay|proc|run(?!/media/)|snap|sys|tmp|usr"
+    r"|var(?!/(home|media|mnt|srv)(/|$))|mnt/(boot|overlay))(/|$)"
 )
 GLANCES_DISK = re.compile(r"^(/dev/)?(sd[a-z]+|hd[a-z]+|nvme\d+\w*|(drivetemp|composite)( \d+)?)$", re.IGNORECASE)
 # The temperature of the server: the whole CPU package before a single core, then the board
@@ -463,6 +465,10 @@ def device_roles(kind: str, item_id: str, ents: list[er.RegistryEntry]) -> tuple
         if ents[0].platform in UNRAID_PLATFORMS:
             disks, taken = _unraid_disks(item_id, ents)
             return _roles(kind, [e for e in ents if e.entity_id not in taken]), disks
+    if kind == "host" and ents and ents[0].platform == GLANCES:
+        # A server added by hand as a host: its own CPU and memory, not its containers'
+        roles, _ = _glances(item_id, ents)
+        return {role: roles[role] for role in ("cpu", "ram", "temperature", "uptime") if role in roles}, []
     return _roles(kind, ents), []
 
 
@@ -478,7 +484,7 @@ def _glances_doubles(hass: HomeAssistant, sources: Iterable[str]) -> set[str]:
         if source in sources
         for domain in SOURCES[source]
         if domain != GLANCES
-        for entry in hass.config_entries.async_entries(domain)
+        for entry in hass.config_entries.async_entries(domain, include_disabled=False)
         if (host := _host(entry))
     }
     return {e.entry_id for e in hass.config_entries.async_entries(GLANCES) if _host(e) in shown}

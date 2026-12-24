@@ -91,7 +91,7 @@ def _entries_key(hass: HomeAssistant, sources: list[str]) -> tuple:
     return (
         tuple(sources),
         tuple(
-            (entry.entry_id, entry.state.value, entry.title)
+            (entry.entry_id, entry.state.value, entry.title, entry.data.get("host"))
             for source in sources
             for domain in SOURCES[source]
             for entry in hass.config_entries.async_entries(domain)

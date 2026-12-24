@@ -3,6 +3,7 @@
 import inspect
 import re
 
+from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -471,3 +472,33 @@ async def test_glances_added_by_hand(hass: HomeAssistant):
     assert [(i["id"], i["kind"], i["source"]) for i in shown] == [(device.id, "host", "proxmox")]
     shown, _ = apply_overrides(hass, {"items": []}, {device.id: {"added": True, "kind": "nas"}}, sources)
     assert [i["kind"] for i in shown] == ["nas", "volume"]
+
+
+async def test_glances_beside_a_disabled_integration(hass: HomeAssistant):
+    """A disabled NAS integration shows nothing: Glances on the same address stays."""
+    _, add = _glances_server(hass, "nas.local")
+    add("", "cpu_use_percent", "cpu_usage")
+    MockConfigEntry(
+        domain="synology_dsm", data={"host": "nas.local"}, disabled_by=ConfigEntryDisabler.USER
+    ).add_to_hass(hass)
+    assert [i.kind for i in async_inventory(hass, ["nas"]).items] == ["nas"]
+
+
+async def test_glances_as_a_host_reads_the_machine(hass: HomeAssistant):
+    """Added by hand as a host: the machine's CPU and memory, not its containers'."""
+    device, add = _glances_server(hass)
+    add("", "a_containers", "container_cpu_usage")
+    cpu = add("", "cpu_use_percent", "cpu_usage")
+    ram = add("", "memory_use_percent", "memory_usage")
+    shown, _ = apply_overrides(hass, {"items": []}, {device.id: {"added": True, "kind": "host"}}, ["proxmox"])
+    assert [i["entities"] for i in shown] == [{"cpu": cpu, "ram": ram}]
+
+
+async def test_glances_removable_drives(hass: HomeAssistant):
+    """Drives mounted under /run/media or /var/mnt are volumes, the system's mounts are not."""
+    _, add = _glances_server(hass)
+    add("", "cpu_use_percent", "cpu_usage")
+    for mount in ("/run/lock", "/run/media/me/USB", "/var/lib/docker", "/var/mnt/data"):
+        add(mount, "disk_use_percent", "disk_usage")
+    volumes = [i.name for i in async_inventory(hass, ["nas"]).items if i.kind == "volume"]
+    assert volumes == ["/run/media/me/USB", "/var/mnt/data"]
