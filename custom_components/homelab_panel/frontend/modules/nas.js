@@ -16,7 +16,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "No NAS entities found. Is a supported integration (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP or ASUSTOR) installed?",
+    no_nas: "No NAS entities found. Is a supported integration (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP or ASUSTOR) installed?",
     unknown_nas: "NAS not found",
     status_ok: "Normal",
     status_problem: "Warning",
@@ -60,7 +60,7 @@ const STRINGS = {
     life_ok: "Life OK",
     low_life: "Low life",
     // Editor
-    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, QNAP or ASUSTOR device)",
+    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP or ASUSTOR device)",
     title: "Title (optional, defaults to the NAS name)",
     show_image: "Show NAS picture",
     illustration: "Animated illustration",
@@ -125,7 +125,7 @@ const STRINGS = {
     hours: "h",
     days: "j",
     minutes: "min",
-    no_nas: "Aucune entité NAS trouvée. Une intégration prise en charge (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP ou ASUSTOR) est-elle installée ?",
+    no_nas: "Aucune entité NAS trouvée. Une intégration prise en charge (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ou ASUSTOR) est-elle installée ?",
     unknown_nas: "NAS introuvable",
     status_ok: "Normal",
     status_problem: "Alerte",
@@ -168,7 +168,7 @@ const STRINGS = {
     bad_sectors: "Secteurs défectueux",
     life_ok: "Durée de vie OK",
     low_life: "Fin de vie proche",
-    nas: "NAS (appareil UGREEN, Synology DSM, OpenMediaVault, QNAP ou ASUSTOR)",
+    nas: "NAS (appareil UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP ou ASUSTOR)",
     title: "Titre (facultatif, nom du NAS par défaut)",
     show_image: "Afficher l'illustration du NAS",
     illustration: "Illustration animée",
@@ -233,7 +233,7 @@ const STRINGS = {
     hours: "h",
     days: "T",
     minutes: "min",
-    no_nas: "Keine NAS-Entitäten gefunden. Ist eine unterstützte Integration (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP oder ASUSTOR) installiert?",
+    no_nas: "Keine NAS-Entitäten gefunden. Ist eine unterstützte Integration (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP oder ASUSTOR) installiert?",
     unknown_nas: "NAS nicht gefunden",
     status_ok: "Normal",
     status_problem: "Warnung",
@@ -276,7 +276,7 @@ const STRINGS = {
     bad_sectors: "Defekte Sektoren",
     life_ok: "Lebensdauer OK",
     low_life: "Lebensdauer gering",
-    nas: "NAS (UGREEN-, Synology-DSM-, OpenMediaVault, QNAP- oder ASUSTOR-Gerät)",
+    nas: "NAS (UGREEN-, Synology-DSM-, OpenMediaVault, Glances, QNAP- oder ASUSTOR-Gerät)",
     title: "Titel (optional, standardmäßig der NAS-Name)",
     show_image: "NAS-Bild anzeigen",
     illustration: "Animierte Illustration",
@@ -341,7 +341,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "No se han encontrado entidades de NAS. ¿Está instalada una integración compatible (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP o ASUSTOR)?",
+    no_nas: "No se han encontrado entidades de NAS. ¿Está instalada una integración compatible (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP o ASUSTOR)?",
     unknown_nas: "NAS no encontrado",
     status_ok: "Normal",
     status_problem: "Alerta",
@@ -384,7 +384,7 @@ const STRINGS = {
     bad_sectors: "Sectores defectuosos",
     life_ok: "Vida útil OK",
     low_life: "Vida útil baja",
-    nas: "NAS (dispositivo UGREEN, Synology DSM, OpenMediaVault, QNAP o ASUSTOR)",
+    nas: "NAS (dispositivo UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP o ASUSTOR)",
     title: "Título (opcional, por defecto el nombre del NAS)",
     show_image: "Mostrar la imagen del NAS",
     illustration: "Ilustración animada",
@@ -449,7 +449,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Нису пронађени NAS ентитети. Да ли је инсталирана подржана интеграција (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP или ASUSTOR)?",
+    no_nas: "Нису пронађени NAS ентитети. Да ли је инсталирана подржана интеграција (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP или ASUSTOR)?",
     unknown_nas: "NAS није пронађен",
     status_ok: "Нормално",
     status_problem: "Упозорење",
@@ -492,7 +492,7 @@ const STRINGS = {
     bad_sectors: "Лоши сектори",
     life_ok: "Век трајања у реду",
     low_life: "Низак век трајања",
-    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, QNAP или ASUSTOR уређај)",
+    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP или ASUSTOR уређај)",
     title: "Наслов (опционо, подразумевано је назив NAS-а)",
     show_image: "Прикажи слику NAS-а",
     illustration: "Анимирана илустрација",
@@ -557,7 +557,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nisu pronađeni NAS entiteti. Da li je instalirana podržana integracija (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP ili ASUSTOR)?",
+    no_nas: "Nisu pronađeni NAS entiteti. Da li je instalirana podržana integracija (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ili ASUSTOR)?",
     unknown_nas: "NAS nije pronađen",
     status_ok: "Normalno",
     status_problem: "Upozorenje",
@@ -600,7 +600,7 @@ const STRINGS = {
     bad_sectors: "Loši sektori",
     life_ok: "Vek trajanja u redu",
     low_life: "Nizak vek trajanja",
-    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, QNAP ili ASUSTOR uređaj)",
+    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP ili ASUSTOR uređaj)",
     title: "Naslov (opciono, podrazumevano je naziv NAS-a)",
     show_image: "Prikaži sliku NAS-a",
     illustration: "Animirana ilustracija",
@@ -665,7 +665,7 @@ const STRINGS = {
     hours: "h",
     days: "g",
     minutes: "min",
-    no_nas: "Nessuna entità NAS trovata. È installata un'integrazione supportata (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP o ASUSTOR)?",
+    no_nas: "Nessuna entità NAS trovata. È installata un'integrazione supportata (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP o ASUSTOR)?",
     unknown_nas: "NAS non trovato",
     status_ok: "Normale",
     status_problem: "Avviso",
@@ -708,7 +708,7 @@ const STRINGS = {
     bad_sectors: "Settori danneggiati",
     life_ok: "Durata OK",
     low_life: "Durata residua bassa",
-    nas: "NAS (dispositivo UGREEN, Synology DSM, OpenMediaVault, QNAP o ASUSTOR)",
+    nas: "NAS (dispositivo UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP o ASUSTOR)",
     title: "Titolo (facoltativo, per impostazione predefinita il nome del NAS)",
     show_image: "Mostra l'immagine del NAS",
     illustration: "Illustrazione animata",
@@ -773,7 +773,7 @@ const STRINGS = {
     hours: "u",
     days: "d",
     minutes: "min",
-    no_nas: "Geen NAS-entiteiten gevonden. Is een ondersteunde integratie (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP of ASUSTOR) geïnstalleerd?",
+    no_nas: "Geen NAS-entiteiten gevonden. Is een ondersteunde integratie (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP of ASUSTOR) geïnstalleerd?",
     unknown_nas: "NAS niet gevonden",
     status_ok: "Normaal",
     status_problem: "Waarschuwing",
@@ -816,7 +816,7 @@ const STRINGS = {
     bad_sectors: "Slechte sectoren",
     life_ok: "Levensduur OK",
     low_life: "Levensduur laag",
-    nas: "NAS (UGREEN-, Synology DSM-, OpenMediaVault, QNAP- of ASUSTOR-apparaat)",
+    nas: "NAS (UGREEN-, Synology DSM-, OpenMediaVault, Glances, QNAP- of ASUSTOR-apparaat)",
     title: "Titel (optioneel, standaard de naam van de NAS)",
     show_image: "Afbeelding van de NAS weergeven",
     illustration: "Geanimeerde illustratie",
@@ -881,7 +881,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nenhuma entidade de NAS encontrada. Está instalada uma integração suportada (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP ou ASUSTOR)?",
+    no_nas: "Nenhuma entidade de NAS encontrada. Está instalada uma integração suportada (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ou ASUSTOR)?",
     unknown_nas: "NAS não encontrado",
     status_ok: "Normal",
     status_problem: "Aviso",
@@ -924,7 +924,7 @@ const STRINGS = {
     bad_sectors: "Setores defeituosos",
     life_ok: "Vida útil OK",
     low_life: "Vida útil baixa",
-    nas: "NAS (dispositivo UGREEN, Synology DSM, OpenMediaVault, QNAP ou ASUSTOR)",
+    nas: "NAS (dispositivo UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP ou ASUSTOR)",
     title: "Título (opcional, por predefinição o nome do NAS)",
     show_image: "Mostrar a imagem do NAS",
     illustration: "Ilustração animada",
@@ -989,7 +989,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nie znaleziono encji NAS. Czy zainstalowano obsługiwaną integrację (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP lub ASUSTOR)?",
+    no_nas: "Nie znaleziono encji NAS. Czy zainstalowano obsługiwaną integrację (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP lub ASUSTOR)?",
     unknown_nas: "Nie znaleziono NAS",
     status_ok: "Normalny",
     status_problem: "Ostrzeżenie",
@@ -1032,7 +1032,7 @@ const STRINGS = {
     bad_sectors: "Uszkodzone sektory",
     life_ok: "Żywotność OK",
     low_life: "Niska żywotność",
-    nas: "NAS (urządzenie UGREEN, Synology DSM, OpenMediaVault, QNAP lub ASUSTOR)",
+    nas: "NAS (urządzenie UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP lub ASUSTOR)",
     title: "Tytuł (opcjonalny, domyślnie nazwa NAS)",
     show_image: "Pokaż obraz NAS",
     illustration: "Animowana ilustracja",
@@ -1097,7 +1097,7 @@ const STRINGS = {
     hours: "h",
     days: "z",
     minutes: "min",
-    no_nas: "Nu s-au găsit entități NAS. Este instalată o integrare compatibilă (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP sau ASUSTOR)?",
+    no_nas: "Nu s-au găsit entități NAS. Este instalată o integrare compatibilă (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP sau ASUSTOR)?",
     unknown_nas: "NAS negăsit",
     status_ok: "Normal",
     status_problem: "Avertisment",
@@ -1140,7 +1140,7 @@ const STRINGS = {
     bad_sectors: "Sectoare defecte",
     life_ok: "Durată de viață OK",
     low_life: "Durată de viață redusă",
-    nas: "NAS (dispozitiv UGREEN, Synology DSM, OpenMediaVault, QNAP sau ASUSTOR)",
+    nas: "NAS (dispozitiv UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP sau ASUSTOR)",
     title: "Titlu (opțional, implicit numele NAS-ului)",
     show_image: "Afișează imaginea NAS-ului",
     illustration: "Ilustrație animată",
@@ -1205,7 +1205,7 @@ const STRINGS = {
     hours: "t",
     days: "d",
     minutes: "min",
-    no_nas: "Ingen NAS-enheder fundet. Er en understøttet integration (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP eller ASUSTOR) installeret?",
+    no_nas: "Ingen NAS-enheder fundet. Er en understøttet integration (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP eller ASUSTOR) installeret?",
     unknown_nas: "NAS ikke fundet",
     status_ok: "Normal",
     status_problem: "Advarsel",
@@ -1248,7 +1248,7 @@ const STRINGS = {
     bad_sectors: "Dårlige sektorer",
     life_ok: "Levetid OK",
     low_life: "Lav levetid",
-    nas: "NAS (UGREEN-, Synology DSM-, OpenMediaVault, QNAP- eller ASUSTOR-enhed)",
+    nas: "NAS (UGREEN-, Synology DSM-, OpenMediaVault, Glances, QNAP- eller ASUSTOR-enhed)",
     title: "Titel (valgfri, som standard NAS'ens navn)",
     show_image: "Vis billede af NAS'en",
     illustration: "Animeret illustration",
@@ -1313,7 +1313,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Inga NAS-entiteter hittades. Är en integration som stöds (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP eller ASUSTOR) installerad?",
+    no_nas: "Inga NAS-entiteter hittades. Är en integration som stöds (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP eller ASUSTOR) installerad?",
     unknown_nas: "NAS hittades inte",
     status_ok: "Normal",
     status_problem: "Varning",
@@ -1356,7 +1356,7 @@ const STRINGS = {
     bad_sectors: "Dåliga sektorer",
     life_ok: "Livslängd OK",
     low_life: "Låg livslängd",
-    nas: "NAS (UGREEN-, Synology DSM-, OpenMediaVault, QNAP- eller ASUSTOR-enhet)",
+    nas: "NAS (UGREEN-, Synology DSM-, OpenMediaVault, Glances, QNAP- eller ASUSTOR-enhet)",
     title: "Titel (valfri, NAS-enhetens namn som standard)",
     show_image: "Visa bild av NAS-enheten",
     illustration: "Animerad illustration",
@@ -1421,7 +1421,7 @@ const STRINGS = {
     hours: "ч",
     days: "д",
     minutes: "мин",
-    no_nas: "Не са намерени NAS обекти. Инсталирана ли е поддържана интеграция (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP или ASUSTOR)?",
+    no_nas: "Не са намерени NAS обекти. Инсталирана ли е поддържана интеграция (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP или ASUSTOR)?",
     unknown_nas: "NAS не е намерен",
     status_ok: "Нормално",
     status_problem: "Предупреждение",
@@ -1464,7 +1464,7 @@ const STRINGS = {
     bad_sectors: "Лоши сектори",
     life_ok: "Живот ОК",
     low_life: "Нисък живот",
-    nas: "NAS (устройство UGREEN, Synology DSM, OpenMediaVault, QNAP или ASUSTOR)",
+    nas: "NAS (устройство UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP или ASUSTOR)",
     title: "Заглавие (по избор, по подразбиране името на NAS)",
     show_image: "Показване на изображение на NAS",
     illustration: "Анимирана илюстрация",
@@ -1529,7 +1529,7 @@ const STRINGS = {
     hours: "ч",
     days: "д",
     minutes: "мин",
-    no_nas: "Объекты NAS не найдены. Установлена ли поддерживаемая интеграция (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP или ASUSTOR)?",
+    no_nas: "Объекты NAS не найдены. Установлена ли поддерживаемая интеграция (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP или ASUSTOR)?",
     unknown_nas: "NAS не найден",
     status_ok: "Норма",
     status_problem: "Предупреждение",
@@ -1572,7 +1572,7 @@ const STRINGS = {
     bad_sectors: "Сбойные секторы",
     life_ok: "Ресурс в норме",
     low_life: "Ресурс на исходе",
-    nas: "NAS (устройство UGREEN, Synology DSM, OpenMediaVault, QNAP или ASUSTOR)",
+    nas: "NAS (устройство UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP или ASUSTOR)",
     title: "Заголовок (необязательно, по умолчанию имя NAS)",
     show_image: "Показывать изображение NAS",
     illustration: "Анимированная иллюстрация",
@@ -1637,7 +1637,7 @@ const STRINGS = {
     hours: "год",
     days: "д",
     minutes: "хв",
-    no_nas: "Об'єкти NAS не знайдено. Чи встановлено підтримувану інтеграцію (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP або ASUSTOR)?",
+    no_nas: "Об'єкти NAS не знайдено. Чи встановлено підтримувану інтеграцію (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP або ASUSTOR)?",
     unknown_nas: "NAS не знайдено",
     status_ok: "Норма",
     status_problem: "Попередження",
@@ -1680,7 +1680,7 @@ const STRINGS = {
     bad_sectors: "Збійні сектори",
     life_ok: "Ресурс у нормі",
     low_life: "Ресурс вичерпується",
-    nas: "NAS (пристрій UGREEN, Synology DSM, OpenMediaVault, QNAP або ASUSTOR)",
+    nas: "NAS (пристрій UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP або ASUSTOR)",
     title: "Заголовок (необов'язково, за замовчуванням назва NAS)",
     show_image: "Показувати зображення NAS",
     illustration: "Анімована ілюстрація",
@@ -1745,7 +1745,7 @@ const STRINGS = {
     hours: "ó",
     days: "n",
     minutes: "p",
-    no_nas: "Nem található NAS-entitás. Telepítve van egy támogatott integráció (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP vagy ASUSTOR)?",
+    no_nas: "Nem található NAS-entitás. Telepítve van egy támogatott integráció (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP vagy ASUSTOR)?",
     unknown_nas: "A NAS nem található",
     status_ok: "Normál",
     status_problem: "Figyelmeztetés",
@@ -1788,7 +1788,7 @@ const STRINGS = {
     bad_sectors: "Hibás szektorok",
     life_ok: "Élettartam OK",
     low_life: "Alacsony élettartam",
-    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, QNAP vagy ASUSTOR eszköz)",
+    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP vagy ASUSTOR eszköz)",
     title: "Cím (nem kötelező, alapértelmezés szerint a NAS neve)",
     show_image: "NAS képének megjelenítése",
     illustration: "Animált illusztráció",
@@ -1853,7 +1853,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nenašli sa žiadne entity NAS. Je nainštalovaná podporovaná integrácia (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP alebo ASUSTOR)?",
+    no_nas: "Nenašli sa žiadne entity NAS. Je nainštalovaná podporovaná integrácia (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP alebo ASUSTOR)?",
     unknown_nas: "NAS sa nenašiel",
     status_ok: "Normálny",
     status_problem: "Upozornenie",
@@ -1896,7 +1896,7 @@ const STRINGS = {
     bad_sectors: "Chybné sektory",
     life_ok: "Životnosť OK",
     low_life: "Nízka životnosť",
-    nas: "NAS (zariadenie UGREEN, Synology DSM, OpenMediaVault, QNAP alebo ASUSTOR)",
+    nas: "NAS (zariadenie UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP alebo ASUSTOR)",
     title: "Názov (voliteľný, predvolene názov NAS)",
     show_image: "Zobraziť obrázok NAS",
     illustration: "Animovaná ilustrácia",
@@ -1961,7 +1961,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nebyly nalezeny žádné entity NAS. Je nainstalována podporovaná integrace (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP nebo ASUSTOR)?",
+    no_nas: "Nebyly nalezeny žádné entity NAS. Je nainstalována podporovaná integrace (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP nebo ASUSTOR)?",
     unknown_nas: "NAS nenalezen",
     status_ok: "Normální",
     status_problem: "Varování",
@@ -2004,7 +2004,7 @@ const STRINGS = {
     bad_sectors: "Vadné sektory",
     life_ok: "Životnost OK",
     low_life: "Nízká životnost",
-    nas: "NAS (zařízení UGREEN, Synology DSM, OpenMediaVault, QNAP nebo ASUSTOR)",
+    nas: "NAS (zařízení UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP nebo ASUSTOR)",
     title: "Název (volitelný, výchozí je název NAS)",
     show_image: "Zobrazit obrázek NAS",
     illustration: "Animovaná ilustrace",
@@ -2069,7 +2069,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Ni najdenih entitet NAS. Ali je nameščena podprta integracija (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP ali ASUSTOR)?",
+    no_nas: "Ni najdenih entitet NAS. Ali je nameščena podprta integracija (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ali ASUSTOR)?",
     unknown_nas: "NAS ni najden",
     status_ok: "Normalno",
     status_problem: "Opozorilo",
@@ -2112,7 +2112,7 @@ const STRINGS = {
     bad_sectors: "Slabi sektorji",
     life_ok: "Življenjska doba OK",
     low_life: "Nizka življenjska doba",
-    nas: "NAS (naprava UGREEN, Synology DSM, OpenMediaVault, QNAP ali ASUSTOR)",
+    nas: "NAS (naprava UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP ali ASUSTOR)",
     title: "Naslov (neobvezno, privzeto ime NAS)",
     show_image: "Prikaži sliko NAS",
     illustration: "Animirana ilustracija",
@@ -2177,7 +2177,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Netika atrastas NAS entītijas. Vai ir instalēta atbalstīta integrācija (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP vai ASUSTOR)?",
+    no_nas: "Netika atrastas NAS entītijas. Vai ir instalēta atbalstīta integrācija (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP vai ASUSTOR)?",
     unknown_nas: "NAS nav atrasts",
     status_ok: "Normāls",
     status_problem: "Brīdinājums",
@@ -2220,7 +2220,7 @@ const STRINGS = {
     bad_sectors: "Bojāti sektori",
     life_ok: "Kalpošanas laiks kārtībā",
     low_life: "Zems kalpošanas laiks",
-    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, QNAP vai ASUSTOR ierīce)",
+    nas: "NAS (UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP vai ASUSTOR ierīce)",
     title: "Nosaukums (neobligāts, pēc noklusējuma NAS nosaukums)",
     show_image: "Rādīt NAS attēlu",
     illustration: "Animēta ilustrācija",
@@ -2285,7 +2285,7 @@ const STRINGS = {
     hours: "ώρ.",
     days: "ημ.",
     minutes: "λεπ.",
-    no_nas: "Δεν βρέθηκαν οντότητες NAS. Είναι εγκατεστημένη μια υποστηριζόμενη ενσωμάτωση (UGREEN NAS, Synology DSM, OpenMediaVault, QNAP ή ASUSTOR);",
+    no_nas: "Δεν βρέθηκαν οντότητες NAS. Είναι εγκατεστημένη μια υποστηριζόμενη ενσωμάτωση (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ή ASUSTOR);",
     unknown_nas: "Το NAS δεν βρέθηκε",
     status_ok: "Κανονικό",
     status_problem: "Προειδοποίηση",
@@ -2328,7 +2328,7 @@ const STRINGS = {
     bad_sectors: "Κατεστραμμένοι τομείς",
     life_ok: "Διάρκεια ζωής OK",
     low_life: "Χαμηλή διάρκεια ζωής",
-    nas: "NAS (συσκευή UGREEN, Synology DSM, OpenMediaVault, QNAP ή ASUSTOR)",
+    nas: "NAS (συσκευή UGREEN, Synology DSM, OpenMediaVault, Glances, QNAP ή ASUSTOR)",
     title: "Τίτλος (προαιρετικός, από προεπιλογή το όνομα του NAS)",
     show_image: "Εμφάνιση εικόνας του NAS",
     illustration: "Κινούμενη εικονογράφηση",
@@ -2643,6 +2643,8 @@ const PALETTES = {
   qnap: { top: "#3c3f44", bottom: "#1c1e21", front: "#17181b", tray: "#24262a", handle: "#3a3d42", mark: "#8d9196", accent: "#c8a46a" },
   // Unraid runs on any hardware: a dark home-server tower with Unraid's orange strip.
   omv: { top: "#374659", bottom: "#101823", front: "#172333", tray: "#243348", handle: "#425972", mark: "#98bbd9", accent: "#48b2ed" },
+  // Glances runs on any hardware: a neutral dark tower with Glances' green strip.
+  glances: { top: "#3d4340", bottom: "#141816", front: "#121614", tray: "#212724", handle: "#3a433e", mark: "#7f8a84", accent: "#57cb6a" },
   unraid: { top: "#3a3c40", bottom: "#151618", front: "#121315", tray: "#212326", handle: "#383b40", mark: "#7a7e84", accent: "#f15a2c" },
 };
 
@@ -2836,6 +2838,7 @@ const nasSvg = (model, brand) => {
   const b = (/^FS\d/.test(m) && brand === "asustor" ? "asustor" : brandOfModel(m)) || brand || "ugreen";
   if (b === "asustor") return asustorSvg(m);
   if (b === "omv") return towerSvg(4, PALETTES.omv);
+  if (b === "glances") return towerSvg(4, PALETTES.glances);
   if (UNRAID_BRANDS.has(b)) return towerSvg(6, PALETTES.unraid);
   if (b === "synology") return /^RS/.test(m) ? rackSvg(synoRackBays(m), PALETTES.synology) : towerSvg(synoBays(m), PALETTES.synology);
   if (b === "qnap") return /U(-RP)?$/.test(m) ? rackSvg(qnapBays(m), PALETTES.qnap) : towerSvg(qnapBays(m), PALETTES.qnap);
@@ -2849,7 +2852,7 @@ const nasSvg = (model, brand) => {
 const nasPicture = (image, model, brand) =>
   /^(https?:|\/|data:)/.test(image || "") ? image : `data:image/svg+xml,${encodeURIComponent(nasSvg(image || model, brand))}`;
 
-const BRAND_NAMES = { ugreen: "UGREEN", synology: "Synology", qnap: "QNAP", asustor: "ASUSTOR", unraid: "Unraid", unraid_agent: "Unraid", omv: "OpenMediaVault" };
+const BRAND_NAMES = { ugreen: "UGREEN", synology: "Synology", qnap: "QNAP", asustor: "ASUSTOR", unraid: "Unraid", unraid_agent: "Unraid", omv: "OpenMediaVault", glances: "Glances" };
 
 const BRAND_SITES = {
   ugreen: "https://nas.ugreen.com",
@@ -2857,6 +2860,7 @@ const BRAND_SITES = {
   qnap: "https://www.qnap.com",
   asustor: "https://www.asustor.com",
   omv: "https://www.openmediavault.org",
+  glances: "https://nicolargo.github.io/glances/",
   unraid: "https://unraid.net",
   unraid_agent: "https://unraid.net",
 };
@@ -2884,6 +2888,7 @@ BRAND_LOGOS.unraid = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/200
 BRAND_LOGOS.unraid_agent = BRAND_LOGOS.unraid;
 // Dashboard Icons (images/openmediavault.svg).
 BRAND_LOGOS.omv = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20xml%3Aspace%3D%22preserve%22%20id%3D%22svg4578%22%20x%3D%220%22%20y%3D%220%22%20version%3D%221.1%22%20viewBox%3D%220%20-0.05%20512%20512%22%3E%3Cstyle%3E.st2%7Bfill%3A%23fff%7D%3C%2Fstyle%3E%3Cg%20id%3D%22layer1%22%20transform%3D%22translate%28-130.696%20-505.148%29%22%3E%3Cpath%20d%3D%22M631.2%201017.1h-489c-6.4%200-11.5-5.1-11.5-11.5v-489c0-6.4%205.1-11.5%2011.5-11.5h489c6.4%200%2011.5%205.1%2011.5%2011.5v489c0%206.4-5.2%2011.5-11.5%2011.5%22%20style%3D%22fill%3A%235dacdf%22%2F%3E%3Cg%20id%3D%22g4145%22%3E%3Cpath%20id%3D%22rect3772-1-2-9-1-9%22%20d%3D%22M187.7%20573.5h398c4.1%200%207.4%203.3%207.4%207.4v360.4c0%204.1-3.3%207.4-7.4%207.4h-398c-4.1%200-7.4-3.3-7.4-7.4V581c0-4.1%203.3-7.5%207.4-7.5z%22%20style%3D%22fill%3Anone%3Bstroke%3A%23fff%3Bstroke-width%3A4.7859%22%2F%3E%3Cg%20id%3D%22g4372%22%20transform%3D%22translate%28-228.617%20-1077.89%29scale%282.34953%29%22%3E%3Cpath%20id%3D%22path23-4-1-6-9-0%22%20d%3D%22M197%20724.4c-1.5%200-2.8%201.1-2.8%202.6v28.3c0%201.4%201.2%202.6%202.8%202.6h129.8c1.5%200%202.8-1.2%202.8-2.6V727c0-1.4-1.2-2.6-2.8-2.6zm15.8%206.8c5.5%200%209.9%204.5%209.9%209.9%200%205.5-4.5%209.9-9.9%209.9-5.5%200-9.9-4.5-9.9-9.9-.1-5.5%204.4-9.9%209.9-9.9m0%204.7c-2.9%200-5.2%202.3-5.2%205.2s2.3%205.2%205.2%205.2%205.2-2.3%205.2-5.2-2.4-5.2-5.2-5.2%22%20class%3D%22st2%22%2F%3E%3Cpath%20id%3D%22path23-4-1-8-7-5%22%20d%3D%22M197%20766c-1.5%200-2.8%201.1-2.8%202.6v28.3c0%201.4%201.2%202.6%202.8%202.6h129.8c1.5%200%202.8-1.2%202.8-2.6v-28.3c0-1.4-1.2-2.6-2.8-2.6zm15.8%206.8c5.5%200%209.9%204.5%209.9%209.9%200%205.5-4.5%209.9-9.9%209.9-5.5%200-9.9-4.5-9.9-9.9-.1-5.5%204.4-9.9%209.9-9.9m0%204.7c-2.9%200-5.2%202.3-5.2%205.2s2.3%205.2%205.2%205.2%205.2-2.3%205.2-5.2c0-2.8-2.4-5.2-5.2-5.2%22%20class%3D%22st2%22%2F%3E%3Cpath%20id%3D%22path23-4-1-8-3-8-73%22%20d%3D%22M197%20807.6c-1.5%200-2.8%201.1-2.8%202.6v28.3c0%201.4%201.2%202.6%202.8%202.6h129.8c1.5%200%202.8-1.2%202.8-2.6v-28.3c0-1.4-1.2-2.6-2.8-2.6zm15.8%206.8c5.5%200%209.9%204.5%209.9%209.9%200%205.5-4.5%209.9-9.9%209.9-5.5%200-9.9-4.5-9.9-9.9-.1-5.5%204.4-9.9%209.9-9.9m0%204.7c-2.9%200-5.2%202.3-5.2%205.2s2.3%205.2%205.2%205.2%205.2-2.3%205.2-5.2c0-2.8-2.4-5.2-5.2-5.2%22%20class%3D%22st2%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E";
+BRAND_LOGOS.glances = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20xml:space=%22preserve%22%20id=%22Layer_1%22%20x=%220%22%20y=%220%22%20version=%221.1%22%20viewBox=%2224.6%201.3%20462.81%20509.4%22%3E%3Cstyle%3E.st0%7Bfill-rule:evenodd;clip-rule:evenodd;fill:%2357cb6a%7D%3C/style%3E%3Cpath%20d=%22M279.4%2061.9c-47.8%200-91.5%2017.3-125.4%2045.9l-39.2-46.3C159.3%2024%20216.7%201.3%20279.4%201.3S399.6%2024%20444%2061.5l-39.2%2046.3C371%2079.1%20327.2%2061.9%20279.4%2061.9%22%20class=%22st0%22/%3E%3Cpath%20d=%22M81.1%20270.6c9.8-32.1%2025.6-60.6%2047.6-85.6-5.3.7-10.5%202.2-15.5%204.5-.3-.2-.5-.3-.7-.5s-.5-.3-.7-.5c18.6-27.8%2042-50.6%2070.1-68.6-16.9-28.2-25.5-58.7-26-91.6%2038.4%206.2%2070.8%2023.4%2097.1%2051.6%2046.8%208.1%2089.2%2026.2%20127.2%2054.1%209.4%206.7%2016.6%2015.2%2021.5%2025.5q3.3%2012%206%2024c3.3%207.3%208.2%2013.5%2014.5%2018.5q12.3%2010.8%2027%2018%2018.6%205.85%2038.1%207.5c.7%209.9-1.9%2018.9-7.5%2027-21.2%2015.9-45.1%2022.1-71.6%2018.5-21.9-3.8-43.8-7.6-65.6-11.5-16.8.5-26.5%209.1-29.1%2026-1.6%2014.1%201.4%2027.1%209%2039.1%203.8%205.9%207.8%2011.5%2012%2017%2011.7%2013.2%2024.3%2025.6%2037.6%2037.1-6.8%201.9-13.8%203.1-21%203.5%207.4%204.4%2016.3%2010%2025.5%2015.8%2015.7%209.9%2032.5%2020.6%2045.6%2027.2-54.3%2031.5-113%2065.4-234.4%2019.6-52.1-19.7-92.4-55.2-106.6-91.8-12.5-31.6-9.9-52.4-.1-84.4m239.4-98.5c24.7%2014.2%2053.2%2011%2053.2%2011s-10.1-28.7-34.7-42.9-54.5-8.6-54.5-8.6%2011.4%2026.2%2036%2040.5%22%20style=%22fill-rule:evenodd;clip-rule:evenodd;fill:%23080808%22/%3E%3Cpath%20d=%22M324%20363.6c-5.7-.3-11.4-.8-17-1.5%2020.8%2015.9%2036.8%2035.6%2048.1%2059.1-4.8-1.6-9.8-2.8-15-3.5%204%209.6%208%2019.3%2012%2029-65.9%2019.2-127.1%209.5-183.7-29-.7-5.7-.7-11.3%200-17%201.3-12.1%203-24.1%205-36.1-9.9%2011.9-17.2%2025.2-22%2040.1l-6.5-6.5c2.9-21.6%209.5-42%2020-61.1-2.3.4-4.6.4-7%200%201.2.9%201.2%201.7%200%202.5-4.7%203.3-9.4%206.7-14%2010%2013.2-28.7%2032.2-52.9%2057.1-72.6%206.9-4.6%2014.3-8.5%2022-11.5%202.1%2013.4%205.6%2026.4%2010.5%2039.1.6%201.6%201.6%203%203%204%209.7-18.2%2021.6-34.9%2035.5-50.1l-1-1c-11.5%206.3-21.7%2014.3-30.5%2024-4-11-6.3-22.4-7-34-.4-.9-1.1-1.6-2-2-15.7%205.5-30.3%2012.8-44.1%2022q8.4-27.15%2025.5-50.1c-1.9-1.1-3.9-1.3-6-.5-6.3%201.9-12.7%203.8-19%205.5v-1c18.5-21.6%2041.8-35%2070.1-40.1-7.5-3.3-15.1-6.2-23-8.5q30.75-.3%2059.1%2012c26%2013%2051.3%2027%2076.1%2042.1%2026.4%2015.4%2054.7%2021.7%2085.1%2019%205.7-2.8%2010.7-2%2015%202.5-17%2013.6-36.3%2018.8-58.1%2015.5-17.8-3.2-35.5-6.8-53.1-11-42.5-9.2-62.7%207.9-60.6%2051.6%201.1%2010.4%203.8%2020.4%208%2030%205.4%2010.1%2011.2%2019.8%2017.5%2029.1M216.9%2075.2c-8.8-4.6-17.8-8.9-27-13l-1%201c4.4%206.9%208.4%2014.1%2012%2021.5-3.6-1-6.9-2.9-10-5.5l-1%201c1.5%206.7%202.8%2013.3%204%2020-11.4-15.6-19.1-32.9-23-52.1%2017.8%204.9%2033.2%2013.9%2046%2027.1%22%20style=%22fill-rule:evenodd;clip-rule:evenodd;opacity:.976;fill:%23383838%22/%3E%3Cpath%20d=%22M154.1%20107.8C112%20143.5%2085.3%20196.6%2085.3%20256c0%20107.2%2086.9%20194.1%20194.1%20194.1%2040.1%200%2077.2-12.1%20108.1-32.9V311.5h60.6v135.9l-11.6%209.1c-43.3%2034-97.9%2054.2-157.2%2054.2-140.7%200-254.7-114-254.7-254.7%200-78%2035.1-147.8%2090.2-194.5z%22%20class=%22st0%22/%3E%3Cpath%20d=%22M326.1%20168.1v-17.2c-.4.4-1%20.8-1.7%201.3-.6.4-1.3.8-2%201.1s-1.4.7-2.1%201-1.3.5-1.8.7v-5.1c.6-.2%201.3-.6%202-1.1.8-.5%201.5-1%202.3-1.5.7-.6%201.4-1.1%202-1.6q.9-.75%201.2-1.2h5.6v23.7h-5.5z%22%20style=%22fill:%2357cb6a%22/%3E%3C/svg%3E";
 
 const UGREEN_LOGO = `<svg viewBox="31.54 11.44 86.93 129.63"><defs><linearGradient id="ug-logo" x1="75" y1="10.18" x2="75" y2="137.54" gradientUnits="userSpaceOnUse">
   <stop offset="0" stop-color="#02f2a6"/><stop offset="1" stop-color="#001509"/></linearGradient></defs>
@@ -3120,7 +3125,7 @@ const offlineUgreen = (hass, nasId) => {
   return offline ? nas : null;
 };
 
-const REGISTRY_PLATFORMS = { synology: "synology_dsm", qnap: "qnap", asustor: "asustor", unraid: "unraid", unraid_agent: "unraid_management_agent", omv: "omv" };
+const REGISTRY_PLATFORMS = { synology: "synology_dsm", qnap: "qnap", asustor: "asustor", unraid: "unraid", unraid_agent: "unraid_management_agent", omv: "omv", glances: "glances" };
 
 const UNRAID_BRANDS = new Set(["unraid", "unraid_agent"]);
 
@@ -3349,6 +3354,89 @@ const set = (obj, k, id) => {
   if (!(k in obj)) obj[k] = id;
 };
 
+const GLANCES_SCALARS = { cpu_usage: "cpu_usage", memory_usage: "ram_usage", memory_use: "ram_used", uptime: "boot" };
+const GLANCES_VOLUME_KEYS = { disk_usage: "used_pct", disk_used: "used_size", disk_size: "total_size", disk_free: "available_size" };
+// Mounts of the system itself, or of files bound into the Glances container (/etc/hosts…): no storage of the NAS. Drives
+// mounted under /run/media or /var/mnt, as some distributions do, are.
+const GLANCES_SYSTEM_MOUNT = /^(?:\/rootfs)?\/(?:boot|dev|etc|nix|overlay|proc|run(?!\/media\/)|snap|sys|tmp|usr|var(?!\/(?:home|media|mnt|srv)(?:\/|$))|mnt\/(?:boot|overlay))(?:\/|$)/;
+const GLANCES_GPU = /\(GPU [^)]*\)/;
+const GLANCES_DISK = /(?:^|[\s/])(sd[a-z]+|hd[a-z]+|nvme\d+\w*|(?:drivetemp|composite)(?: \d+)?)(?=\s|$)/i;
+// CPU temperatures, the whole package before a single core; then the board's.
+const GLANCES_CPU_TEMPS = [/\bpackage\b/i, /\b(?:tctl|tdie)\b/i, /(?:^|[\s_])(?:cpu|soc|coretemp|k10temp|x86_pkg)/i, /\bcore\b/i];
+const GLANCES_BOARD_TEMP = /\b(?:acpitz|systin|motherboard|mainboard|board|pch\w*)\b/i;
+const GLANCES_PHYSICAL_NET = /(?:^|\s)(?:eth\d+|en[opsx]\w+|bond\d+|br\d+|wl\w+)(?=\s|$)/i;
+const GLANCES_VIRTUAL_NET = /(?:^|\s)(?:lo|hassio|(?:docker|veth|br-|virbr|vnet|zt|tailscale|wg|tun|tap)\S*)(?=\s|$)/i;
+
+/** The mount point in each name: from its slash (or drive letter) up to the words every name ends with. */
+const glancesMounts = (names, known = []) => {
+  const words = names.map((n) => {
+    const m = /(?:^|\s)(?=\/|[A-Z]:(?:[\\/]|\s|$))/.exec(n);
+    return m ? n.slice(m.index).trim().split(/\s+/) : null;
+  });
+  // A mount already told apart among more names comes first: fewer names (disabled sensors) say less.
+  const seen = (w) => known.filter((k) => `${w.join(" ")} `.startsWith(`${k} `)).sort((a, b) => b.length - a.length)[0];
+  const found = words.filter(Boolean);
+  if (found.length === 1) {
+    // Nothing to compare a lone name with: the integration's own English words are known, else the first word.
+    const text = found[0].join(" ");
+    const mount = text.replace(/ disk (?:usage|used|size|free)$/i, "");
+    return words.map((w) => w && (seen(w) ?? (mount === text ? w[0] : mount)));
+  }
+  let end = 0;
+  while (found.length && found.every((w) => w.length - 1 > end && w.at(-1 - end) === found[0].at(-1 - end))) end++;
+  return words.map((w) => w && (seen(w) ?? w.slice(0, w.length - end).join(" ")));
+};
+
+/** Fill `nas` from the entities (sorted ids) of one Glances device. */
+const mapGlances = (hass, nas, ids) => {
+  const pool = nas.pools[1];
+  const groups = {};
+  const nameOf = (id) => String(hass.entities[id].name || hass.states[id]?.attributes?.friendly_name || id.split(".")[1]);
+  for (const id of ids) {
+    const tk = hass.entities[id].translation_key;
+    if (Object.hasOwn(GLANCES_SCALARS, tk)) set(nas.scalars, GLANCES_SCALARS[tk], id);
+    else (groups[tk] ??= []).push(id);
+  }
+
+  const volumes = {};
+  const bySize = Object.entries(GLANCES_VOLUME_KEYS).sort(([a], [b]) => (groups[b]?.length ?? 0) - (groups[a]?.length ?? 0));
+  for (const [tk, slot] of bySize) {
+    const list = groups[tk] || [];
+    const mounts = glancesMounts(list.map(nameOf), Object.keys(volumes));
+    list.forEach((id, i) => {
+      if (mounts[i]) set((volumes[mounts[i]] ??= { labelText: mounts[i] }), slot, id);
+    });
+  }
+  const mounts = Object.keys(volumes).sort(naturalOrder);
+  const storage = mounts.filter((m) => !GLANCES_SYSTEM_MOUNT.test(m));
+  // Glances in a container without the host's mounts only sees bound files: one of them still tells the host's disk.
+  for (const m of storage.length ? storage : mounts.slice(0, 1)) pool.volumes[m] = volumes[m];
+
+  const temps = (groups.temperature || []).map((id) => ({ id, name: nameOf(id) })).filter((x) => !GLANCES_GPU.test(x.name));
+  const rest = [];
+  for (const x of temps) {
+    const disk = GLANCES_DISK.exec(x.name)?.[1];
+    // "Composite" is the name the Linux driver gives the temperature of an NVMe drive.
+    if (disk) set((pool.disks[disk] ??= { labelText: disk.replace(/^composite/i, "NVMe") }), "temperature", x.id);
+    else rest.push(x);
+  }
+  for (const re of GLANCES_CPU_TEMPS) {
+    const hit = rest.find((x) => re.test(x.name));
+    if (hit) set(nas.scalars, "cpu_temp", hit.id);
+  }
+  const board = rest.find((x) => GLANCES_BOARD_TEMP.test(x.name));
+  if (board) set(nas.scalars, "sys_temp", board.id);
+
+  (groups.fan_speed || []).filter((id) => !GLANCES_GPU.test(nameOf(id))).forEach((id, i) => { nas.fans[i + 1] = id; });
+
+  // Network: the first physical interface, else the first that is not a container's, a bridge's or a VPN's.
+  for (const [tk, slot] of [["network_rx", "lan_down"], ["network_tx", "lan_up"]]) {
+    const list = groups[tk] || [];
+    const id = list.find((x) => GLANCES_PHYSICAL_NET.test(nameOf(x))) ?? list.find((x) => !GLANCES_VIRTUAL_NET.test(nameOf(x)));
+    if (id) set(nas.scalars, slot, id);
+  }
+};
+
 const discoverRegistry = (hass, brand, nasId) => {
   const cache = registryCache(hass);
   const key = `${brand}\n${nasId || ""}`;
@@ -3372,6 +3460,12 @@ const discoverRegistry = (hass, brand, nasId) => {
   nas.info = { name: dev.name_by_user || dev.name, model: dev.model, version: dev.sw_version, url: dev.configuration_url };
   const units = [];
   if (brand === "omv") cache.set(unitsKey, units);
+  if (brand === "glances") {
+    nas.pools[1] = { volumes: {}, disks: {} };
+    mapGlances(hass, nas, byRoot.get(rootId));
+    cache.set(key, nas);
+    return nas;
+  }
   const SCALARS_BY_KEY = { synology: SYNO_SCALARS, qnap: QNAP_SCALARS, asustor: ASUSTOR_SCALARS, unraid: UNRAID_SCALARS, unraid_agent: UNRAID_SCALARS }[brand];
   const unraid = UNRAID_BRANDS.has(brand);
   const pool = (nas.pools[1] = { volumes: {}, disks: {} });

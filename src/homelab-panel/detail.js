@@ -139,6 +139,13 @@ export const homelabNasDetail = (hass, nas, items) => {
           .sort((a, b) => bay(a).localeCompare(bay(b), "en", { numeric: true }));
         return { ...p, volumes: vols, disks, fallback: `Pool ${n}` };
       });
+  } else if (nas.platform === "glances") {
+    // One device per server: the inventory has already told its readings, volumes and drives apart (their unique ids)
+    const { cpu, ram, uptime, lan_down, lan_up } = nas.entities || {};
+    for (const [slot, id] of Object.entries({ cpu_usage: cpu, ram_usage: ram, boot: uptime, lan_down, lan_up })) if (id) out.scalars[slot] = id;
+    const volumes = parts.filter((p) => p.kind === "volume").map((p) => ({ ...p.entities, fallback: p.name }));
+    const disks = parts.filter((p) => p.kind === "disk").map((p) => ({ ...p.entities, fallback: p.name }));
+    if (volumes.length || disks.length) out.pools = [{ volumes, disks, fallback: "" }];
   } else {
     const vols = [];
     const disks = [];

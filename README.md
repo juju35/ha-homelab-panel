@@ -21,6 +21,7 @@
   <a href="https://www.synology.com"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/synology.png" alt="Synology" height="40"></a>&nbsp;&nbsp;
   <a href="https://www.qnap.com"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/qnap.png" alt="QNAP" height="40"></a>&nbsp;&nbsp;
   <a href="https://www.openmediavault.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/openmediavault.svg" alt="OpenMediaVault" height="40"></a>&nbsp;&nbsp;
+  <a href="https://nicolargo.github.io/glances/"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/glances.svg" alt="Glances" height="40"></a>&nbsp;&nbsp;
   <a href="https://unraid.net"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/unraid.svg" alt="Unraid" height="40"></a>&nbsp;&nbsp;
   <a href="https://networkupstools.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/nut.png" alt="Network UPS Tools" height="40"></a>&nbsp;&nbsp;
   <a href="http://www.apcupsd.org"><img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/apcupsd.png" alt="apcupsd" height="40"></a>&nbsp;&nbsp;
@@ -77,6 +78,7 @@ Run `npm ci`, `npm test` and `npm run previews` with Chromium available to gener
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/synology.png" alt="Synology" height="32"> | [Synology DSM](https://www.home-assistant.io/integrations/synology_dsm/) (built in) | The NAS, its volumes and drives (SMART state, temperature) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/qnap.png" alt="QNAP" height="32"> | [QNAP](https://www.home-assistant.io/integrations/qnap/) (built in) | The NAS, its volumes and drives |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/openmediavault.svg" alt="OpenMediaVault" height="32"> | [OpenMediaVault](https://github.com/tomaae/homeassistant-openmediavault) (`omv` or `openmediavault`) | One Storage card per server. Disks sharing its configuration entry appear as volumes, even without a parent device. |
+| <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/glances.svg" alt="Glances" height="32"> | [Glances](https://www.home-assistant.io/integrations/glances/) (built in) | A server without an integration of its own (ZimaOS, CasaOS, a Linux box…), shown as a NAS: CPU, RAM, temperature, uptime, network, its file systems as volumes and its drives' temperatures. A machine already shown through Proxmox VE or its NAS integration (same address) is not shown twice; hide any other in **Settings → Devices** |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/unraid.svg" alt="Unraid" height="32"> | [Unraid](https://github.com/ruaan-deysel/ha-unraid) and [Unraid Management Agent](https://github.com/ruaan-deysel/ha-unraid-management-agent) (custom) | The server (CPU, RAM, temperature, array usage and state) and its disks (parity, array disks, pools: temperature and health) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/nut.png" alt="Network UPS Tools" height="32"> | [Network UPS Tools](https://www.home-assistant.io/integrations/nut/) (built in) | The UPS: status, battery, runtime, load, power |
 | <img src="https://raw.githubusercontent.com/juju35/ha-homelab-panel/main/images/apcupsd.png" alt="apcupsd" height="32"> | [APC UPS Daemon](https://www.home-assistant.io/integrations/apcupsd/) (built in) | The same, for APC UPS |
@@ -235,9 +237,9 @@ Contributions for additional languages are welcome!
 
 ## Trademark
 
-Proxmox®, Docker®, Portainer, Arcane, UGREEN, Synology®, QNAP®, OpenMediaVault, Unraid®, APC, Uptime Kuma, Authentik and Authelia are trademarks of their respective owners. This project is not affiliated with or endorsed by any of them; their logos are used only to identify the integrations it works with.
+Proxmox®, Docker®, Portainer, Arcane, UGREEN, Synology®, QNAP®, OpenMediaVault, Glances, Unraid®, APC, Uptime Kuma, Authentik and Authelia are trademarks of their respective owners. This project is not affiliated with or endorsed by any of them; their logos are used only to identify the integrations it works with.
 
-The Authentik and Authelia logos come from the same [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons). The OpenMediaVault logo comes from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/openmediavault.svg).
+The Authentik and Authelia logos come from the same [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons). So do the OpenMediaVault and Glances logos.
 
 ## License
 

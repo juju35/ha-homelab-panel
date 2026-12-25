@@ -24,12 +24,12 @@ import "./panel.js";
 // The assembled module's own exports (the other `export`s only join the modules)
 export { HOMELAB_EN, HOMELAB_LANGS, HOMELAB_PANEL_VERSION, homelabAgo, homelabBytes, homelabDuration, homelabEsc, homelabLang, homelabLoadStrings } from "./core.js";
 export { homelabNasSvg } from "./drawings.js";
-export { homelabAlertKey, homelabModel } from "./model.js";
+export { homelabAlertKey, homelabDistinctVolumes, homelabModel } from "./model.js";
 export { homelabModules } from "./modules.js";
 export { homelabContainerStats, homelabDockerEnvs, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
 export { homelabRouter, homelabRouterArt } from "./router.js";
 export { homelabSelectBackups, homelabBackupSources, homelabBackupState } from "./backup.js";
-export { homelabBackupsRich, homelabContainersRich, homelabStorageRich } from "./rich.js";
+export { homelabBackupsRich, homelabContainersRich, homelabNasFigures, homelabStorageRich } from "./rich.js";
 export { homelabScene, homelabSceneData } from "./scene.js";
 export { homelabSso, homelabSsoAlerts, homelabSsoChart } from "./sso.js";
 export { HOMELAB_STYLE } from "./styles.js";

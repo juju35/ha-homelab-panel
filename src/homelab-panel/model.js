@@ -72,6 +72,19 @@ export const homelabAlertKey = (kind, name) => {
   return `${kind}:#${h.toString(36)}`;
 };
 
+/** The volumes a NAS's usage is summed from ({ used, total } in bytes): a file system that Glances sees under two paths (a
+ * bind mount, a subvolume: same size, same used space) counts once. Under 1 GiB used, two new drives of one model look
+ * the same: both count. */
+export const homelabDistinctVolumes = (platform, volumes) => {
+  if (platform !== "glances") return volumes;
+  const seen = new Set();
+  return volumes.filter((v) => {
+    const key = `${v.used}/${v.total}`;
+    if (v.used < 1024 ** 3) return true;
+    return !seen.has(key) && seen.add(key);
+  });
+};
+
 /** The panel's model, recomputed on every state change (cheap: only the inventory's entities are read). */
 export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
   const items = inv?.items || [];
@@ -147,7 +160,7 @@ export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
         total: homelabBytesOf(hass, v.entities.total),
       }));
     // The volumes' own sizes first (a UGREEN or QNAP device's sizes can be its pools', always full), then the NAS's
-    const sized = volumes.filter((v) => v.used !== null && v.total);
+    const sized = homelabDistinctVolumes(n.platform, volumes.filter((v) => v.used !== null && v.total));
     const sum = (k) => sized.reduce((a, v) => a + v[k], 0);
     const used = sized.length ? sum("used") : homelabBytesOf(hass, n.entities.volume_used);
     const total = sized.length ? sum("total") : homelabBytesOf(hass, n.entities.volume_total);

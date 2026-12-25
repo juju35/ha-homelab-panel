@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.0 - 2026-12-25
+
+### Features
+- **Storage**: the servers watched by Glances (ZimaOS, CasaOS, any Linux box) are shown as NAS, in the overview too: CPU, RAM, temperature, uptime, network, file systems as volumes, and drive temperatures (#60). A machine already shown through Proxmox VE or its NAS integration (same address) is not shown twice; any other can be hidden in **Settings → Devices**, and a Glances device already added there by hand keeps the kind chosen.
+
 ## 2.6.0 - 2026-12-24
 
 ### Features

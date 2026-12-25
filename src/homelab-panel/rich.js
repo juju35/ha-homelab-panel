@@ -9,7 +9,7 @@ import { HOMELAB_BK_MAX_AGE, homelabBackupState } from "./backup.js";
 import { homelabContainerStats, homelabDockerClass, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
 import { homelabNasSvg, homelabUid } from "./drawings.js";
 import { homelabRouterArt, homelabRouterDetail } from "./router.js";
-import { homelabAlertKey } from "./model.js";
+import { homelabAlertKey, homelabDistinctVolumes } from "./model.js";
 
 const homelabRichPct = (v, lang) => (v === null || v === undefined ? "—" : `${homelabFmt(v, lang, v < 10 ? 1 : 0)} %`);
 // Portainer can report container usage without an endpoint capacity for the percentage.
@@ -302,15 +302,18 @@ export const homelabNasFigures = (c, n) => {
   let used = null;
   let total = null;
   let pct = null;
+  const sized = [];
   for (const p of d?.pools || [])
     for (const v of p.volumes) {
       const u = homelabSizeOf(c.hass, v.used);
       const t = homelabSizeOf(c.hass, v.total);
-      if (u !== null && t) {
-        used = (used ?? 0) + u;
-        total = (total ?? 0) + t;
-      } else if (pct === null) pct = homelabNum(c.hass, v.used_pct);
+      if (u !== null && t) sized.push({ used: u, total: t });
+      else if (pct === null) pct = homelabNum(c.hass, v.used_pct);
     }
+  for (const v of homelabDistinctVolumes(n.platform, sized)) {
+    used = (used ?? 0) + v.used;
+    total = (total ?? 0) + v.total;
+  }
   if (used !== null && total) pct = (100 * used) / total;
   // The detail's server status (or the one chosen by hand), else the inventory's health and the disks'
   const status = homelabValue(c.hass, s.server_status) !== null ? homelabNasStatus(c, s, n) : { text: null };

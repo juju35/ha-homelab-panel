@@ -90,16 +90,20 @@ export class HomelabPanel extends HTMLElement {
 
   _moduleHass() {
     const hass = this._hass;
-    const devices = this._inv?.devices || [];
-    if (!devices.some(d=>d.hidden)) return hass;
+    if (!this._inv || !hass?.entities) return hass;
+    const devices = this._inv.devices || [];
     if (this._filtered?.inventory !== this._inv || this._filtered?.registry !== hass.entities) {
       const hidden = new Set(devices.filter(d=>d.hidden).map(d=>d.id));
       for (const d of devices) if (hidden.has(d.parent)) hidden.add(d.id);
-      const skip = new Set(Object.keys(hass.entities).filter(id=>hidden.has("entity:"+id) || hidden.has(hass.entities[id]?.device_id)));
+      // Glances runs on any machine: its devices that the panel does not show as a NAS stay out of the Storage tab
+      const nas = new Set((this._inv.items || []).filter(i=>i.kind==="nas").map(i=>i.id));
+      const other = e => e?.platform === "glances" && !nas.has(e.device_id);
+      const skip = new Set(Object.keys(hass.entities).filter(id=>hidden.has("entity:"+id) || hidden.has(hass.entities[id]?.device_id) || other(hass.entities[id])));
       const entities = Object.fromEntries(Object.entries(hass.entities).filter(([id])=>!skip.has(id)));
       this._filtered = {inventory:this._inv,registry:hass.entities,entities,skip};
     }
     const {entities,skip} = this._filtered;
+    if (!skip.size) return hass;
     const states = {...hass.states};
     for (const id of skip) delete states[id];
     return Object.create(hass,{entities:{value:entities},states:{value:states}});
