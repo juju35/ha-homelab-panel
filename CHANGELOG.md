@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.1 - 2026-12-26
+
+### Fixes
+- **Detailed sections**: the page no longer goes back to its top when a tab is drawn again (a button of the panel, the theme, a device added or changed). It was empty while its sections were put back.
+
 ## 2.7.0 - 2026-12-25
 
 ### Features

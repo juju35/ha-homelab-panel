@@ -309,10 +309,22 @@ export class HomelabPanel extends HTMLElement {
     const focus = this.shadowRoot.activeElement?.dataset?.ct;
     const caret = focus ? this.shadowRoot.activeElement.selectionStart : null;
     const folded = Boolean(this.hasAttribute?.("pf-folded"));
+    // The detailed sections come back a moment after the page is drawn: it keeps its height until then, or the browser
+    // would bring it back to its top. Not on another tab, which opens at its own height.
+    const draw = (this._draw = {});
+    if (this.style) this.style.minHeight = this._live && this._drawnTab === tab ? `${this.offsetHeight}px` : "";
+    this._drawnTab = tab;
     this.shadowRoot.innerHTML = `<style>${HOMELAB_STYLE}${HOMELAB_SSO_CSS}${HOMELAB_PHONE_CSS}${HOMELAB_SCENE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner" style="background:${homelabSceneTop(drawn ? tab : "settings", night)}">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
     this._scene = scene;
     this._sceneTime();
-    if (this._live) this.shadowRoot.querySelectorAll(".hl-slot").forEach((el,i) => { void homelabMount(el,views[tab][i],this); });
+    if (this._live) {
+      const mounts = [...this.shadowRoot.querySelectorAll(".hl-slot")].map((el, i) => homelabMount(el, views[tab][i], this));
+      void Promise.all(mounts).then(() =>
+        globalThis.requestAnimationFrame?.(() => {
+          if (draw === this._draw && this.style) this.style.minHeight = "";
+        }),
+      );
+    }
     const nav = this.shadowRoot.querySelector(".tabs");
     const selected = nav?.querySelector(".on");
     if (selected && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = selected.offsetLeft - (nav.clientWidth-selected.offsetWidth)/2;
