@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.3 - 2026-12-27
+
+### Fixes
+- The overview, the summaries and the settings are updated in place when a value changes, instead of being rewritten whole: the hover, the focus and the folded top bar stay as they are.
+- **Detailed sections**: Backups, Photos, Media and Speed test are updated in place too.
+- **Detailed sections**: on a phone, a page scrolled to its end no longer moves up when a section with a long title is drawn again.
+
 ## 2.7.2 - 2026-12-27
 
 ### Performance

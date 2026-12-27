@@ -2010,8 +2010,8 @@ const rcNavigate = (path) => {
 };
 
 const rcBindNav = (head, path) => {
-  head.addEventListener("click", () => rcNavigate(path));
-  head.addEventListener("keydown", (ev) => {
+  rcOn(head, "click", () => rcNavigate(path));
+  rcOn(head, "keydown", (ev) => {
     if (ev.key === "Enter" && ev.target === head) rcNavigate(path);
   });
 };
@@ -2019,6 +2019,111 @@ const rcBindNav = (head, path) => {
 const rcCall = (hass, domain, service, data) => Promise.resolve(hass.callService(domain, service, data)).catch(() => {});
 
 const rcInDialog = (ev) => ev.composedPath().some((n) => ["ha-more-info-dialog", "ha-dialog", "dialog"].includes(n.localName));
+
+// ── In-place redraw ──
+// Home Assistant sets `hass` on every state change of the house. Rewriting the card's whole content then (innerHTML)
+// replaces every node: <ha-icon> comes back empty until its own update, the animations start over, the scroll of an
+// inner list goes back to the top, a hover or a focus is lost. rcMorph brings the nodes in place in line with the new
+// markup instead: same node, text and attributes updated; an item is matched by its key (data-id, data-entity,
+// data-key, data-area, data-scene, data-k), the rest by position and tag. What the card's script adds itself after
+// drawing is kept: the nodes marked data-rc-own, left where it put them.
+const rcIsOwn = (n) => n?.nodeType === 1 && n.hasAttribute("data-rc-own");
+const RC_KEYS = ["data-id", "data-entity", "data-key", "data-area", "data-scene", "data-k"];
+const rcKeyOf = (n) => {
+  if (n.nodeType !== 1) return null;
+  for (const k of RC_KEYS) {
+    const v = n.getAttribute(k);
+    if (v != null) return `${k}=${v}`;
+  }
+  return null;
+};
+
+// A listener of a drawn node. The card binds its nodes again after each drawing: a node kept in place first loses the
+// listeners of the drawing before (rcUnbind), or one tap would run them all.
+const rcOn = (el, type, listener, options) => {
+  if (!el) return;
+  (el.rcBound ??= []).push([type, listener, options]);
+  el.addEventListener(type, listener, options);
+};
+const rcUnbind = (el) => {
+  for (const bound of el.rcBound || []) el.removeEventListener(...bound);
+  el.rcBound = undefined;
+};
+
+// A form control shows the value of the new markup, but a text being typed is left alone.
+const rcSyncControl = (a, b) => {
+  if (a.nodeName === "SELECT") {
+    if (a.value !== b.value) a.value = b.value;
+  } else if (a.nodeName === "INPUT" || a.nodeName === "TEXTAREA") {
+    if (a.type === "checkbox" || a.type === "radio") a.checked = b.checked;
+    else if (a.value !== b.value && (a.type === "range" || a.getRootNode().activeElement !== a)) a.value = b.value;
+  }
+};
+
+const rcPatchNode = (a, b) => {
+  if (a.nodeType !== 1) {
+    if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
+    return;
+  }
+  rcUnbind(a);
+  for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  // A custom element drawn empty fills itself: what it holds is its own.
+  if (b.childNodes.length || !a.localName.includes("-")) rcMorphChildren(a, b);
+  rcSyncControl(a, b);
+};
+
+// A key only counts when it is unique among the siblings (three buttons of one device share its data-entity): the
+// others are matched by position and tag.
+const rcUniqueKeys = (nodes) => {
+  const seen = new Map();
+  const name = (n) => {
+    const k = rcKeyOf(n);
+    return k == null ? null : `${n.nodeName}|${k}`;
+  };
+  for (const n of nodes) seen.set(name(n), (seen.get(name(n)) ?? 0) + 1);
+  return (n) => (seen.get(name(n)) === 1 ? name(n) : null);
+};
+
+const rcMorphChildren = (from, to) => {
+  const old = [...from.childNodes].filter((n) => !rcIsOwn(n));
+  const fresh = [...to.childNodes];
+  const oldKey = rcUniqueKeys(old);
+  const newKey = rcUniqueKeys(fresh);
+  const keyed = new Map(old.map((n) => [oldKey(n), n]));
+  const used = new Set();
+  let cursor = 0;
+  let prev = null;
+  for (const n of fresh) {
+    const k = newKey(n);
+    let match = k == null ? null : keyed.get(k);
+    if (k == null) {
+      while (cursor < old.length && (used.has(old[cursor]) || oldKey(old[cursor]) != null)) cursor++;
+      if (old[cursor]?.nodeName === n.nodeName) match = old[cursor++];
+    }
+    if (match) {
+      used.add(match);
+      rcPatchNode(match, n);
+    } else match = n;
+    // Where it goes: right after the previous node, the card's own nodes staying where they are.
+    let ref = prev ? prev.nextSibling : from.firstChild;
+    while (rcIsOwn(ref)) ref = ref.nextSibling;
+    if (ref !== match) from.insertBefore(match, ref);
+    prev = match;
+  }
+  for (const n of old) if (!used.has(n) && n.parentNode === from) n.remove();
+};
+
+// `el`'s content brought in line with `html`, in place (see above); a plain rewrite where there is no DOM to morph.
+const rcMorph = (el, html) => {
+  const next = document.createElement("template");
+  if (!el.childNodes || !next.content) {
+    el.innerHTML = html;
+    return;
+  }
+  next.innerHTML = html;
+  rcMorphChildren(el, next.content);
+};
 
 const rcMemo = (store, key, deps, fn) => {
   const hit = store[key];
@@ -2133,15 +2238,15 @@ class RcCard extends HTMLElement {
     const active = this._byPointer ? null : this.shadowRoot.activeElement;
     const focused = active?.dataset?.id;
     const focusKey = active?.dataset?.k;
-    this.shadowRoot.innerHTML = `
+    rcMorph(this.shadowRoot, `
       <style>${RC_BASE_STYLES}${this.constructor.styles}</style>
       <article class="lvl-${level}${extraClass}${this._tiles() ? " layout-tiles" : ""}">
         ${head}
         ${tiles ? `<div class="grid" style="--cols:${this._cols()}">${tiles}</div>` : ""}
         ${this._afterGrid()}
-      </article>`;
+      </article>`);
     const root = this.shadowRoot;
-    root.querySelector(".pill.action")?.addEventListener("click", (ev) => this._allOff(ev));
+    rcOn(root.querySelector(".pill.action"), "click", (ev) => this._allOff(ev));
     if (this._config.navigation_path) rcBindNav(root.querySelector(".head"), this._config.navigation_path);
     for (const el of root.querySelectorAll(".tile")) {
       this._bindTile(el, (this._items || []).find((i) => i.id === el.dataset.id));
@@ -2176,7 +2281,7 @@ class RcCard extends HTMLElement {
     let mode = null; // null | "hold" | "drag"
     let timer = null;
     let lastStep = 0;
-    el.addEventListener("pointerdown", (ev) => {
+    rcOn(el, "pointerdown", (ev) => {
       if (ev.button !== 0) return;
       start = { x: ev.clientX, y: ev.clientY };
       mode = null;
@@ -2191,7 +2296,7 @@ class RcCard extends HTMLElement {
         onHold();
       }, RC_HOLD_MS);
     });
-    el.addEventListener("pointermove", (ev) => {
+    rcOn(el, "pointermove", (ev) => {
       if (!start || mode === "hold") return;
       const dx = ev.clientX - start.x;
       const dy = ev.clientY - start.y;
@@ -2226,16 +2331,16 @@ class RcCard extends HTMLElement {
       this._released(!wasDrag);
     };
     // The mouse leaving the tile mid-press (no capture outside a drag) cancels it: neither a tap nor a hold.
-    el.addEventListener("pointerleave", () => {
+    rcOn(el, "pointerleave", () => {
       if (!start || mode) return;
       clearTimeout(timer);
       start = null;
       this._released();
     });
-    el.addEventListener("pointerup", (ev) => end(ev, false));
-    el.addEventListener("pointercancel", (ev) => end(ev, true));
-    el.addEventListener("contextmenu", (ev) => ev.preventDefault());
-    el.addEventListener("keydown", (ev) => {
+    rcOn(el, "pointerup", (ev) => end(ev, false));
+    rcOn(el, "pointercancel", (ev) => end(ev, true));
+    rcOn(el, "contextmenu", (ev) => ev.preventDefault());
+    rcOn(el, "keydown", (ev) => {
       if ((ev.key === "Enter" && ev.shiftKey) || ev.key === "ContextMenu") {
         ev.preventDefault();
         if (!ev.repeat) onHold();
@@ -2250,7 +2355,7 @@ class RcCard extends HTMLElement {
       }
     });
     // The arrow released: the stepped level goes out now rather than after the pause.
-    el.addEventListener("keyup", (ev) => {
+    rcOn(el, "keyup", (ev) => {
       if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") drag?.flush?.();
     });
   }
@@ -2274,6 +2379,7 @@ class RcCard extends HTMLElement {
 
 const RC_BASE_STYLES = `
   :host {
+    display: block;
     --rc-ok: var(--success-color, #43a047);
     --rc-warn: var(--warning-color, #ffa600);
     --rc-alert: var(--error-color, #db4437);
@@ -2717,8 +2823,19 @@ class MediaServerView extends RcCard {
       </div>`;
   }
 
-  // The status pill's place, on the banner and on the classic header (see msPlacePill).
+  // A pill on a line of its own leaves it for a moment to be measured: the view keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
   _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
+  // The status pill's place, on the banner and on the classic header (see msPlacePill).
+  _measurePill() {
     for (const row of this.shadowRoot?.querySelectorAll?.(".trow") || []) {
       const banner = row.closest(".banner");
       msPlacePill(banner || row.closest(".head"), row, banner?.querySelector(".ground"));
@@ -2824,7 +2941,7 @@ class MediaServerView extends RcCard {
 
   _bindAfter(root) {
     for (const b of root.querySelectorAll("[data-tab]") || [])
-      b.addEventListener("click", (ev) => {
+      rcOn(b, "click", (ev) => {
         ev.stopPropagation();
         const tab = b.dataset.tab || null;
         // A counter opens its list, and closes it when it is the one open; a tab opens its list; the cross closes.
@@ -2832,14 +2949,14 @@ class MediaServerView extends RcCard {
         this._sig = null;
         this._render();
       });
-    for (const b of root.querySelectorAll(".ps[data-id]") || []) b.addEventListener("click", () => rcMoreInfo(this, b.dataset.id));
+    for (const b of root.querySelectorAll(".ps[data-id]") || []) rcOn(b, "click", () => rcMoreInfo(this, b.dataset.id));
     // A narrow card scrolls its tab list sideways: the open tab is brought into view (that list only, never the page).
     const open = root.querySelector(".tb.on:not(.back)");
     const list = open?.parentElement;
     if (list && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, open.offsetLeft - list.offsetLeft + open.offsetWidth - list.clientWidth);
     // Approve at once; decline after the confirmation popup.
     for (const b of root.querySelectorAll(".ra[data-act]") || [])
-      b.addEventListener("click", (ev) => {
+      rcOn(b, "click", (ev) => {
         ev.stopPropagation();
         const req = this._request(b.dataset.rid);
         if (!req || this._acting?.[b.dataset.rid]) return;
@@ -2847,7 +2964,7 @@ class MediaServerView extends RcCard {
         else this._act("approve", req);
       });
     const backdrop = root.querySelector(".backdrop");
-    backdrop?.addEventListener("click", (ev) => {
+    rcOn(backdrop, "click", (ev) => {
       ev.stopPropagation();
       const act = ev.target?.closest?.("[data-confirm]")?.dataset.confirm;
       if (act === "ok") {

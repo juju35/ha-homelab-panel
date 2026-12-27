@@ -1,6 +1,7 @@
 // The <homelab-panel> element: loads the inventory (homelab_panel/inventory), renders the header and the active tab
 // from the states, and handles the buttons (tabs, filters, actions with their confirmation, settings).
 import { homelabModules, homelabMount } from "./modules.js";
+import { homelabMorph } from "./morph.js";
 import { HOMELAB_TABS, homelabEsc, homelabLang, homelabLoadStrings, homelabPill, homelabT, HOMELAB_EN } from "./core.js";
 import { HOMELAB_SSO_CSS, HOMELAB_SSO_NAMES, homelabSso, homelabSsoAlerts } from "./sso.js";
 import { homelabRouter } from "./router.js";
@@ -310,6 +311,13 @@ export class HomelabPanel extends HTMLElement {
     // The same page again (a sensor's last decimals, a state only read again): left as it is.
     if (!force && !this._live && html === this._drawn) return;
     this._drawn = html;
+    // The same tab again, without detailed sections: in place. Another tab, or the sections, are written whole.
+    const inPlace = !this._live && this._drawnTab === tab && !this._drawnLive && this.shadowRoot.querySelector(".banner");
+    this._drawnLive = this._live;
+    if (inPlace) {
+      this._drawInPlace(html, scene);
+      return;
+    }
     const focus = this.shadowRoot.activeElement?.dataset?.ct;
     const caret = focus ? this.shadowRoot.activeElement.selectionStart : null;
     const folded = Boolean(this.hasAttribute?.("pf-folded"));
@@ -342,6 +350,21 @@ export class HomelabPanel extends HTMLElement {
         if (caret !== null) input.setSelectionRange(caret, caret);
       }
     }
+  }
+
+  /** The page's nodes brought in line with the new markup; the scene is replaced, only when it changed. */
+  _drawInPlace(html, scene) {
+    const shown = this.shadowRoot.querySelector(".banner .scene");
+    const time = shown?.style?.getPropertyValue("--t");
+    homelabMorph(this.shadowRoot, html);
+    const kept = this.shadowRoot.querySelector(".banner .scene");
+    if (kept && scene !== this._scene) {
+      kept.outerHTML = scene;
+      this._sceneTime();
+    } else if (time) kept?.style?.setProperty("--t", time);
+    this._scene = scene;
+    if (!this._fold) this._attachFold();
+    this._menu();
   }
 
   /** The scene's animations go on from where they were in the one before (HOMELAB_SCENE_CSS). */
