@@ -306,6 +306,10 @@ export class HomelabPanel extends HTMLElement {
     }
     const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", m.ups.length && "UPS", m.services.length && "Uptime Kuma", HOMELAB_SSO_NAMES[this._inv?.sso]].filter(Boolean).join(" · ");
     const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(labels[k] || t(`tab_${k}`))}</button>`).join("");
+    const html = `<style>${HOMELAB_STYLE}${HOMELAB_SSO_CSS}${HOMELAB_PHONE_CSS}${HOMELAB_SCENE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner" style="background:${homelabSceneTop(drawn ? tab : "settings", night)}">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    // The same page again (a sensor's last decimals, a state only read again): left as it is.
+    if (!force && !this._live && html === this._drawn) return;
+    this._drawn = html;
     const focus = this.shadowRoot.activeElement?.dataset?.ct;
     const caret = focus ? this.shadowRoot.activeElement.selectionStart : null;
     const folded = Boolean(this.hasAttribute?.("pf-folded"));
@@ -314,7 +318,7 @@ export class HomelabPanel extends HTMLElement {
     const draw = (this._draw = {});
     if (this.style) this.style.minHeight = this._live && this._drawnTab === tab ? `${this.offsetHeight}px` : "";
     this._drawnTab = tab;
-    this.shadowRoot.innerHTML = `<style>${HOMELAB_STYLE}${HOMELAB_SSO_CSS}${HOMELAB_PHONE_CSS}${HOMELAB_SCENE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner" style="background:${homelabSceneTop(drawn ? tab : "settings", night)}">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    this.shadowRoot.innerHTML = html;
     this._scene = scene;
     this._sceneTime();
     if (this._live) {

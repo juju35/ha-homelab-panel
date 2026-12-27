@@ -71,3 +71,55 @@ test("a redraw keeps the scroll of a tab with detailed sections", { skip: !brows
   assert.ok(out.redrawn && out.before[0] > 0, "drawn again, on a scrolled page");
   assert.deepEqual(out.after, out.before);
 });
+
+test("a state read again without a visible change writes nothing", { skip: !browser && "no Chromium" }, async () => {
+  const page = await browser.newPage({ viewport: { width: 1000, height: 400 } });
+  await page.clock.setFixedTime(NOW);
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (!path.startsWith("/homelab_panel/")) return route.fulfill({ contentType: "text/html", body: '<!doctype html><body style="margin:0"></body>' });
+    const contentType = path.endsWith(".json") ? "application/json" : "text/javascript";
+    return route.fulfill({ contentType, body: readFileSync(new URL(path.slice(15), frontend), "utf8") });
+  });
+  await page.goto(ORIGIN);
+  await page.addScriptTag({ url: "/homelab_panel/homelab-panel.js", type: "module" });
+  const out = await page.evaluate(
+    async ({ states, entities, devices, inventory, history }) => {
+      const later = (ms) => new Promise((done) => setTimeout(done, ms));
+      document.scrollingElement.style.overflowAnchor = "none";
+      const Panel = await customElements.whenDefined("homelab-panel");
+      const el = new Panel();
+      el.panel = { url_path: "homelab", config: {} };
+      el.route = { path: "/overview" };
+      document.body.append(el);
+      el.hass = {
+        states,
+        entities,
+        devices,
+        language: "en",
+        locale: { language: "en" },
+        services: {},
+        config: { time_zone: "UTC" },
+        user: { is_admin: true },
+        themes: {},
+        connection: { subscribeMessage: async () => () => {} },
+        callWS: async (msg) => (msg.type === "homelab_panel/inventory" ? inventory : msg.type.startsWith("history/") ? history : {}),
+        callService: async () => {},
+      };
+      await later(700);
+      const main = () => el.shadowRoot.querySelector("main");
+      const first = main();
+      const sig = el._sig;
+      // Every state read again a minute later, with the same values
+      const again = Object.fromEntries(Object.entries(states).map(([id, st]) => [id, { ...st, last_updated: "2031-01-01T00:00:00Z" }]));
+      el.hass = { ...el._hass, states: again };
+      const same = main() === first;
+      const reached = el._sig !== sig;
+      el.hass = { ...el._hass, themes: { darkMode: true } };
+      return { same, reached, changed: main() !== first };
+    },
+    { states, entities, devices, inventory, history: historyOf(Object.keys(states)) },
+  );
+  assert.deepEqual(out, { same: true, reached: true, changed: true });
+  await page.close();
+});
