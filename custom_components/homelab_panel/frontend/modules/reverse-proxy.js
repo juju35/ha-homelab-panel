@@ -1542,11 +1542,22 @@ class ReverseProxyView extends HTMLElement {
     this._restoreFocus(focus);
   }
 
+  // A pill on a line of its own leaves it for a moment to be measured: the view keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
+  _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
   // The status pill stays right after the title only while the whole title and the pill's whole label fit on that
   // row; otherwise it takes a line of its own under the subtitle (.below), and when even then the title, the subtitle
   // and the pill would not fit above the banner's network strip, it keeps its dot alone (.pill-dot). Measured in the
   // real fonts, so that every language and title length gets its own answer.
-  _fitPill() {
+  _measurePill() {
     // Home Assistant's <article> (a Lit element) shows its content only from its first update, a microtask after it
     // is connected: measured before, everything is 0 px wide and the pill lands on the wrong line. Fitted then.
     const haCard = this.shadowRoot?.querySelector?.("article");

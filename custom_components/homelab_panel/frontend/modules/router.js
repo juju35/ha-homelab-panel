@@ -3881,12 +3881,23 @@ class RouterBase extends HTMLElement {
     this._fitPill();
   }
 
+  // A pill on a line of its own leaves it for a moment to be measured: the view keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
+  _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
   // The status pill stays right after the title only while the whole title and the pill's whole label fit on that
   // line, the update pill after it on the same terms; otherwise they take a line of their own under the subtitle
   // (.below, or .below2 for the update pill alone), and when even then the line is too narrow for them or (on the
   // banner) the text would run into the ground strip, they keep their dot or icon alone (.pill-dot). Measured
   // in the real fonts, the pills at their natural width, so that every language and title length gets its own answer.
-  _fitPill() {
+  _measurePill() {
     const natural = (chip) => {
       chip.style.width = "max-content";
       chip.style.maxWidth = "none";

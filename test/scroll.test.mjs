@@ -72,7 +72,7 @@ test("a redraw keeps the scroll of a tab with detailed sections", { skip: !brows
   assert.deepEqual(out.after, out.before);
 });
 
-test("a state read again without a visible change writes nothing", { skip: !browser && "no Chromium" }, async () => {
+test("a state read again without a visible change writes nothing, a visible one updates the page in place", { skip: !browser && "no Chromium" }, async () => {
   const page = await browser.newPage({ viewport: { width: 1000, height: 400 } });
   await page.clock.setFixedTime(NOW);
   await page.route(`${ORIGIN}/**`, (route) => {
@@ -110,16 +110,25 @@ test("a state read again without a visible change writes nothing", { skip: !brow
       const main = () => el.shadowRoot.querySelector("main");
       const first = main();
       const sig = el._sig;
+      let draws = 0;
+      const draw = el._drawInPlace;
+      el._drawInPlace = function (...args) {
+        draws++;
+        return draw.apply(this, args);
+      };
       // Every state read again a minute later, with the same values
       const again = Object.fromEntries(Object.entries(states).map(([id, st]) => [id, { ...st, last_updated: "2031-01-01T00:00:00Z" }]));
       el.hass = { ...el._hass, states: again };
-      const same = main() === first;
+      const same = !draws;
       const reached = el._sig !== sig;
+      // A visible change: the page's elements are kept, brought up to date
+      const shown = [...el.shadowRoot.querySelectorAll("main *:not(svg *)")];
       el.hass = { ...el._hass, themes: { darkMode: true } };
-      return { same, reached, changed: main() !== first };
+      const night = Boolean(el.shadowRoot.querySelector(".wrap.night"));
+      return { same, reached, draws, night, kept: main() === first && shown.length > 20 && shown.every((n) => n.isConnected) };
     },
     { states, entities, devices, inventory, history: historyOf(Object.keys(states)) },
   );
-  assert.deepEqual(out, { same: true, reached: true, changed: true });
+  assert.deepEqual(out, { same: true, reached: true, draws: 1, night: true, kept: true });
   await page.close();
 });

@@ -2007,7 +2007,7 @@ const histPoints = (rows) =>
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
 
 const BASE_STYLE = `
-  :host { --dnsf-accent: #4f7fd9; --dnsf-ok: var(--success-color, #43a047); --dnsf-warn: var(--warning-color, #ffa600);
+  :host { display: block; --dnsf-accent: #4f7fd9; --dnsf-ok: var(--success-color, #43a047); --dnsf-warn: var(--warning-color, #ffa600);
           --dnsf-crit: var(--error-color, #db4437); --dnsf-na: var(--disabled-text-color, #9e9e9e); --dnsf-info: var(--info-color, #039be5); }
   article { overflow: hidden; position: relative; container: dnsf-card / inline-size; }
   /* A size container has no width of its own content: in a parent that sizes to its content (inline-block, grid auto
@@ -2403,13 +2403,24 @@ class DnsFilterBase extends HTMLElement {
     this._fitPill();
   }
 
+  // A pill on a line of its own leaves it for a moment to be measured: the view keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
+  _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
   // The status pill goes on the title row, right after the title, only when the whole title and the pill's whole
   // label fit there; otherwise it takes its own line under the subtitle (.pill-below) and the title keeps its row
   // (cut only when it does not fit alone). The subtitle then keeps one line (its whole text in its tooltip), and when
   // the block still runs out of the banner or into its ground strip, or the label does not fit its own line, the pill
   // keeps its dot alone (.pill-dot, the label in its tooltip and aria-label). Measured after each render and on each
   // new width, never by a fixed width, so that every language fits.
-  _fitPill() {
+  _measurePill() {
     // Home Assistant's <article> (a Lit element) shows its content only from its first update, a microtask after it
     // is connected: measured before, everything is 0 px wide and the pill lands on the wrong line. Fitted then.
     const haCard = this.shadowRoot?.querySelector?.("article");
