@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
+import * as komodo from "../scripts/mock-komodo.mjs";
 import { devices, entities, inventory, NOW, states } from "../scripts/mock-states.mjs";
 import { lib } from "./load.mjs";
 
@@ -221,12 +222,12 @@ test("the header scene reads the panel's model", () => {
   assert.deepEqual(lib.homelabSceneData("settings", m, { hass }), {});
 });
 
-const panel = (path = "/overview", extra = {}) => {
+const panel = (path = "/overview", { inventory: inv = inventory, ...extra } = {}) => {
   const Panel = lib.HomelabPanel;
   const p = new Panel();
   const calls = [];
   p._hass = { states, language: "en", themes: { darkMode: false }, callService: async (...a) => calls.push(a), callWS: async () => ({}), ...extra };
-  p._inv = clone(inventory);
+  p._inv = clone(inv);
   p._settings = { ...inventory.settings };
   p._route = { path };
   p._render(true);
@@ -391,6 +392,34 @@ test("Docker environments: Arcane's compose projects as stacks, host memory, hea
   assert.deepEqual([app.state, app.unhealthy, app.cls, app.toggle], ["running", true, "crit", "switch.app"]);
   const db = lib.homelabContainerStats(hass, env.containers[1]);
   assert.deepEqual([db.state, db.cls], ["exited", "crit"]);
+});
+
+test("Komodo: a server, its stacks and their services as containers (#67)", async () => {
+  const hass = { states: komodo.states, entities: komodo.entities, devices: komodo.devices };
+  const seen = lib.homelabKomodoHass(hass, komodo.inventory.komodo);
+  assert.equal(lib.homelabKomodoHass(hass, komodo.inventory.komodo).entities, seen.entities, "the registries are not rebuilt at every state");
+  assert.equal(hass.devices.stk_auth.model, null, "Home Assistant's own registries are left alone");
+  assert.equal(lib.homelabKomodoHass(hass, {}), hass);
+  assert.equal(lib.homelabKomodoHass(hass, undefined), hass, "an older inventory");
+  const [env] = lib.homelabDockerEnvs(seen);
+  assert.deepEqual([env.source, env.name, env.stacks.length, env.containers.length], ["komodo", "atlas", 4, 8]);
+  const s = lib.homelabDockerStats(seen, env);
+  assert.deepEqual([s.cpu, s.mem, s.total, s.containers, s.running, s.updates], [12, 58, 16e9, 8, 6, 2]);
+  assert.equal(Math.round(s.used / 1e8), 93, "the used memory, from the free one");
+  const stats = (name) => lib.homelabContainerStats(seen, env.containers.find((ct) => ct.name === name));
+  assert.deepEqual([stats("jellyfin").state, stats("jellyfin").image], ["running", null], "no version « 0 »");
+  assert.deepEqual([stats("paperless").cls, stats("paperless").toggle], ["crit", "switch.docs_paperless"]);
+  assert.equal(stats("immich-server").image, "1.122");
+
+  const el = panel("/containers", { ...hass, inventory: komodo.inventory });
+  const html = el.html();
+  assert.match(html, /6 \/ 8/);
+  assert.match(html, /Load 0\.42/);
+  const row = (name) => html.split('<div class="ctr').find((r) => r.includes(`<b>${name}</b>`));
+  assert.match(row("auth"), /data-op="deploy"[^>]*data-entity="button\.auth_deploy"/);
+  assert.match(row("auth"), /data-op="stop"[^>]*data-entity="switch\.auth_stack"/);
+  assert.match(row("docs"), /data-op="deploy"/);
+  assert.doesNotMatch(row("docs"), /data-op="start"/, "deploying starts it: one button");
 });
 
 test("the rich Storage and Containers tabs, the image update asked first", async () => {

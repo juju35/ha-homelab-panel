@@ -149,6 +149,8 @@
   "only_problems": "Mit Handlungsbedarf",
   "unhealthy": "fehlerhaft",
   "install": "Aktualisieren",
+  "deploy": "Bereitstellen",
+  "alerts": "Warnungen",
   "sync_error": "Sync-Fehler",
   "containers_n": "Container: {n}",
   "no_problem": "Alles in Ordnung.",

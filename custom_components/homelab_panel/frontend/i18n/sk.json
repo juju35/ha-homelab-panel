@@ -149,6 +149,8 @@
   "only_problems": "Vyžadujú pozornosť",
   "unhealthy": "nezdravý",
   "install": "Aktualizovať",
+  "deploy": "Nasadiť",
+  "alerts": "Upozornenia",
   "sync_error": "chyba synchronizácie",
   "containers_n": "Kontajnery: {n}",
   "no_problem": "Nič na hlásenie.",

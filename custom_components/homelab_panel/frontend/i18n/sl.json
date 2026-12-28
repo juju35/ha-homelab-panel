@@ -149,6 +149,8 @@
   "only_problems": "Zahtevajo pozornost",
   "unhealthy": "nezdrav",
   "install": "Posodobi",
+  "deploy": "Uvedi",
+  "alerts": "Opozorila",
   "sync_error": "napaka sinhronizacije",
   "containers_n": "Vsebniki: {n}",
   "no_problem": "Ni ničesar za poročati.",

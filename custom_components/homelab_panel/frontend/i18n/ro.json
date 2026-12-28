@@ -149,6 +149,8 @@
   "only_problems": "Necesită atenție",
   "unhealthy": "nesănătos",
   "install": "Actualizează",
+  "deploy": "Implementează",
+  "alerts": "Alerte",
   "sync_error": "eroare de sincronizare",
   "containers_n": "containere: {n}",
   "no_problem": "Nimic de semnalat.",

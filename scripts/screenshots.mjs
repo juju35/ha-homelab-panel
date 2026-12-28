@@ -2,13 +2,17 @@
 // Usage: npm run screenshots (CHROMIUM_PATH=/path/to/chrome to use an installed browser)
 import { fileURLToPath } from "node:url";
 import {browser,makePage} from "./preview-browser.mjs";
-import { devices, entities, historyOf, inventory, NOW, ssoAuthelia, ssoAuthentik, states } from "./mock-states.mjs";
+import * as komodo from "./mock-komodo.mjs";
+import * as homelab from "./mock-states.mjs";
 import { shots } from "./screenshot-shots.mjs";
 import { writeIfChanged } from "./screenshot-write.mjs";
+
+const { historyOf, NOW, ssoAuthelia, ssoAuthentik } = homelab;
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 async function open(s) {
   const page=await makePage(s,NOW,2);
+  const { devices, entities, inventory, states } = s.komodo ? komodo : homelab;
   await page.evaluate(
     async ({ s, sso, states, inventory: mock, entities, devices, history }) => {
       const inventory = { ...mock, sso: s.sso || null, settings: { ...mock.settings, ...s.settings } };
@@ -46,7 +50,7 @@ async function open(s) {
           el._render(true);
         }, 300);
     },
-    { s, sso: s.sso === "authelia" ? ssoAuthelia : ssoAuthentik, states, inventory, entities, devices, history: historyOf(Object.keys(states)) },
+    { s, sso: s.sso === "authelia" ? ssoAuthelia : ssoAuthentik, states, inventory, entities, devices, history: historyOf(Object.keys(states), states) },
   );
   await page.waitForTimeout(700);
   return page;

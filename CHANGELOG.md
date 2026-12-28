@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **Docker: Komodo** ([dkarv/ha-komodo](https://github.com/dkarv/ha-komodo)) is a new source (#67): its servers are Docker hosts (CPU, memory, disk, load, alerts), their stacks can be deployed and stopped, and their services are listed as containers (start / stop, updates, CPU and memory).
+
 ## 2.7.3 - 2026-12-27
 
 ### Fixes

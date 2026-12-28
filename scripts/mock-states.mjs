@@ -278,10 +278,10 @@ reg(set("sensor.photos_to_cloud_next_run", later(5 * 3600), { device_class: "tim
 reg(set("button.photos_to_cloud_create_backup", "unknown"), "dev_dup", "duplicati");
 
 /** The last 24 hours of sensors, for the tiles' curves: a smooth wave around each current value. */
-export const historyOf = (ids) =>
+export const historyOf = (ids, from = states) =>
   Object.fromEntries(
     ids.map((id, k) => {
-      const v = Number.parseFloat(states[id]?.state);
+      const v = Number.parseFloat(from[id]?.state);
       const pts = [];
       for (let i = 0; i <= 48; i++) {
         const w = Math.sin(i / 5 + k) * 0.25 + Math.sin(i / 2.3 + 2 * k) * 0.1;

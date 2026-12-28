@@ -149,6 +149,8 @@
   "only_problems": "Behöver åtgärd",
   "unhealthy": "ohälsosam",
   "install": "Uppdatera",
+  "deploy": "Driftsätt",
+  "alerts": "Varningar",
   "sync_error": "synkroniseringsfel",
   "containers_n": "containrar: {n}",
   "no_problem": "Inget att rapportera.",

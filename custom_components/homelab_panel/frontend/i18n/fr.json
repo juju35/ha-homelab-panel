@@ -149,6 +149,8 @@
   "only_problems": "À surveiller",
   "unhealthy": "en mauvaise santé",
   "install": "Mettre à jour",
+  "deploy": "Déployer",
+  "alerts": "Alertes",
   "sync_error": "erreur de synchro",
   "containers_n": "conteneurs : {n}",
   "no_problem": "Rien à signaler.",

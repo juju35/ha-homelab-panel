@@ -6,6 +6,8 @@ const pairs = [
   { light: "panel-ups", dark: "panel-ups-dark", tab: "overview", detail: "ups:dev_ups", clip: ".pdetail" },
   { light: "panel-hosts", dark: "panel-hosts-dark", tab: "hosts" },
   { light: "panel-containers", dark: "panel-containers-dark", tab: "containers" },
+  // A Docker host run with Komodo (scripts/mock-komodo.mjs)
+  { light: "panel-komodo", dark: "panel-komodo-dark", tab: "containers", komodo: true },
   { light: "panel-confirm", dark: "panel-confirm-dark", tab: "containers", confirm: ["button.jellyfin_restart", "jellyfin"] },
   { light: "panel-storage", dark: "panel-storage-dark", tab: "storage" },
   { light: "panel-services", dark: "panel-services-dark", tab: "services" },

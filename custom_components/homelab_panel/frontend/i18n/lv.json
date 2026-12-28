@@ -149,6 +149,8 @@
   "only_problems": "Nepieciešama uzmanība",
   "unhealthy": "neveselīgs",
   "install": "Atjaunināt",
+  "deploy": "Izvietot",
+  "alerts": "Brīdinājumi",
   "sync_error": "sinhronizācijas kļūda",
   "containers_n": "Konteineri: {n}",
   "no_problem": "Nav ko ziņot.",

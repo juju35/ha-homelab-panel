@@ -149,6 +149,8 @@
   "only_problems": "Aandacht nodig",
   "unhealthy": "ongezond",
   "install": "Bijwerken",
+  "deploy": "Uitrollen",
+  "alerts": "Waarschuwingen",
   "sync_error": "synchronisatiefout",
   "containers_n": "containers: {n}",
   "no_problem": "Niets te melden.",
