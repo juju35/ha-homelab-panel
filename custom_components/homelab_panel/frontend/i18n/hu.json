@@ -149,6 +149,8 @@
   "only_problems": "Figyelmet igényel",
   "unhealthy": "nem egészséges",
   "install": "Frissítés",
+  "deploy": "Telepítés",
+  "alerts": "Riasztások",
   "sync_error": "szinkronizálási hiba",
   "containers_n": "konténerek: {n}",
   "no_problem": "Nincs teendő.",

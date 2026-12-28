@@ -54,6 +54,8 @@ class Inventory:
 
     sources: dict[str, SourceInfo] = field(default_factory=dict)
     items: list[Item] = field(default_factory=list)
+    # Komodo's entities the panel reads: {entity id: {"key": what it tells, "service": the service it belongs to}}
+    komodo: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @property
     def configured(self) -> bool:
@@ -64,6 +66,7 @@ class Inventory:
             "configured": self.configured,
             "sources": {key: asdict(info) for key, info in self.sources.items()},
             "items": [asdict(item) for item in self.items],
+            "komodo": self.komodo,
         }
 
 
@@ -256,6 +259,83 @@ def _docker_kind(device: dr.DeviceEntry | None, entries: list[er.RegistryEntry],
     ):
         return "docker_host"
     return "container"
+
+
+# Komodo (dkarv/ha-komodo): a server and a stack are devices, and a stack's services are entities of its device, told
+# apart by their unique id only: "<entry>_<resource>_<key>", or "<entry>_<stack>_<service>_<key>" for a service.
+KOMODO_KEYS = {
+    "sensor": {
+        "server_state": "_state",
+        "stack_count": "stacks",
+        "service_count": "containers",
+        "cpu_usage": "cpu_usage",
+        "memory_usage": "memory_usage",
+        "memory_total": "_memory_total",
+        "memory_free": "_memory_free",
+        "disk_usage": "_disk",
+        "load_1m": "_load",
+        "alert_list": "_alerts",
+        "stack_state": "status",
+    },
+    "switch": {"stack_switch": "_switch"},
+    "button": {"deploy_button": "_deploy"},
+}
+KOMODO_SERVICE_KEYS = {
+    "sensor": {"container_cpu_usage": "_cpu", "container_memory_used": "_memory"},
+    "switch": {"switch": "_switch"},
+    "update": {"update": "_update"},
+}
+KOMODO_HOST_ROLES = {"total": "containers", "cpu": "cpu_usage", "ram": "memory_usage"}
+KOMODO_SERVICE_ROLES = {"switch": "_switch", "update": "_update", "cpu": "_cpu", "ram": "_memory"}
+
+
+def _komodo_part(entry: er.RegistryEntry) -> dict[str, str] | None:
+    """What a Komodo entity tells, and of which service; None for one the panel does not read."""
+    resource, _, rest = str(entry.unique_id).removeprefix(f"{entry.config_entry_id}_").partition("_")
+    if resource == "global":
+        return None
+    domain = entry.entity_id.split(".", 1)[0]
+    if key := KOMODO_KEYS.get(domain, {}).get(rest):
+        return {"key": key}
+    for suffix, key in KOMODO_SERVICE_KEYS.get(domain, {}).items():
+        if service := rest.removesuffix(f"_{suffix}") if rest.endswith(f"_{suffix}") else "":
+            return {"key": key, "service": service}
+    return None
+
+
+def _komodo_items(
+    inv: Inventory, device: dr.DeviceEntry, parent: str | None, entries: list[er.RegistryEntry]
+) -> list[Item]:
+    """The Docker host of a Komodo server, or a container for each service of a stack."""
+    own: dict[str, str] = {}
+    services: dict[str, dict[str, str]] = {}
+    for entry in sorted(entries, key=lambda e: e.entity_id):
+        if part := _komodo_part(entry):
+            inv.komodo[entry.entity_id] = part
+            group = services.setdefault(part["service"], {}) if "service" in part else own
+            group.setdefault(part["key"], entry.entity_id)
+
+    def item(item_id: str, kind: str, name: str, model: str, found: dict[str, str], roles: dict[str, str]) -> Item:
+        return Item(
+            id=item_id,
+            kind=kind,
+            source="docker",
+            platform="komodo",
+            name=name,
+            model=model,
+            manufacturer=str(device.manufacturer or ""),
+            parent=parent,
+            url=device.configuration_url,
+            entities={role: found[key] for role, key in roles.items() if key in found},
+        )
+
+    if "_state" in own or str(device.model or "") == "Server":
+        name = str(device.name_by_user or device.name or device.id)
+        return [item(device.id, "docker_host", name, "Server", own, KOMODO_HOST_ROLES)]
+    return [
+        item(f"{device.id}:{service}", "container", service, "Service", found, KOMODO_SERVICE_ROLES)
+        for service, found in sorted(services.items())
+    ]
 
 
 # NAS models of the supported brands: UGREEN DXP / DH, Synology DS / RS / DVA, QNAP TS / TVS / TBS, ASUSTOR AS and the
@@ -555,6 +635,10 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
                 entry = hass.config_entries.async_get_entry(entry_id)
                 platform = entry.domain if entry else platform
             parent = device.via_device_id if device and device.via_device_id in devices else None
+            if platform == "komodo":
+                if device is not None:
+                    inv.items.extend(_komodo_items(inv, device, parent, ents))
+                continue
             if source == "proxmox":
                 kind = _proxmox_kind(device) if device else "host"
             elif source == "docker":

@@ -149,6 +149,8 @@
   "only_problems": "Requieren atención",
   "unhealthy": "no saludable",
   "install": "Actualizar",
+  "deploy": "Desplegar",
+  "alerts": "Alertas",
   "sync_error": "error de sincronización",
   "containers_n": "contenedores: {n}",
   "no_problem": "Nada que señalar.",

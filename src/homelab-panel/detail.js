@@ -247,6 +247,33 @@ const HOMELAB_ARCANE_KEYS = {
 };
 // Arcane's switches (start / stop) have no translation key: one per container and per compose project
 const HOMELAB_ARCANE_SWITCH_MODELS = ["Container", "Compose project"];
+/**
+ * Komodo as the other Docker sources: its services are entities of their stack's device, so each gets a device of its
+ * own ("<stack>:<service>", the id of its item in the inventory) and each entity the key the panel reads. `parts` is
+ * the inventory's `komodo`. The registries are rebuilt only when they change.
+ */
+let homelabKomodoCache = null;
+export const homelabKomodoHass = (hass, parts) => {
+  if (!hass?.entities || !hass.devices || !parts || !Object.keys(parts).length) return hass;
+  let hit = homelabKomodoCache;
+  if (hit?.registry !== hass.entities || hit.owners !== hass.devices || hit.parts !== parts) {
+    const entities = { ...hass.entities };
+    const devices = { ...hass.devices };
+    for (const [id, { key, service }] of Object.entries(parts)) {
+      const e = hass.entities[id];
+      const owner = hass.devices[e?.device_id];
+      if (!owner) continue;
+      const device_id = service === undefined ? owner.id : `${owner.id}:${service}`;
+      if (service !== undefined) devices[device_id] = { id: device_id, name: service, model: "Container", via_device_id: owner.id };
+      if (owner.model !== "Server") devices[owner.id] = { ...owner, model: "Stack" };
+      entities[id] = { ...e, device_id, translation_key: key };
+    }
+    hit = homelabKomodoCache = { registry: hass.entities, owners: hass.devices, parts, entities, devices };
+  }
+  return Object.create(hass, { entities: { value: hit.entities }, devices: { value: hit.devices } });
+};
+// The keys given above; any other entity of Komodo (builds, procedures…) keeps its own and is on no server
+const HOMELAB_KOMODO_KEYS = new Set(["_state", "stacks", "containers", "cpu_usage", "memory_usage", "_memory_total", "_memory_free", "_disk", "_load", "_alerts", "status", "_switch", "_deploy", "_cpu", "_memory", "_update"]);
 export const HOMELAB_DOCKER_SOURCES = {
   dockhand: { env: "Environment", key: (e) => e.translation_key || `_${e.entity_id.split(".")[0]}` },
   portainer: { env: "Endpoint", key: (e, d) => HOMELAB_PORTAINER_KEYS[d?.model]?.[e.translation_key] },
@@ -255,6 +282,7 @@ export const HOMELAB_DOCKER_SOURCES = {
     key: (e, d) =>
       HOMELAB_ARCANE_KEYS[d?.model]?.[e.translation_key] || (e.entity_id.startsWith("switch.") && HOMELAB_ARCANE_SWITCH_MODELS.includes(d?.model) ? "_switch" : undefined),
   },
+  komodo: { env: "Server", key: (e) => (HOMELAB_KOMODO_KEYS.has(e.translation_key) ? e.translation_key : undefined) },
 };
 
 /**
@@ -304,7 +332,7 @@ export const homelabDockerEnvs = (hass) => {
 export const homelabDockerClass = (state) => {
   const s = String(state || "").toLowerCase();
   if (["running", "healthy", "synced", "on"].includes(s)) return "ok";
-  if (["partial", "paused", "restarting", "starting", "created", "syncing", "pending"].includes(s)) return "warn";
+  if (["partial", "paused", "restarting", "starting", "created", "syncing", "pending", "deploying"].includes(s)) return "warn";
   if (!s || s === "unknown" || s === "unavailable") return "";
   return "crit";
 };
@@ -343,6 +371,11 @@ export const homelabDockerStats = (hass, env) => {
     cpuId = e._cpu_total;
     memId = e._memory_total;
   }
+  // Komodo: the free memory instead of the used one
+  if (used === null && total !== null && e._memory_free) {
+    const free = homelabBytesFromState(s(e._memory_free));
+    if (free !== null) used = total - free;
+  }
   const cs = s(e.containers);
   const a = cs?.attributes || {};
   const ups = env.containers.map((ct) => s(ct.entities._update)).filter(Boolean);
@@ -356,7 +389,8 @@ export const homelabDockerStats = (hass, env) => {
     cpuId,
     memId,
     containers: num(e.containers),
-    running: dockhand ? (a.running ?? null) : num(e._running),
+    // Komodo counts a server's services, not the running ones: from their switches
+    running: dockhand ? (a.running ?? null) : env.source === "komodo" ? env.containers.filter((ct) => s(ct.entities._switch)?.state === "on").length : num(e._running),
     updates: dockhand ? (known ? (a.pending_updates_total ?? a.pending_updates ?? 0) : null) : e._updates ? num(e._updates) : ups.length ? ups.filter((u) => u.state === "on").length : null,
     version: homelabValue(hass, e.host_docker_version) || homelabValue(hass, e.docker_version),
     platform: homelabValue(hass, e.host_platform) || [homelabValue(hass, e._os), homelabValue(hass, e._arch)].filter(Boolean).join(" ") || null,
@@ -386,7 +420,8 @@ export const homelabContainerStats = (hass, ct) => {
     cls: health === "unhealthy" ? "crit" : homelabDockerClass(state),
     unhealthy: health === "unhealthy",
     status: st?.attributes?.status || known(e._status) || null,
-    image: st?.attributes?.image || known(e._image) || update?.attributes?.installed_version || null,
+    // Komodo gives the version « 0 » while no update is pending: no version then
+    image: st?.attributes?.image || known(e._image) || (update?.attributes?.installed_version !== "0" && update?.attributes?.installed_version) || null,
     cpu: homelabNum(hass, e.container_cpu_percent ?? e._cpu),
     mem: homelabBytesFromState(homelabState(hass, e.container_memory_usage ?? e._memory)),
     cpuId: e.container_cpu_percent ?? e._cpu ?? null,
@@ -396,6 +431,12 @@ export const homelabContainerStats = (hass, ct) => {
     on: homelabState(hass, e._switch)?.state === "on",
   };
 };
+
+/** A Komodo server, from its state (OK, NOTOK, DISABLED): "on", "off", or null when unknown or for another source. */
+export const homelabKomodoOnline = (hass, env) => ({ OK: "on", NOTOK: "off" })[String(homelabValue(hass, env.entities._state) || "").toUpperCase()] ?? null;
+
+/** The containers of a stack: Komodo's services, whose id starts with their stack's. */
+export const homelabStackServices = (env, stack) => env.containers.filter((ct) => String(ct.id).startsWith(`${stack.id}:`));
 
 // ── History ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /**

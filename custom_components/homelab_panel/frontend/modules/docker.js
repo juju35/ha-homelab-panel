@@ -33,6 +33,9 @@ const STRINGS = {
     cancel: "Cancel",
     start_stop: "Start / stop",
     confirm_restart: "Restart {name}?",
+    deploy: "Deploy",
+    confirm_deploy: "Deploy {name}?",
+    disk: "Disk",
     confirm_stop: "Stop {name}?",
     install: "Update",
     confirm_install: "Update {name} to the latest image?",
@@ -115,6 +118,9 @@ const STRINGS = {
     cancel: "Annuler",
     start_stop: "Démarrer / arrêter",
     confirm_restart: "Redémarrer {name} ?",
+    deploy: "Déployer",
+    confirm_deploy: "Déployer {name} ?",
+    disk: "Disque",
     confirm_stop: "Arrêter {name} ?",
     install: "Mettre à jour",
     confirm_install: "Mettre à jour l’image de {name} ?",
@@ -196,6 +202,9 @@ const STRINGS = {
     cancel: "Abbrechen",
     start_stop: "Starten / stoppen",
     confirm_restart: "{name} neu starten?",
+    deploy: "Bereitstellen",
+    confirm_deploy: "{name} bereitstellen?",
+    disk: "Festplatte",
     confirm_stop: "{name} stoppen?",
     install: "Aktualisieren",
     confirm_install: "Image von {name} aktualisieren?",
@@ -277,6 +286,9 @@ const STRINGS = {
     cancel: "Cancelar",
     start_stop: "Iniciar / detener",
     confirm_restart: "¿Reiniciar {name}?",
+    deploy: "Desplegar",
+    confirm_deploy: "¿Desplegar {name}?",
+    disk: "Disco",
     confirm_stop: "¿Detener {name}?",
     install: "Actualizar",
     confirm_install: "¿Actualizar la imagen de {name}?",
@@ -363,6 +375,9 @@ const STRINGS = {
     cancel: "Откажи",
     start_stop: "Покрени / заустави",
     confirm_restart: "Поново покренути {name}?",
+    deploy: "Примени",
+    confirm_deploy: "Применити {name}?",
+    disk: "Диск",
     confirm_stop: "Зауставити {name}?",
     install: "Ажурирај",
     confirm_install: "Ажурирати слику за {name}?",
@@ -449,6 +464,9 @@ const STRINGS = {
     cancel: "Otkaži",
     start_stop: "Pokreni / zaustavi",
     confirm_restart: "Ponovo pokrenuti {name}?",
+    deploy: "Primeni",
+    confirm_deploy: "Primeniti {name}?",
+    disk: "Disk",
     confirm_stop: "Zaustaviti {name}?",
     install: "Ažuriraj",
     confirm_install: "Ažurirati sliku za {name}?",
@@ -530,6 +548,9 @@ const STRINGS = {
     cancel: "Annulla",
     start_stop: "Avvia / arresta",
     confirm_restart: "Riavviare {name}?",
+    deploy: "Distribuisci",
+    confirm_deploy: "Distribuire {name}?",
+    disk: "Disco",
     confirm_stop: "Arrestare {name}?",
     install: "Aggiorna",
     confirm_install: "Aggiornare l'immagine di {name}?",
@@ -611,6 +632,9 @@ const STRINGS = {
     cancel: "Annuleren",
     start_stop: "Starten / stoppen",
     confirm_restart: "{name} herstarten?",
+    deploy: "Uitrollen",
+    confirm_deploy: "{name} uitrollen?",
+    disk: "Schijf",
     confirm_stop: "{name} stoppen?",
     install: "Bijwerken",
     confirm_install: "Image van {name} bijwerken?",
@@ -692,6 +716,9 @@ const STRINGS = {
     cancel: "Cancelar",
     start_stop: "Iniciar / parar",
     confirm_restart: "Reiniciar {name}?",
+    deploy: "Implantar",
+    confirm_deploy: "Implantar {name}?",
+    disk: "Disco",
     confirm_stop: "Parar {name}?",
     install: "Atualizar",
     confirm_install: "Atualizar a imagem de {name}?",
@@ -784,6 +811,9 @@ const STRINGS = {
     cancel: "Anuluj",
     start_stop: "Uruchom / zatrzymaj",
     confirm_restart: "Uruchomić ponownie {name}?",
+    deploy: "Wdróż",
+    confirm_deploy: "Wdrożyć {name}?",
+    disk: "Dysk",
     confirm_stop: "Zatrzymać {name}?",
     install: "Aktualizuj",
     confirm_install: "Zaktualizować obraz {name}?",
@@ -877,6 +907,9 @@ const STRINGS = {
     cancel: "Anulează",
     start_stop: "Pornește / oprește",
     confirm_restart: "Reporniți {name}?",
+    deploy: "Implementează",
+    confirm_deploy: "Implementați {name}?",
+    disk: "Disc",
     confirm_stop: "Opriți {name}?",
     install: "Actualizează",
     confirm_install: "Actualizați imaginea {name}?",
@@ -958,6 +991,9 @@ const STRINGS = {
     cancel: "Annuller",
     start_stop: "Start / stop",
     confirm_restart: "Genstart {name}?",
+    deploy: "Udrul",
+    confirm_deploy: "Udrul {name}?",
+    disk: "Disk",
     confirm_stop: "Stop {name}?",
     install: "Opdater",
     confirm_install: "Opdater imaget for {name}?",
@@ -1039,6 +1075,9 @@ const STRINGS = {
     cancel: "Avbryt",
     start_stop: "Starta / stoppa",
     confirm_restart: "Starta om {name}?",
+    deploy: "Driftsätt",
+    confirm_deploy: "Driftsätta {name}?",
+    disk: "Disk",
     confirm_stop: "Stoppa {name}?",
     install: "Uppdatera",
     confirm_install: "Uppdatera avbildningen för {name}?",
@@ -1121,6 +1160,9 @@ const STRINGS = {
     cancel: "Отказ",
     start_stop: "Стартирай / спри",
     confirm_restart: "Рестартиране на {name}?",
+    deploy: "Внедри",
+    confirm_deploy: "Внедряване на {name}?",
+    disk: "Диск",
     confirm_stop: "Спиране на {name}?",
     install: "Актуализирай",
     confirm_install: "Актуализиране на образа на {name}?",
@@ -1213,6 +1255,9 @@ const STRINGS = {
     cancel: "Отмена",
     start_stop: "Запустить / остановить",
     confirm_restart: "Перезапустить {name}?",
+    deploy: "Развернуть",
+    confirm_deploy: "Развернуть {name}?",
+    disk: "Диск",
     confirm_stop: "Остановить {name}?",
     install: "Обновить",
     confirm_install: "Обновить образ {name}?",
@@ -1305,6 +1350,9 @@ const STRINGS = {
     cancel: "Скасувати",
     start_stop: "Запустити / зупинити",
     confirm_restart: "Перезапустити {name}?",
+    deploy: "Розгорнути",
+    confirm_deploy: "Розгорнути {name}?",
+    disk: "Диск",
     confirm_stop: "Зупинити {name}?",
     install: "Оновити",
     confirm_install: "Оновити образ {name}?",
@@ -1382,6 +1430,9 @@ const STRINGS = {
     cancel: "Mégse",
     start_stop: "Indítás / leállítás",
     confirm_restart: "{name} újraindítása?",
+    deploy: "Telepítés",
+    confirm_deploy: "{name} telepítése?",
+    disk: "Lemez",
     confirm_stop: "{name} leállítása?",
     install: "Frissítés",
     confirm_install: "{name} lemezképének frissítése?",
@@ -1469,6 +1520,9 @@ const STRINGS = {
     cancel: "Zrušiť",
     start_stop: "Spustiť / zastaviť",
     confirm_restart: "Reštartovať {name}?",
+    deploy: "Nasadiť",
+    confirm_deploy: "Nasadiť {name}?",
+    disk: "Disk",
     confirm_stop: "Zastaviť {name}?",
     install: "Aktualizovať",
     confirm_install: "Aktualizovať obraz {name}?",
@@ -1556,6 +1610,9 @@ const STRINGS = {
     cancel: "Zrušit",
     start_stop: "Spustit / zastavit",
     confirm_restart: "Restartovat {name}?",
+    deploy: "Nasadit",
+    confirm_deploy: "Nasadit {name}?",
+    disk: "Disk",
     confirm_stop: "Zastavit {name}?",
     install: "Aktualizovat",
     confirm_install: "Aktualizovat obraz {name}?",
@@ -1648,6 +1705,9 @@ const STRINGS = {
     cancel: "Prekliči",
     start_stop: "Zaženi / ustavi",
     confirm_restart: "Želite znova zagnati {name}?",
+    deploy: "Uvedi",
+    confirm_deploy: "Želite uvesti {name}?",
+    disk: "Disk",
     confirm_stop: "Želite ustaviti {name}?",
     install: "Posodobi",
     confirm_install: "Želite posodobiti sliko {name}?",
@@ -1736,6 +1796,9 @@ const STRINGS = {
     cancel: "Atcelt",
     start_stop: "Startēt / apturēt",
     confirm_restart: "Restartēt {name}?",
+    deploy: "Izvietot",
+    confirm_deploy: "Izvietot {name}?",
+    disk: "Disks",
     confirm_stop: "Apturēt {name}?",
     install: "Atjaunināt",
     confirm_install: "Atjaunināt {name} attēlu?",
@@ -1818,6 +1881,9 @@ const STRINGS = {
     start_stop: "Εκκίνηση / διακοπή",
     // Greek question mark (;).
     confirm_restart: "Επανεκκίνηση του {name};",
+    deploy: "Ανάπτυξη",
+    confirm_deploy: "Ανάπτυξη του {name};",
+    disk: "Δίσκος",
     confirm_stop: "Διακοπή του {name};",
     install: "Ενημέρωση",
     confirm_install: "Ενημέρωση της εικόνας του {name};",
@@ -1874,6 +1940,7 @@ const DOCKHAND_SITE = "https://dockhand.pro";
 
 const SOURCES = {
   arcane: { name: "Arcane", site: "https://getarcane.app" },
+  komodo: { name: "Komodo", site: "https://komo.do" },
   dockhand: { name: "Dockhand", site: DOCKHAND_SITE },
   monitor_docker: { name: "Monitor Docker", site: "https://github.com/ualex73/monitor_docker" },
   portainer: { name: "Portainer", site: "https://www.portainer.io" },
@@ -1894,6 +1961,8 @@ const ICONS = {
   // mdi:arrow-up-circle-outline, the image update button (an outline: an action, not the filled status badge).
   install:
     "M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22M13,12V16H11V12H8L12,8L16,12H13Z",
+  // mdi:rocket-launch
+  deploy: "M13.13 22.19L11.5 18.36C13.07 17.78 14.54 17 15.9 16.09L13.13 22.19M5.64 12.5L1.81 10.87L7.91 8.1C7 9.46 6.22 10.93 5.64 12.5M21.61 2.39C21.61 2.39 16.66 .269 11 5.93C8.81 8.12 7.5 10.53 6.65 12.64C6.37 13.39 6.56 14.21 7.11 14.77L9.24 16.89C9.79 17.45 10.61 17.63 11.36 17.35C13.5 16.53 15.88 15.19 18.07 13C23.73 7.34 21.61 2.39 21.61 2.39M14.54 9.46C13.76 8.68 13.76 7.41 14.54 6.63S16.59 5.85 17.37 6.63C18.14 7.41 18.15 8.68 17.37 9.46C16.59 10.24 15.32 10.24 14.54 9.46M8.88 16.53L7.47 15.12L8.88 16.53M6.24 22L9.88 18.36C9.54 18.27 9.21 18.12 8.91 17.91L4.83 22H6.24M2 22H3.41L8.18 17.24L6.76 15.83L2 20.59V22M2 19.17L6.09 15.09C5.88 14.79 5.73 14.47 5.64 14.12L2 17.76V19.17Z",
   restart: "M12,4C14.1,4 16.1,4.8 17.6,6.3C20.7,9.4 20.7,14.5 17.6,17.6C15.8,19.5 13.3,20.2 10.9,19.9L11.4,17.9C13.1,18.1 14.9,17.5 16.2,16.2C18.5,13.9 18.5,10.1 16.2,7.7C15.1,6.6 13.5,6 12,6V10.6L7,5.6L12,0.6V4M6.3,17.6C3.7,15 3.3,11 5.1,7.9L6.6,9.4C5.5,11.6 5.9,14.4 7.8,16.2C8.3,16.7 8.9,17.1 9.6,17.4L9,19.4C8,19 7.1,18.4 6.3,17.6Z",
   power: "M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M13,3H11V13H13",
   git: "M2.6,10.59L8.38,4.8L10.07,6.5C9.83,7.35 10.22,8.28 11,8.73V14.27C10.4,14.61 10,15.26 10,16A2,2 0 0,0 12,18A2,2 0 0,0 14,16C14,15.26 13.6,14.61 13,14.27V9.41L15.07,11.5C15,11.65 15,11.82 15,12A2,2 0 0,0 17,14A2,2 0 0,0 19,12A2,2 0 0,0 17,10C16.82,10 16.65,10 16.5,10.07L13.93,7.5C14.19,6.57 13.71,5.55 12.78,5.16C12.35,5 11.9,4.96 11.5,5.07L9.8,3.38L10.59,2.6C11.37,1.81 12.63,1.81 13.41,2.6L21.4,10.59C22.19,11.37 22.19,12.63 21.4,13.41L13.41,21.4C12.63,22.19 11.37,22.19 10.59,21.4L2.6,13.41C1.81,12.63 1.81,11.37 2.6,10.59Z",
@@ -2047,6 +2116,7 @@ const stateClass = (state) => {
     case "created":
     case "syncing":
     case "pending":
+    case "deploying":
       return "warn";
     case "exited":
     case "stopped":
@@ -2899,6 +2969,16 @@ class DockerBase extends HTMLElement {
         },
         { action, entity }
       );
+    } else if (action === "deploy") {
+      if (!this._s(entity) || this._s(entity).state === "unavailable") return;
+      this._openConfirm(
+        {
+          text: this._t("confirm_deploy", { name: label }),
+          ok: this._t("deploy"),
+          run: () => this._call("button", "press", { entity_id: entity }),
+        },
+        { action, entity }
+      );
     } else if (action === "install") {
       // Unavailable or already installing: nothing to do (the button is disabled, keyboard included).
       const s = this._s(entity);
@@ -2980,10 +3060,17 @@ class DockerBase extends HTMLElement {
     return SOURCES[env.source].site;
   }
 
+  // The host's online sensor; a Komodo server's state sensor (OK, NOTOK, DISABLED), read as one.
+  _online(env) {
+    const s = this._s(env.entities.online ?? env.entities._state);
+    if (!s || env.entities.online) return s;
+    return { ...s, state: { OK: "on", NOTOK: "off" }[s.state.toUpperCase()] ?? (s.state === "unavailable" ? s.state : "unknown") };
+  }
+
   // Overall state of the host, for the header icon colour and the illustration: offline (red), unhealthy
   // containers (red), some containers stopped (amber), all running (green), else unknown (grey).
   _hostState(env) {
-    const online = this._s(env.entities.online);
+    const online = this._online(env);
     if (online?.state === "off") return { state: "offline", cls: "crit" };
     const cs = this._containerStats(env);
     const total = Number.isFinite(cs.total) ? cs.total : null;
@@ -2998,7 +3085,7 @@ class DockerBase extends HTMLElement {
 
   _header(env) {
     const c = this._config;
-    const online = this._s(env.entities.online);
+    const online = this._online(env);
     // on / off: online or offline; unavailable or unknown: said so (grey), never shown as offline.
     const [chipCls, chipKey] =
       online?.state === "on" ? ["ok", "online"] : online?.state === "off" ? ["crit", "offline"] : ["idle", `state_${online?.state === "unknown" ? "unknown" : "unavailable"}`];
@@ -3083,7 +3170,8 @@ class DockerBase extends HTMLElement {
       runningEntity: env.entities.containers,
       updatesEntity: env.entities._updates || env.entities.containers,
       total: num(this._s(env.entities.containers)),
-      running: num(this._s(env.entities._running)),
+      // Komodo counts a server's services, not the running ones: from their switches.
+      running: env.source === "komodo" ? env.containers.filter((ct) => this._s(ct.entities._switch)?.state === "on").length : num(this._s(env.entities._running)),
       unhealthy,
       updates: env.entities._updates ? num(this._s(env.entities._updates)) : upd.length ? upd.filter((u) => u.state === "on").length : undefined,
     };
@@ -3136,6 +3224,9 @@ class DockerBase extends HTMLElement {
     }
     const cpuS = this._s(e.cpu_usage);
     const memS = this._s(e.memory_usage);
+    // Komodo: the free memory instead of the used one.
+    const memTotal = bytesOf(this._s(e._memory_total));
+    const memFree = e._memory_free ? bytesOf(this._s(e._memory_free)) : null;
     // Monitor Docker: cores and host memory on the version sensor, containers memory in MiB.
     const md = env.source === "monitor_docker";
     const va = (md && this._s(e.host_docker_version)?.attributes) || {};
@@ -3145,7 +3236,7 @@ class DockerBase extends HTMLElement {
       mem: num(memS),
       cores: cpuS?.attributes?.cpu_count ?? va.Online_CPUs,
       // Dockhand 2.0+: Memory used / Memory total sensors; before, attributes of Memory usage.
-      used: memS?.attributes?.memory_used_bytes ?? bytesOf(this._s(e.memory_used || e._memory_used)) ?? (usedMiB !== null ? usedMiB * 1048576 : undefined),
+      used: memS?.attributes?.memory_used_bytes ?? bytesOf(this._s(e.memory_used || e._memory_used)) ?? (usedMiB !== null ? usedMiB * 1048576 : memTotal && memFree !== null ? memTotal - memFree : undefined),
       total: memS?.attributes?.memory_total_bytes ?? bytesOf(this._s(e.memory_total || e._memory_total)) ?? va.Memory_limit,
       cpuId: e.cpu_usage,
       memId: e.memory_usage,
@@ -3154,14 +3245,20 @@ class DockerBase extends HTMLElement {
 
   // Stack state: Dockhand's status sensor, else Portainer's active binary sensor (running / stopped).
   _stackStatus(e) {
+    // Komodo's states are upper case
+    if (e._deploy || /^[A-Z]+$/.test(this._s(e.status)?.state || "")) return { id: e.status, state: this._s(e.status)?.state?.toLowerCase(), s: this._s(e.status) };
     if (e.status || !e._active) return { id: e.status, state: this._s(e.status)?.state, s: this._s(e.status) };
     const s = this._s(e._active);
     return { id: e._active, state: { on: "running", off: "stopped" }[s?.state] ?? s?.state, s: undefined };
   }
 
   // Health sensor, else the attribute of a Monitor Docker "allinone" sensor.
-  _containerState(e) {
+  _containerState(e, env) {
     const sensor = this._s(e.state);
+    if (!sensor && env === "komodo") {
+      const sw = this._s(e._switch);
+      return sw && { ...sw, state: { on: "running", off: "stopped" }[sw.state] ?? sw.state };
+    }
     if (sensor || !e._run) return sensor;
     const run = this._s(e._run);
     return run && { ...run, state: run.state === "on" ? "running" : run.state === "off" ? "exited" : run.state };
@@ -3432,6 +3529,7 @@ class DockerView extends DockerBase {
       tile(e.image_count, ICONS.image, this._t("images"), v(e.image_count)),
       tile(e.volume_count, ICONS.volume, this._t("volumes"), v(e.volume_count)),
       tile(e.network_count, ICONS.network, this._t("networks"), v(e.network_count)),
+      tile(e._disk, ICONS.volume, this._t("disk"), num(this._s(e._disk)) === null ? "—" : fmtPct(num(this._s(e._disk)), this._loc())),
       cs.updates === undefined ? "" : tile(cs.updatesEntity, ICONS.update, this._t("updates"), cs.updates ?? "—", cs.updates > 0 ? "has-updates" : ""),
     ].filter(Boolean);
     return tiles.length ? `<div class="counts">${tiles.join("")}</div>` : "";
@@ -3448,6 +3546,15 @@ class DockerView extends DockerBase {
           label
         )}"${rs.state === "unavailable" ? " disabled" : ""}>${svgIcon(ICONS.restart)}</button>`
       );
+    // Komodo starts a stack by deploying it: one button for both, the switch only stops it.
+    const deploy = entities._deploy && this._s(entities._deploy);
+    if (deploy)
+      out.push(
+        `<button type="button" class="ctrl" title="${esc(this._t("deploy"))}" aria-label="${esc(this._t("deploy"))} ${esc(label)}" data-key="deploy" data-action="deploy" data-entity="${esc(entities._deploy)}" data-label="${esc(
+          label
+        )}"${deploy.state === "unavailable" ? " disabled" : ""}>${svgIcon(ICONS.deploy)}</button>`
+      );
+    if (deploy && sw?.state !== "on") return out.join("");
     // An unavailable or unknown switch cannot be started or stopped: its button is shown disabled.
     if (sw)
       out.push(
@@ -3462,10 +3569,11 @@ class DockerView extends DockerBase {
   // Portainer) is a button asking for confirmation, then calling update.install; disabled while unavailable or
   // installing. Otherwise (stack updates binary sensor, show_controls: false, no install support) a badge that
   // opens the more-info dialog.
-  _updateBadge(upd, label) {
+  // `badge`: never a button (a Komodo stack, whose update entity is that of one of its services).
+  _updateBadge(upd, label, badge) {
     const id = upd.entity_id;
     const features = upd.attributes?.supported_features;
-    const canInstall = id.startsWith("update.") && this._config.show_controls !== false && (features === undefined || (features & 1) === 1);
+    const canInstall = !badge && id.startsWith("update.") && this._config.show_controls !== false && (features === undefined || (features & 1) === 1);
     if (canInstall) {
       const off = upd.state === "unavailable" || !!upd.attributes?.in_progress;
       return `<button type="button" class="ctrl badge-update" title="${esc(this._t("install"))}" aria-label="${esc(this._t("install"))} ${esc(label)}" data-key="update" data-action="install" data-entity="${esc(
@@ -3478,38 +3586,42 @@ class DockerView extends DockerBase {
   }
 
   _stateLabel(state) {
+    if (state === "unhealthy") return this._t("unhealthy");
     const k = `state_${String(state || "").toLowerCase()}`;
     const l = this._t(k);
     return l === k ? state : l;
   }
 
   // Needs attention: not running, update available or Git sync error — what only_problems keeps.
-  _stackProblem(st) {
+  _stackProblem(st, updates = false) {
     const e = st.entities;
     return (
       stateClass(this._stackStatus(e).state) !== "ok" ||
+      updates ||
       this._s(e.stack_updates_available)?.state === "on" ||
       this._s(e.git_stack_sync_error)?.state === "on"
     );
   }
 
-  _containerProblem(ct) {
+  _containerProblem(ct, env) {
     const e = ct.entities;
-    return stateClass(this._containerState(e)?.state) !== "ok" || this._s(e._update)?.state === "on" || this._health(e) === "unhealthy";
+    return stateClass(this._containerState(e, env)?.state) !== "ok" || this._s(e._update)?.state === "on" || this._health(e) === "unhealthy";
   }
 
   _stacks(env) {
     const rows = env.stacks.map((st) => {
       const e = st.entities;
       const status = this._stackStatus(e);
+      // Komodo: a stack's services, whose id starts with their stack's.
+      const services = env.containers.filter((ct) => String(ct.id).startsWith(`${st.id}:`));
       // A count only: an unknown or unavailable sensor (or attribute) leaves it out of the detail line.
       const attrCount = parseFloat(status.s?.attributes?.container_count);
-      const count = num(this._s(e.containers_in_stack)) ?? (Number.isFinite(attrCount) ? attrCount : null);
-      const upd = this._s(e.stack_updates_available);
+      const count = num(this._s(e.containers_in_stack)) ?? (Number.isFinite(attrCount) ? attrCount : services.length || null);
+      const upd = this._s(e.stack_updates_available) ?? services.map((ct) => this._s(ct.entities._update)).find((u) => u?.state === "on");
       const hasUpd = upd?.state === "on";
       const syncErr = this._s(e.git_stack_sync_error)?.state === "on";
       const cls = stateClass(status.state);
-      const problem = this._stackProblem(st);
+      const problem = this._stackProblem(st, hasUpd);
       const isGit = /^Git/.test(st.type || "");
       const detail = [
         status.state ? this._stateLabel(status.state) : null,
@@ -3526,7 +3638,7 @@ class DockerView extends DockerBase {
             </div>
             <div class="detail">${esc(detail.join(" · "))}</div>
           </div>
-          ${hasUpd ? this._updateBadge(upd, st.name) : ""}
+          ${hasUpd ? this._updateBadge(upd, st.name, e._deploy) : ""}
           ${this._controls(e, st.name)}
         </div>`,
       };
@@ -3548,16 +3660,17 @@ class DockerView extends DockerBase {
       const e = ct.entities;
       const cpuId = e.container_cpu_percent ?? e._cpu;
       const usage = this._ctUsage(e);
-      const state = this._containerState(e);
+      const state = this._containerState(e, env.source);
       const upd = this._s(e._update);
       const hasUpd = upd?.state === "on";
       const cls = stateClass(state?.state);
       const unhealthy = this._health(e) === "unhealthy";
-      const problem = this._containerProblem(ct);
+      const problem = this._containerProblem(ct, env.source);
       // Dockhand and Monitor Docker "allinone": attributes of the state sensor; Monitor Docker: own sensors.
       const known = (s) => (s && s.state !== "unknown" && s.state !== "unavailable" ? s.state : null);
       const status = state?.attributes?.status || known(this._s(e._status)) || (state ? this._stateLabel(state.state) : "");
-      const image = state?.attributes?.image || known(this._s(e._image));
+      const version = env.source === "komodo" ? this._s(e._update)?.attributes?.installed_version : null;
+      const image = state?.attributes?.image || known(this._s(e._image)) || (version !== "0" ? version : null);
       const name = state?.attributes?.name || ct.name;
       // Sorted by CPU or memory: that value leads the detail line.
       const value = sort === "cpu" && usage.cpu !== null ? fmtPct(usage.cpu, this._loc()) : sort === "memory" && usage.mem !== null ? fmtBytes(usage.mem, this._loc()) : null;
@@ -3567,7 +3680,7 @@ class DockerView extends DockerBase {
         match: !query || name.toLowerCase().includes(query) || ct.name.toLowerCase().includes(query),
         html: `<div class="item" data-key="${esc(ct.id)}">${hist && cpuId ? spark(hist[cpuId], this._histEnd) : ""}
           <span class="dot ${unhealthy ? "crit" : cls}"></span>
-          <div class="main clickable" role="button" tabindex="0" data-entity="${esc(e.state || e._status || "")}"${hist && cpuId && rangeText(hist[cpuId], this._loc()) ? ` title="${esc(`${name} · CPU${rangeText(hist[cpuId], this._loc())}`)}"` : ""}>
+          <div class="main clickable" role="button" tabindex="0" data-entity="${esc(e.state || e._status || (env.source === "komodo" ? e._switch : "") || "")}"${hist && cpuId && rangeText(hist[cpuId], this._loc()) ? ` title="${esc(`${name} · CPU${rangeText(hist[cpuId], this._loc())}`)}"` : ""}>
             <div class="title"><span>${esc(name)}</span>
               ${unhealthy ? `<span class="tag alert crit">${esc(this._t("unhealthy"))}</span>` : ""}
             </div>
@@ -3625,8 +3738,8 @@ class DockerView extends DockerBase {
   }
 }
 
-export function registerArcane(source) {
-  REGISTRY_SOURCES.arcane = source;
+export function registerSources(sources) {
+  Object.assign(REGISTRY_SOURCES, sources);
 }
 export const instances = listEnvs;
 

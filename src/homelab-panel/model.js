@@ -126,7 +126,7 @@ export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
       up: homelabContainerUp(hass, c),
       cpu: homelabNum(hass, c.entities.cpu),
       ram: homelabBytesOf(hass, c.entities.ram),
-      image: update?.attributes?.installed_version || homelabValue(hass, c.entities.image),
+      image: (update?.attributes?.installed_version !== "0" && update?.attributes?.installed_version) || homelabValue(hass, c.entities.image),
       update: homelabOn(hass, c.entities.update) === true,
       latest: update?.attributes?.latest_version || null,
     };

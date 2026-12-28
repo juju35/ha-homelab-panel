@@ -149,6 +149,8 @@
   "only_problems": "Kræver opmærksomhed",
   "unhealthy": "usund",
   "install": "Opdater",
+  "deploy": "Udrul",
+  "alerts": "Advarsler",
   "sync_error": "synkroniseringsfejl",
   "containers_n": "containere: {n}",
   "no_problem": "Intet at bemærke.",

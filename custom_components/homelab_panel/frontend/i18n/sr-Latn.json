@@ -149,6 +149,8 @@
   "only_problems": "Zahtevaju pažnju",
   "unhealthy": "nezdrav",
   "install": "Ažuriraj",
+  "deploy": "Primeni",
+  "alerts": "Upozorenja",
   "sync_error": "greška sinhronizacije",
   "containers_n": "Kontejneri: {n}",
   "no_problem": "Nema ničeg za prijavu.",

@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "2.7.3";
+export const HOMELAB_PANEL_VERSION = "2.8.0";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -24,6 +24,7 @@ export const HOMELAB_PLATFORM_NAMES = {
   monitor_docker: "Monitor Docker",
   portainer: "Portainer",
   arcane: "Arcane",
+  komodo: "Komodo",
   ugreen: "UGREEN",
   synology_dsm: "Synology DSM",
   qnap: "QNAP",
@@ -202,6 +203,8 @@ export const HOMELAB_EN = {
   only_problems: "Needing attention",
   unhealthy: "unhealthy",
   install: "Update",
+  deploy: "Deploy",
+  alerts: "Alerts",
   sync_error: "sync error",
   containers_n: "containers: {n}",
   no_problem: "Nothing needs attention.",

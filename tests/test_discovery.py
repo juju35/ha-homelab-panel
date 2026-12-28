@@ -240,6 +240,50 @@ async def test_arcane_keeps_only_environments_and_containers(hass: HomeAssistant
     assert set(items) == {"IDX6011PRO-BFDE", "Container arcane"}
 
 
+async def test_komodo_servers_and_the_services_of_their_stacks(hass: HomeAssistant):
+    """A stack is a device and its services are entities of it, told apart by their unique ids (#67)."""
+    entry = _entry(hass, "komodo")
+    server = _device(hass, entry, "s1", "atlas", "Server")
+    stack = _device(hass, entry, "k1", "media", None, via=server)
+    build = _device(hass, entry, "b1", "site", "Build")
+    alerts = _device(hass, entry, f"{entry.entry_id}_global", "Komodo Alerts", None)
+
+    def add(domain, rest, device):
+        return _entity(hass, entry, domain, f"{entry.entry_id}_{rest}", device)
+
+    cpu = add("sensor", "s1_cpu_usage", server)
+    total = add("sensor", "s1_service_count", server)
+    state = add("sensor", "s1_server_state", server)
+    add("sensor", "s1_disk_free", server)
+    add("sensor", "k1_stack_state", stack)
+    whole = add("switch", "k1_stack_switch", stack)
+    deploy = add("button", "k1_deploy_button", stack)
+    switch = add("switch", "k1_my_app_switch", stack)
+    update = add("update", "k1_my_app_update", stack)
+    usage = add("sensor", "k1_my_app_container_cpu_usage", stack)
+    lone = add("switch", "k1_web_switch", stack)
+    add("sensor", "k1_web_container_network_rx", stack)
+    add("button", "b1_run_button", build)
+    add("sensor", "global_alert_list", alerts)
+
+    inv = async_inventory(hass, ["docker"])
+    items = _by_name(inv)
+    assert set(items) == {"atlas", "my_app", "web"}
+    assert items["atlas"].kind == "docker_host"
+    assert items["atlas"].entities == {"total": total, "cpu": cpu}
+    assert items["my_app"].kind == "container"
+    assert items["my_app"].id == f"{stack.id}:my_app"
+    assert items["my_app"].parent == server.id
+    assert items["my_app"].entities == {"switch": switch, "update": update, "cpu": usage}
+    assert items["web"].entities == {"switch": lone}
+    told = inv.as_dict()["komodo"]
+    assert told[state] == {"key": "_state"}
+    assert told[whole] == {"key": "_switch"}
+    assert told[deploy] == {"key": "_deploy"}
+    assert told[switch] == {"key": "_switch", "service": "my_app"}
+    assert len(told) == 10
+
+
 async def test_ugreen_parts_on_devices_of_their_own(hass: HomeAssistant):
     entry = _entry(hass, "ugreen")
     nas = _device(hass, entry, "nas", "ugreen-nas", "DXP480T Plus")

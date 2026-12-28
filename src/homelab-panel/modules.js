@@ -60,7 +60,7 @@ export const homelabMount = async (target, spec, panel) => {
     }
     const mod = await import(`/homelab_panel/modules/${name}.js?v=${HOMELAB_PANEL_VERSION}`);
     if (!target.isConnected) return;
-    if (name === "docker") mod.registerArcane(HOMELAB_DOCKER_SOURCES.arcane);
+    if (name === "docker") mod.registerSources({ arcane: HOMELAB_DOCKER_SOURCES.arcane, komodo: HOMELAB_DOCKER_SOURCES.komodo });
     const hass = panel._moduleHass();
     const pve = name === "proxmox-panel";
     const tag = pve ? "hl2-proxmox-panel" : `homelab-${name}-view`;

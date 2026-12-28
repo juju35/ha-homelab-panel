@@ -6,7 +6,7 @@
 import { homelabSsoAlerts, homelabSsoTarget } from "./sso.js";
 import { HOMELAB_PLATFORM_NAMES, homelabAgo, homelabBar, homelabBinaryHealthy, homelabBytes, homelabDuration, homelabEsc, homelabFmt, homelabNum, homelabPctNum, homelabState, homelabValue } from "./core.js";
 import { HOMELAB_BK_MAX_AGE, homelabBackupState } from "./backup.js";
-import { homelabContainerStats, homelabDockerClass, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
+import { homelabContainerStats, homelabDockerClass, homelabDockerStats, homelabKomodoOnline, homelabNasDetail, homelabSpark, homelabStackServices } from "./detail.js";
 import { homelabNasSvg, homelabUid } from "./drawings.js";
 import { homelabRouterArt, homelabRouterDetail } from "./router.js";
 import { homelabAlertKey, homelabDistinctVolumes } from "./model.js";
@@ -196,24 +196,30 @@ const homelabEnvCard = (c, env, i) => {
     homelabGauge(c, env.entities.containers || env.entities._running, t("k_containers"), `${homelabFmt(running, lang)} / ${homelabFmt(total, lang)}`, total && running < total ? "warn" : "ok", 100, t("st_running")),
   ].join("");
   const counter = (id, label, value, cls = "") => (id && homelabState(hass, id) ? `<button class="count ${cls}" data-more="${homelabEsc(id)}"><b>${homelabEsc(value)}</b><span>${homelabEsc(label)}</span></button>` : "");
+  const alerts = String(homelabValue(hass, env.entities._alerts) || "").split(", ").filter(Boolean);
   const cnt = (id) => homelabFmt(homelabNum(hass, id), lang);
   const counts = [
     counter(st.counts.stacks, t("stacks"), cnt(st.counts.stacks)),
     counter(st.counts.images, t("images"), cnt(st.counts.images)),
     counter(st.counts.volumes, t("volumes"), cnt(st.counts.volumes)),
     counter(st.counts.networks, t("networks"), cnt(st.counts.networks)),
+    counter(env.entities._disk, t("disk"), homelabRichPct(homelabNum(hass, env.entities._disk), lang), homelabRichLevel(homelabNum(hass, env.entities._disk), 80, 90)),
+    alerts.length ? counter(env.entities._alerts, t("alerts"), alerts.length, "warn") : "",
     st.updates !== null ? `<div class="count ${st.updates ? "warn" : ""}"><b>${homelabFmt(st.updates, lang)}</b><span>${homelabEsc(t("updates"))}</span></div>` : "",
   ].join("");
   const stacks = env.stacks
     .map((sk) => {
       const e = sk.entities;
-      const sst = homelabValue(hass, e.status) ?? { on: "running", off: "stopped" }[homelabValue(hass, e._active)] ?? null;
+      const sst = homelabValue(hass, e.status)?.toLowerCase() ?? { on: "running", off: "stopped" }[homelabValue(hass, e._active)] ?? null;
       const cls = homelabDockerClass(sst);
-      const count = homelabNum(hass, e.containers_in_stack);
-      const upd = homelabValue(hass, e.stack_updates_available) === "on";
+      const services = homelabStackServices(env, sk);
+      const count = homelabNum(hass, e.containers_in_stack) ?? (services.length || null);
+      const upd = homelabValue(hass, e.stack_updates_available) === "on" || services.some((ct) => homelabContainerStats(hass, ct).update);
       const sync = homelabValue(hass, e.git_stack_sync_error) === "on";
       const sw = homelabState(hass, e._switch);
-      return `<div class="ctr ${cls === "crit" || sync ? "bad" : upd ? "mid" : ""}"><span class="dot ${cls}"></span><div class="grow"><div class="ctn"><b>${homelabEsc(sk.name)}</b>${/git/i.test(sk.type || "") ? homelabChip("Git") : ""}${sync ? homelabChip(t("sync_error"), "crit") : ""}${upd ? homelabChip(t("update_available"), "warn") : ""}</div><div class="muted ctd">${homelabEsc([sst, count !== null ? t("containers_n", { n: count }) : ""].filter(Boolean).join(" · "))}</div></div><span class="ctb">${sw ? homelabRichBtn(c, "toggle", e._switch, sk.name, sw.state === "on" ? "stop" : "start", t(sw.state === "on" ? "stop" : "start"), sw.state === "on" ? "" : "danger") : ""}</span></div>`;
+      // Komodo starts a stack by deploying it: one button for both
+      const deploy = homelabState(hass, e._deploy) ? homelabRichBtn(c, "press", e._deploy, sk.name, "deploy", t("deploy"), "warn") : "";
+      return `<div class="ctr ${cls === "crit" || sync ? "bad" : upd ? "mid" : ""}"><span class="dot ${cls}"></span><div class="grow"><div class="ctn"><b>${homelabEsc(sk.name)}</b>${/git/i.test(sk.type || "") ? homelabChip("Git") : ""}${sync ? homelabChip(t("sync_error"), "crit") : ""}${upd ? homelabChip(t("update_available"), "warn") : ""}</div><div class="muted ctd">${homelabEsc([sst, count !== null ? t("containers_n", { n: count }) : ""].filter(Boolean).join(" · "))}</div></div><span class="ctb">${deploy}${sw && !(deploy && sw.state !== "on") ? homelabRichBtn(c, "toggle", e._switch, sk.name, sw.state === "on" ? "stop" : "start", t(sw.state === "on" ? "stop" : "start"), sw.state === "on" ? "" : "danger") : ""}</span></div>`;
     })
     .join("");
   const q = c.ct.query.trim().toLowerCase();
@@ -234,7 +240,8 @@ const homelabEnvCard = (c, env, i) => {
   ]
     .map(([k, label]) => `<button data-ctsort="${k}" class="${c.ct.sort === k ? "on" : ""}">${homelabEsc(label)}</button>`)
     .join("")}<button data-ctproblems class="${c.ct.problems ? "on" : ""}">${homelabEsc(t("only_problems"))}</button></div></div>`;
-  const facts = [homelabChip(HOMELAB_PLATFORM_NAMES[env.source] || env.source), homelabChip(st.version ? `Docker ${st.version}` : ""), homelabChip(st.platform)].join("");
+  const online = homelabKomodoOnline(hass, env);
+  const facts = [homelabChip(HOMELAB_PLATFORM_NAMES[env.source] || env.source), homelabChip(st.version ? `Docker ${st.version}` : ""), homelabChip(st.platform), online ? homelabChip(t(online === "on" ? "online" : "offline"), online === "on" ? "" : "crit") : "", env.entities._load ? homelabChip(`${t("load")} ${homelabFmt(homelabNum(hass, env.entities._load), lang, 2)}`) : ""].join("");
   return `<div class="card"><h3>${homelabEsc(env.name)}<span class="chips">${facts}</span></h3><div class="gauges">${gauges}</div>${counts ? `<div class="counts">${counts}</div>` : ""}${stacks ? `<div class="k sect">${homelabEsc(t("stacks"))}</div><div class="rows">${stacks}</div>` : ""}${env.containers.length ? `<div class="k sect">${homelabEsc(t("k_containers"))}</div>${tools}<div class="rows">${rows || `<div class="row"><span class="dot ok"></span><span class="grow">${homelabEsc(t("no_problem"))}</span></div>`}</div>` : ""}</div>`;
 };
 

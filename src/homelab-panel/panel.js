@@ -8,7 +8,7 @@ import { homelabRouter } from "./router.js";
 import { homelabAlertKey, homelabModel } from "./model.js";
 import { homelabScene, homelabSceneData, homelabSceneTop } from "./scene.js";
 import { HOMELAB_SCENE_CSS } from "./scene-kit.js";
-import { homelabDockerEnvs, homelabNasDetail } from "./detail.js";
+import { homelabDockerEnvs, homelabKomodoHass, homelabNasDetail } from "./detail.js";
 import { homelabBackupState, homelabSelectBackups, homelabBackupSources } from "./backup.js";
 import { homelabBackupsRich, homelabContainersRich, homelabHistoryIds, homelabOverviewHistoryIds, homelabOverviewRich, homelabStorageRich } from "./rich.js";
 import { HOMELAB_DOCKER_SVG, HOMELAB_MDI_DOCKER, HOMELAB_MDI_HASS, HOMELAB_PVE_SVG, HOMELAB_UPS_SVG, homelabNasSvg, homelabSized, homelabUid } from "./drawings.js";
@@ -90,7 +90,7 @@ export class HomelabPanel extends HTMLElement {
   }
 
   _moduleHass() {
-    const hass = this._hass;
+    const hass = homelabKomodoHass(this._hass, this._inv?.komodo);
     if (!this._inv || !hass?.entities) return hass;
     const devices = this._inv.devices || [];
     if (this._filtered?.inventory !== this._inv || this._filtered?.registry !== hass.entities) {
@@ -223,7 +223,7 @@ export class HomelabPanel extends HTMLElement {
     };
     // Dockhand environments and Portainer endpoints the inventory keeps (a source left out in the settings is not shown)
     const hostIds = new Set(m.dockerHosts.map((d) => d.id));
-    const envs = (homelabDockerEnvs(this._hass) || []).filter((e) => hostIds.has(e.id));
+    const envs = (homelabDockerEnvs(homelabKomodoHass(this._hass, this._inv?.komodo)) || []).filter((e) => hostIds.has(e.id));
     const bkSources = homelabSelectBackups(this._hass, homelabBackupSources(this._hass), this._settings || {});
     if (bkSources?.length) {
       m.alerts = m.alerts.filter((a) => a.kind !== "backup");
@@ -626,7 +626,7 @@ export class HomelabPanel extends HTMLElement {
     } else if (d.retry !== undefined) this._load();
     else if (d.act) {
       const ask = d.act === "press" || d.act === "toggle" || d.act === "install";
-      if (ask && this._settings?.confirm_actions !== false && ["restart", "stop", "install", "test"].includes(d.op)) {
+      if (ask && this._settings?.confirm_actions !== false && ["restart", "stop", "install", "deploy", "test"].includes(d.op)) {
         this._confirm = { act: d.act, entity: d.entity, name: d.name, label: d.label };
         this._render(true);
       } else this._act(d.act, d.entity);

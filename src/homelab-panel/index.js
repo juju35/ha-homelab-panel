@@ -27,7 +27,7 @@ export { HOMELAB_EN, HOMELAB_LANGS, HOMELAB_PANEL_VERSION, homelabAgo, homelabBy
 export { homelabNasSvg } from "./drawings.js";
 export { homelabAlertKey, homelabDistinctVolumes, homelabModel } from "./model.js";
 export { homelabModules } from "./modules.js";
-export { homelabContainerStats, homelabDockerEnvs, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
+export { homelabContainerStats, homelabDockerEnvs, homelabKomodoHass, homelabDockerStats, homelabNasDetail, homelabSpark } from "./detail.js";
 export { homelabRouter, homelabRouterArt } from "./router.js";
 export { homelabSelectBackups, homelabBackupSources, homelabBackupState } from "./backup.js";
 export { homelabBackupsRich, homelabContainersRich, homelabNasFigures, homelabStorageRich } from "./rich.js";
