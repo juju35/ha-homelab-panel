@@ -78,6 +78,8 @@ This builds on other Home Assistant integrations, so keep the `## Supported inte
 - The header has one scene per tab: `scene.js` reads its state from the model (`homelabSceneData`) and frames it (`homelabScene`), `scenes-rooms.js` and `scenes-outdoors.js` draw them, `scene-kit.js` holds the shapes, skies and floors they share and the animations.
 - Python: `discovery.py` builds the inventory (kind of each device, role of each entity, from regex rules per kind); `panel.py` registers the panel and the `homelab_panel/*` WebSocket commands (administrators only); `const.py` lists the sources and their integrations.
 - Tests: `tests/` (pytest, Home Assistant harness) and `test/` (node --test on the assembled module, with the mock homelab of `scripts/mock-states.mjs`).
+- The release adds a `.gz` next to each JavaScript file: Home Assistant serves it in the file's place. Replacing a file of an
+  installed release by hand means removing its `.gz` too.
 
 ## Translations
 - English is the source. Keep every language in sync when a user-facing string changes.
