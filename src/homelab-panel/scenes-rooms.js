@@ -728,9 +728,9 @@ export const homelabSceneResources = (kit, D) => {
     r(800, 59, 52, 4, "#3b4552", 1) + l("M804 61h44", "#8fa0b0", 1, 'stroke-dasharray="2 2"') + el(864, 61.5, 4, 2, "#3b4552") +
     r(884, 55, 8, 8, "#0E9AA7", 1.5) + l("M892 57q4 0 4 2.5t-4 2.5", "#0E9AA7", 1.4) + r(724, 60, 30, 3, "#fff", 0.5) + r(727, 57, 26, 3, "#57cb6a", 0.5) +
     l("M932 63v-5", "#6b7885", 1.6) + r(914, 54, 36, 4, "#57cb6a", 2);
-  // the owl
+  // the owl, past what a phone keeps of the scene: the round button would cover it
   o += g(
-    1050,
+    1082,
     80,
     el(0, -1, 17, 2.6, "#000", 'opacity=".18"') + r(-1.5, -26, 3, 26, leg) + r(-15, -27, 30, 3, wood, 1.5) +
       G("#a9784f", "#7b5233", (u) => p("M-13 -40C-13 -58 13 -58 13 -40C13 -30 7 -26 0 -26S-13 -30 -13 -40Z", u)) +
@@ -738,5 +738,5 @@ export const homelabSceneResources = (kit, D) => {
       [-5.6, 5.6].map((x) => ci(x, -46, 5.6, "#fff", 'stroke="#57cb6a" stroke-width="1.6"') + ci(x - 1, -46, 2.5, "#1f2328")).join("") +
       p("M-2 -42H2L0 -38Z", "#f2a63b") + l("M-4 -27v2M-2 -27v2M4 -27v2M2 -27v2", "#f2a63b", 1.2),
   );
-  return [back, o + pot(1098, 80, 0.9)];
+  return [back, o + pot(1116, 80, 0.9)];
 };

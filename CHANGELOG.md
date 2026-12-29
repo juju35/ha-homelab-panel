@@ -20,6 +20,7 @@
 
 ### Performance
 - A change of value is drawn faster with many entities: the backups, the NAS, the router and the Docker hosts are no longer looked for in the whole registry each time.
+- **Storage**: the Ping sensor of a NAS is looked for once per update, instead of several times per NAS among every state.
 - The folded top bar and the status pill are written only when they change, and a tab opened from the panel is drawn once instead of twice.
 - The 24-hour curves are kept per tab for ten minutes: going back and forth between two tabs no longer asks for them each time.
 
