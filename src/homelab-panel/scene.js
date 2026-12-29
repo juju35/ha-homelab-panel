@@ -13,18 +13,21 @@ import {
   homelabSceneHosts,
   homelabSceneOverview,
   homelabScenePower,
+  homelabSceneResources,
   homelabSceneSettings,
   homelabSceneSignins,
   homelabSceneStorage,
 } from "./scenes-rooms.js";
 
 // Each tab's scene, the right edge of what a phone's normal header keeps of it, and the colour at its top by day and by
-// night (carried on above it where the header goes under a status bar)
+// night (carried on above it where the header goes under a status bar), then where a phone shows it in full, from 0.72
+// of its width unless given
 const HOMELAB_SCENES = {
   overview: [homelabSceneOverview, 872, "#a9dcf5", "#0f1c33"],
   hosts: [homelabSceneHosts, 768, "#c3cfdd", "#2a3647"],
   containers: [homelabSceneContainers, 780, "#9ed7f4", "#0f1c33"],
   storage: [homelabSceneStorage, 846, "#f6f1e4", "#2a2520"],
+  resources: [homelabSceneResources, 1000, "#e9f6f4", "#0e1c2b", 0.66],
   services: [homelabSceneServices, 1110, "#bcdcf3", "#101a30"],
   proxy: [homelabSceneProxy, 868, "#a5dbec", "#0f2030"],
   certificates: [homelabSceneCertificates, 918, "#eef4ee", "#17231f"],
@@ -43,7 +46,7 @@ const HOMELAB_DOWNLOADERS = new Set(["transmission", "qbittorrent", "deluge"]);
 const HOMELAB_PLAYERS = new Set(["plex", "jellyfin", "emby"]);
 
 /** What the scene of `tab` shows, from the panel's model `m` and what the panel read besides. */
-export const homelabSceneData = (tab, m, { hass, views = {}, sources = [], started = {}, sso = null, box = null, now = Date.now() } = {}) => {
+export const homelabSceneData = (tab, m, { hass, views = {}, sources = [], started = {}, sso = null, box = null, servers = [], now = Date.now() } = {}) => {
   const entries = () => Object.values(hass?.entities || {}).filter((e) => e && hass.states?.[e.entity_id]);
   const nas = () => m.nas.map((n) => ({ model: n.model, brand: n.brand, pct: n.pct, ok: n.up && n.healthy && !n.disks.some((d) => !d.ok || d.hot) }));
   // What is wrong comes first where there is not room for all
@@ -56,6 +59,14 @@ export const homelabSceneData = (tab, m, { hass, views = {}, sources = [], start
     }),
     containers: () => ({ stopped: m.containers.length ? m.containers.filter((c) => !c.up).length : m.dockerHosts.reduce((a, d) => a + (d.stopped ?? 0), 0) }),
     storage: () => ({ nas: first(nas(), (n) => !n.ok) }),
+    // One screen per machine, four at most, those needing attention kept and at the right end
+    resources: () => {
+      const rank = (s) => (s.up ? { crit: 1, warn: 2 }[s.level] ?? 3 : 0);
+      const list = [...servers].sort((a, b) => rank(a) - rank(b)).slice(0, 4).reverse();
+      return {
+        servers: list.map((s) => ({ up: s.up, bars: [[s.cpu, s.cpuLevel], [s.ram, s.ramLevel], [s.swap, ""], [s.fs[0]?.pct ?? null, s.fs[0]?.level ?? ""]].filter(([v]) => v !== null).map(([v, level]) => ({ v: Math.max(0, Math.min(100, v)), level })) })),
+      };
+    },
     // The ones down at the right end, seen on any width
     services: () => ({ services: first(m.services, (s) => s.status !== "up").slice(0, 8).map((s) => s.status).reverse() }),
     proxy: () => {
@@ -113,7 +124,7 @@ export const homelabSceneData = (tab, m, { hass, views = {}, sources = [], start
  * tall phone header, smaller, under the title and the buttons — the whole width is free.
  */
 export const homelabScene = ({ tab = "overview", data = {}, width = 1216, night = false, edge = 0, tall = false } = {}) => {
-  const [draw, focus] = HOMELAB_SCENES[tab] || HOMELAB_SCENES.overview;
+  const [draw, focus, , , full = 0.72] = HOMELAB_SCENES[tab] || HOMELAB_SCENES.overview;
   const zoom = tall ? 58 / 90 : 1;
   const w = Math.max(320, Math.round(width / zoom));
   const free = Math.round(edge / zoom);
@@ -124,7 +135,8 @@ export const homelabScene = ({ tab = "overview", data = {}, width = 1216, night 
   const right = (tall ? 1130 : Math.round(1216 - slide * (1216 - focus - 62))) + free;
   const left = right - w;
   const kit = homelabSceneKit(night, left, right);
+  kit.phone = phone;
   const [ground, front] = draw(kit, data);
-  const shown = tall || room >= 1216 ? front : phone ? kit.fade(front, left + room * 0.6, left + room * 0.72) : kit.fade(front, left + 440, left + 560);
+  const shown = tall || room >= 1216 ? front : phone ? kit.fade(front, left + room * 0.6, left + room * full) : kit.fade(front, left + 440, left + 560);
   return `<svg class="scene" viewBox="0 0 ${w} 90" preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false"><g transform="translate(${+(-left).toFixed(1)} 0)">${ground}${shown}</g></svg>`;
 };

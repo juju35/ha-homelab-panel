@@ -2,6 +2,7 @@
 // own backups, the Google Drive Backup, Samba Backup and OneDrive Backup add-ons, Proxmox VE, Auto Backup, Duplicati,
 // Duplicati Monitor, Backrest and Veeam, then any other sensor of a last backup time; and the state of each one now
 // (last good backup, next one, size, running, failed, late against its limit of age).
+import { homelabIndex, homelabOfDevice, homelabOfPlatform } from "./registry.js";
 
 // How each integration starts a backup ([domain, service, data], "button" for its device's button, null for none)
 const HOMELAB_BK_PLATFORMS = {
@@ -104,10 +105,15 @@ const homelabBkAddon = (s) => (s?.entity_id?.startsWith("sensor.") ? Object.keys
  */
 export const homelabBackupSources = (hass) => {
   if (!hass?.entities) return null;
-  const entries = Object.values(hass.entities).filter((e) => e && hass.states[e.entity_id]);
-  const byDev = new Map();
-  for (const e of entries) if (e.device_id) byDev.set(e.device_id, [...(byDev.get(e.device_id) || []), e]);
-  const deviceList = (e) => (e.device_id ? byDev.get(e.device_id) || [e] : [e]);
+  const known = (e) => hass.states[e.entity_id];
+  const deviceList = (e) => (e.device_id ? homelabOfDevice(hass, e.device_id).filter(known) : [e]);
+  // The add-ons' sensors have no registry entry: looked for once among the states
+  const addons = {};
+  for (const id in hass.states) {
+    if (!id.startsWith("sensor.")) continue;
+    const platform = homelabBkAddon(hass.states[id]);
+    if (platform) (addons[platform] ??= []).push(id);
+  }
   const source = (platform, list) => {
     const p = HOMELAB_BK_PLATFORMS[platform];
     const parts = homelabBkParts(hass, list, HOMELAB_BK_PROXMOX.has(platform));
@@ -121,14 +127,13 @@ export const homelabBackupSources = (hass) => {
   const used = new Set();
   for (const platform of Object.keys(HOMELAB_BK_PLATFORMS)) {
     if (HOMELAB_BK_ADDONS[platform]) {
-      for (const s of Object.values(hass.states))
-        if (homelabBkAddon(s) === platform) out.push({ key: s.entity_id, platform, name: HOMELAB_BK_PLATFORMS[platform].name, sub: "", parts: {}, drive: s.entity_id, button: null, run: null });
+      for (const id of addons[platform] || []) out.push({ key: id, platform, name: HOMELAB_BK_PLATFORMS[platform].name, sub: "", parts: {}, drive: id, button: null, run: null });
       continue;
     }
     // Auto Backup makes Home Assistant backups too: listed once, by Home Assistant's own when they report one
     if (platform === "auto_backup" && out.some((x) => x.platform === "backup" && homelabBkTime(hass.states[x.parts.last]?.state) !== null)) continue;
     const groups = new Map();
-    for (const e of entries.filter((x) => x.platform === platform)) {
+    for (const e of homelabOfPlatform(hass, platform).filter(known)) {
       const k = e.device_id || e.entity_id;
       if (!groups.has(k)) groups.set(k, deviceList(e));
     }
@@ -140,10 +145,11 @@ export const homelabBackupSources = (hass) => {
     }
   }
   // Any other integration: a timestamp sensor of a last backup, with the parts of its device
-  for (const e of entries) {
-    if (HOMELAB_BK_PLATFORMS[e.platform] || used.has(e.device_id || e.entity_id) || homelabBkDomain(e.entity_id) !== "sensor") continue;
+  for (const e of homelabIndex(hass.entities).sensors) {
+    // The class first: the names are only read for the timestamps
+    if (homelabBkClass(hass, e.entity_id) !== "timestamp" || HOMELAB_BK_PLATFORMS[e.platform] || used.has(e.device_id || e.entity_id)) continue;
     const text = homelabBkKey(e, hass);
-    if (!/backup|sauvegarde|snapshot/.test(text) || !/last|dernier/.test(text) || HOMELAB_BK_NOT_LAST.test(text) || homelabBkClass(hass, e.entity_id) !== "timestamp") continue;
+    if (!/backup|sauvegarde|snapshot/.test(text) || !/last|dernier/.test(text) || HOMELAB_BK_NOT_LAST.test(text)) continue;
     used.add(e.device_id || e.entity_id);
     const src = source(null, deviceList(e));
     src.parts.last = e.entity_id;

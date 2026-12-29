@@ -1,11 +1,12 @@
 import { HOMELAB_PANEL_VERSION } from "./core.js";
 import { HOMELAB_DOCKER_SOURCES } from "./detail.js";
+import { homelabIndex, homelabOfPlatform } from "./registry.js";
 
 // Tab contents are loaded on demand, using the Home Assistant registries.
 export const homelabModules = (hass, model, settings, box) => {
   const sources = settings?.sources;
   const enabled = key => !sources || sources.includes(key);
-  const platforms = new Set(Object.values(hass.entities || {}).map(e => e?.platform));
+  const platforms = homelabIndex(hass.entities || {}).byPlatform;
   const has = names => names.split(" ").some(name => platforms.has(name));
   const apps = [];
   if (hass.panels?.["system-hub"]) apps.push(["system"]);
@@ -48,10 +49,13 @@ function styleSection(view) {
 }
 
 // Each view owns its event handlers and history subscriptions. No Lovelace resource or editor is needed.
+// Mounted again on a slot already filled (the registry changed), the views of the machines still there are kept, with
+// what is unfolded, opened or loaded in them: only those that came or went are added or removed.
 export const homelabMount = async (target, spec, panel) => {
   const [name, field, defaults] = spec;
   try {
     if (name === "system") {
+      if (target.querySelector("a")) return;
       const link = document.createElement("a");
       link.href = "/system-hub";
       link.textContent = "Home Assistant · System Hub ↗";
@@ -66,18 +70,25 @@ export const homelabMount = async (target, spec, panel) => {
     const tag = pve ? "hl2-proxmox-panel" : `homelab-${name}-view`;
     if (!customElements.get(tag)) customElements.define(tag, mod.View);
     const ids = name === "reverse-proxy"
-      ? [...new Set(Object.values(hass.entities || {}).filter(e=>e?.platform==="reverse_proxy").map(e=>e.device_id).filter(Boolean))]
+      ? [...new Set(homelabOfPlatform(hass,"reverse_proxy").map(e=>e.device_id).filter(Boolean))]
       : field ? mod.instances(hass).map(x=>x.value) : [];
-    const fragment = document.createDocumentFragment();
-    for (const id of ids.length ? ids : [null]) {
+    const kept = new Map([...target.children].filter((v) => v.dataset.liveView).map((v) => [v.dataset.instance, v]));
+    const views = (ids.length ? ids : [""]).map((id) => {
+      const old = kept.get(id);
+      if (old) return old;
       const view = document.createElement(tag);
       if (!pve) view.configure({ ...defaults, ...(id ? {[field]:id} : {}), illustration:false });
       if (!pve) styleSection(view);
       view.dataset.liveView = name;
-      fragment.append(view);
-    }
-    target.replaceChildren(fragment);
-    for (const view of target.children) view.hass = hass;
+      view.dataset.instance = id;
+      return view;
+    });
+    for (const node of [...target.childNodes]) if (!views.includes(node)) node.remove();
+    views.forEach((view, i) => {
+      if (target.children[i] !== view) target.insertBefore(view, target.children[i] ?? null);
+    });
+    target.classList.remove("module-error");
+    for (const view of views) view.hass = hass;
   } catch (error) {
     target.textContent = `${name} · ${error.message}`;
     target.classList.add("module-error");

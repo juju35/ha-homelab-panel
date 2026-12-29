@@ -2,6 +2,7 @@
 // order into the single module the integration serves (custom_components/homelab_panel/frontend/homelab-panel.js).
 import "./core.js";
 import "./drawings.js";
+import "./registry.js";
 import "./router-images.js";
 import "./router.js";
 import "./model.js";
@@ -16,11 +17,13 @@ import "./styles.js";
 import "./tabs.js";
 import "./devices.js";
 import "./rich.js";
+import "./servers.js";
 import "./fold-css.js";
 import "./fold.js";
 import "./phone.js";
 import "./modules.js";
 import "./morph.js";
+import "./terminal.js";
 import "./panel.js";
 // The assembled module's own exports (the other `export`s only join the modules)
 export { HOMELAB_EN, HOMELAB_LANGS, HOMELAB_PANEL_VERSION, homelabAgo, homelabBytes, homelabDuration, homelabEsc, homelabLang, homelabLoadStrings } from "./core.js";
@@ -31,6 +34,8 @@ export { homelabContainerStats, homelabDockerEnvs, homelabKomodoHass, homelabDoc
 export { homelabRouter, homelabRouterArt } from "./router.js";
 export { homelabSelectBackups, homelabBackupSources, homelabBackupState } from "./backup.js";
 export { homelabBackupsRich, homelabContainersRich, homelabNasFigures, homelabStorageRich } from "./rich.js";
+export { homelabOpenServer, homelabServerWatch, homelabServers, homelabServersTab } from "./servers.js";
+export { homelabTermFromSensors, homelabTermPage, homelabTermScreen, homelabTermSize } from "./terminal.js";
 export { homelabScene, homelabSceneData } from "./scene.js";
 export { homelabSso, homelabSsoAlerts, homelabSsoChart } from "./sso.js";
 export { HOMELAB_STYLE } from "./styles.js";

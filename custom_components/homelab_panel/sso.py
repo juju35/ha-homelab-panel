@@ -406,8 +406,17 @@ class Authelia:
 
     async def summary(self, now: datetime) -> dict[str, Any]:
         """The last 24 hours, counted since the address was set at the earliest."""
-        data = await self.sample(now)
-        buckets = data["hours"]
+        stale = None
+        try:
+            data = await self.sample(now)
+        except SsoError as err:
+            # What is already counted is still shown, with the reason why it is not up to date
+            data = self._data or {}
+            if not data.get("hours") or "since" not in data:
+                raise
+            stale = str(err)
+        first = _ms(_hours(now)[0])
+        buckets = {hour: bucket for hour, bucket in data["hours"].items() if int(hour) >= first}
         total = Counter[str]()
         for bucket in buckets.values():
             total.update(bucket)
@@ -421,6 +430,7 @@ class Authelia:
             "failures": sum(h["ko"] for h in hours),
             "hours": hours,
             "since": data["since"],
+            "stale": stale,
             "factors": {f: {r: total[f"{f}_{r}"] for r in ("ok", "ko", "banned")} for f in ("first", "second")},
         }
 

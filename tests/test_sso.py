@@ -200,6 +200,25 @@ async def test_authelia_gap_is_not_a_burst(hass: HomeAssistant, aioclient_mock):
     assert res["since"] == int((NOW + timedelta(hours=5)).timestamp() * 1000)
 
 
+async def test_authelia_unreachable_keeps_what_is_counted(hass: HomeAssistant, aioclient_mock):
+    """No answer: the hours already counted, with the reason; nothing counted yet, the error alone."""
+    client = sso.Authelia(hass, AUTHELIA, sso.store(hass))
+    aioclient_mock.get(METRICS, status=500)
+    with pytest.raises(sso.SsoError):
+        await client.summary(NOW)
+    for minutes, total in ((0, 100), (5, 103)):
+        aioclient_mock.clear_requests()
+        aioclient_mock.get(METRICS, text=_metrics(total))
+        res = await client.summary(NOW + timedelta(minutes=minutes))
+    assert (res["logins"], res["stale"]) == (3, None)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(METRICS, status=500)
+    res = await client.summary(NOW + timedelta(minutes=10))
+    assert (res["logins"], res["stale"]) == (3, "cannot_connect")
+    # A day later, none of them is in the last 24 hours any more
+    assert (await client.summary(NOW + timedelta(hours=26)))["logins"] == 0
+
+
 async def test_removed_for_good(hass: HomeAssistant, hass_ws_client, aioclient_mock):
     """The store removed is the one with a save waiting, which Home Assistant then drops: the file never comes back."""
     aioclient_mock.get(METRICS, text=_metrics(3))

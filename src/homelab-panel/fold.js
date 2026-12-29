@@ -60,6 +60,7 @@ export function homelabPanelFold(host, o) {
   let queued = false;
   let extraHome = null;
   let sideHome = null;
+  let mirrored = [];
 
   const tabButtons = () => [...tabs.querySelectorAll(o.tab)];
   const tabLabel = (b) => {
@@ -67,6 +68,9 @@ export function homelabPanelFold(host, o) {
     for (const n of clone.querySelectorAll?.(`${o.badge || ".badge"}, ha-menu-button, svg`) || []) n.remove();
     return (b.getAttribute("aria-label") || clone.textContent || "").trim();
   };
+  // Written again only when it changes: the page is drawn many times for one change of the bar
+  const last = new Map();
+  const changed = (what, value) => last.get(what) !== value && Boolean(last.set(what, value));
   const isActive = (b) => b.classList.contains("active") || b.getAttribute("aria-selected") === "true";
 
   const sync = () => {
@@ -76,23 +80,27 @@ export function homelabPanelFold(host, o) {
     const icon = iconBox?.querySelector("svg, ha-icon, ha-svg-icon, img");
     const iconCopy = icon?.cloneNode(true);
     if (iconCopy) copyIcons(icon, iconCopy);
-    el(".pf-ic").replaceChildren(...(iconCopy ? [iconCopy] : []));
+    if (changed("icon", iconCopy?.outerHTML)) el(".pf-ic").replaceChildren(...(iconCopy ? [iconCopy] : []));
     // The icon keeps the colour of its state, as in the top bar
-    el(".pf-ic").style.color = iconBox && !o.iconAccent ? getComputedStyle(iconBox).color : "";
-    el(".pf-t").textContent = (q(o.name)?.textContent || "").trim();
-    el(".pf-s").textContent = (q(o.sub)?.textContent || "").trim();
+    const iconColor = iconBox && !o.iconAccent ? getComputedStyle(iconBox).color : "";
+    if (changed("color", iconColor)) el(".pf-ic").style.color = iconColor;
+    const name = (q(o.name)?.textContent || "").trim();
+    if (changed("name", name)) el(".pf-t").textContent = name;
+    const sub = (q(o.sub)?.textContent || "").trim();
+    if (changed("sub", sub)) el(".pf-s").textContent = sub;
     const st = q(o.status);
     const stat = el(".pf-stat");
     const text = (st?.textContent || "").trim();
-    stat.hidden = !text;
-    if (text) {
-      stat.style.setProperty("--pf-c", getComputedStyle(st).color || "var(--pf-accent)");
+    const tint = text ? getComputedStyle(st).color || "var(--pf-accent)" : "";
+    if (changed("status", `${text}|${tint}`)) {
+      stat.hidden = !text;
+      stat.style.setProperty("--pf-c", tint);
       stat.setAttribute("aria-label", text);
       stat.innerHTML = `<i></i><span>${esc(text)}</span>`;
     }
     const focused = root.activeElement?.closest?.(".pf-pill")?.dataset.i;
     const shown = tabs.hidden ? [] : tabButtons();
-    el(".pf-pills").innerHTML = (shown.length > 1 ? shown : [])
+    const pills = (shown.length > 1 ? shown : [])
       .map((b, i) => {
         const id = o.key(b);
         const label = tabLabel(b);
@@ -120,7 +128,9 @@ export function homelabPanelFold(host, o) {
         return `<button class="pf-pill" role="tab" data-i="${i}" aria-selected="${on}" tabindex="${on ? 0 : -1}" title="${esc(label)}" aria-label="${esc(count ? `${label} (${count})` : label)}">${glyph}${count ? `<b aria-hidden="true"${tone}>${esc(count)}</b>` : ""}</button>`;
       })
       .join("");
-    if (focused !== undefined) el(`.pf-pill[data-i="${focused}"]`)?.focus({ preventScroll: true });
+    const drawn = changed("pills", pills);
+    if (drawn) el(".pf-pills").innerHTML = pills;
+    if (drawn && focused !== undefined) el(`.pf-pill[data-i="${focused}"]`)?.focus({ preventScroll: true });
     // The active pill in sight in a scrolling row, without scrolling the page
     const row = el(".pf-pills");
     const act = el(".pf-pill[aria-selected=true]");
@@ -130,8 +140,7 @@ export function homelabPanelFold(host, o) {
     // The sub-tabs of the tab shown (in the page, under the top bar), mirrored in a row under the folded bar
     const subs = o.subtab ? [...root.querySelectorAll(o.subtab)].filter((b) => !fold.contains(b)) : [];
     const subRow = el(".pf-subs");
-    subRow.hidden = subs.length < 2;
-    subRow.innerHTML = subs.length < 2 ? "" : subs
+    const subPills = subs.length < 2 ? "" : subs
       .map((b, i) => {
         const on = isActive(b);
         const hi = b.querySelector("ha-icon");
@@ -139,14 +148,20 @@ export function homelabPanelFold(host, o) {
         return `<button class="pf-sub" role="tab" data-s="${i}" aria-selected="${on}" tabindex="${on ? 0 : -1}">${ic ? `<ha-icon icon="${esc(ic)}" aria-hidden="true"></ha-icon>` : ""}${esc(tabLabel(b))}</button>`;
       })
       .join("");
+    if (changed("subs", subPills)) {
+      subRow.hidden = subs.length < 2;
+      subRow.innerHTML = subPills;
+    }
     subRow.onclick = (ev) => {
       const sb = ev.target.closest?.(".pf-sub");
       if (sb) subs[Number(sb.dataset.s)]?.click();
     };
     const acts = el(".pf-acts");
-    acts.textContent = "";
-    for (const a of o.acts ? root.querySelectorAll(o.acts) : []) {
-      if (a.offsetParent === null && !top.contains(a)) continue;
+    const buttons = [...(o.acts ? root.querySelectorAll(o.acts) : [])].filter((a) => a.offsetParent !== null || top.contains(a));
+    const redraw = changed("acts", buttons.map((a) => `${a.outerHTML}${a.classList.contains("on") ? getComputedStyle(a).color : ""}`).join("")) || buttons.some((a, i) => a !== mirrored[i]);
+    if (redraw) acts.textContent = "";
+    mirrored = buttons;
+    for (const a of redraw ? buttons : []) {
       const c = a.cloneNode(true);
       copyIcons(a, c);
       c.removeAttribute("id");

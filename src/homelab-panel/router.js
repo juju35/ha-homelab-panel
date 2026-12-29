@@ -1,6 +1,7 @@
 // Device-scoped detection, using the WAN keys from Network Panel. Never infer
 // a missing port from an unused socket. Only the user's expected links alert.
 import { homelabEsc } from "./core.js";
+import { homelabOfDevice, homelabOfPlatform } from "./registry.js";
 import { homelabRouterImages } from "./router-images.js";
 
 // Match hardware identifiers before display names. Keep ambiguous names scoped to the provider.
@@ -64,18 +65,19 @@ const routerPicture = (platform, device, wan) => {
   return routerDefaults[provider];
 };
 
+const HOMELAB_BOX_PLATFORMS = ["freebox", "livebox", "sfr_box", "sfrbox", "sfr_box_plus", "bbox", "starlink", "bouygues"];
+
 export const homelabRouter = (hass, settings = {}) => {
   const states = hass.states || {};
-  const registry = Object.values(hass.entities || {}).filter((e) => e && states[e.entity_id]);
+  const known = (e) => states[e.entity_id];
   const key = (e) => [e.translation_key, e.entity_id].filter(Boolean).join(" ").toLowerCase();
-  const wan = settings.router_wan || registry.find((e) =>
-    ["freebox", "livebox", "sfr_box", "sfrbox", "sfr_box_plus", "bbox", "starlink", "bouygues"].includes(e.platform) &&
+  const wan = settings.router_wan || HOMELAB_BOX_PLATFORMS.flatMap((p) => homelabOfPlatform(hass, p)).find((e) => known(e) &&
     /^(sensor|binary_sensor)\./.test(e.entity_id) && /connection_state|connection_status|internet_state|internet_status|internet_connectivity|starlink_connected/.test(key(e)))?.entity_id;
   if (!wan) return null;
-  const entry = registry.find((e) => e.entity_id === wan);
+  const entry = states[wan] ? hass.entities?.[wan] : undefined;
   const dev = hass.devices?.[entry?.device_id];
   const name = dev?.name_by_user || dev?.name || dev?.model || "WAN";
-  const list = registry.filter((e) => entry?.device_id && e.device_id === entry.device_id && e.entity_id !== wan);
+  const list = homelabOfDevice(hass, entry?.device_id).filter((e) => known(e) && e.entity_id !== wan);
   const ids = list.map((e) => e.entity_id);
   const attrs = (id) => states[id]?.attributes || {};
   const display = (id) => states[id] ? hass.formatEntityState?.(states[id]) || [states[id].state, attrs(id).unit_of_measurement].filter(Boolean).join(" ") : "—";

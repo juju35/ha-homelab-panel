@@ -13,6 +13,8 @@ import { homelabBackupState, homelabSelectBackups, homelabBackupSources } from "
 import { homelabBackupsRich, homelabContainersRich, homelabHistoryIds, homelabOverviewHistoryIds, homelabOverviewRich, homelabStorageRich } from "./rich.js";
 import { HOMELAB_DOCKER_SVG, HOMELAB_MDI_DOCKER, HOMELAB_MDI_HASS, HOMELAB_PVE_SVG, HOMELAB_UPS_SVG, homelabNasSvg, homelabSized, homelabUid } from "./drawings.js";
 import { homelabDevicesCard } from "./devices.js";
+import { HOMELAB_SERVERS_CSS, homelabOpenServer, homelabServerWatch, homelabServers, homelabServersTab } from "./servers.js";
+import { HomelabTerminal } from "./terminal.js";
 import { HOMELAB_STYLE } from "./styles.js";
 import { homelabPanelFold } from "./fold.js";
 import { HOMELAB_PHONE_CSS, homelabPhone } from "./phone.js";
@@ -58,8 +60,13 @@ export class HomelabPanel extends HTMLElement {
     // Containers list of the rich view: search, sort (name, cpu, ram), only those needing attention
     this._ct = { query: "", sort: "name", problems: false };
     this._dev = { sel: null, filter: "all", adding: false };
+    // Resources: the order of the machines, the one open (undefined: not chosen yet), and their curves
+    this._rs = { sort: "watch", open: undefined };
+    this._rsStats = {};
+    this._rsAt = {};
+    // The curves of the tiles, and when each list of entities was asked for
     this._hist = {};
-    this._histAt = 0;
+    this._histAt = new Map();
     this._watch = [];
     // Backups started from the panel: running until the source reports a newer one
     this._bkStarted = {};
@@ -85,8 +92,36 @@ export class HomelabPanel extends HTMLElement {
       });
     }
     if (first) this._load();
-    else this._render();
+    else {
+      if (this._inv && (this._seen.entities !== hass.entities || this._seen.devices !== hass.devices)) this._readAgain();
+      this._render();
+    }
+    this._seen = { entities: hass.entities, devices: hass.devices };
     this._menu();
+  }
+
+  /** Home Assistant is starting: its integrations are not all set up, most entities are unavailable. */
+  get _starting() {
+    return /^(NOT_RUNNING|STARTING)$/.test(this._hass?.config?.state || "");
+  }
+
+  /** The registries changed: the inventory is asked for again a moment later, once for several changes. */
+  _readAgain(delay = 1500) {
+    clearTimeout(this._again);
+    this._again = setTimeout(async () => {
+      if (this._starting) return this._readAgain(5000);
+      for (const view of this.shadowRoot.querySelectorAll('[data-live-view="proxmox-panel"]')) view._load?.();
+      try {
+        const res = await this._hass.callWS({ type: "homelab_panel/inventory" });
+        if (JSON.stringify(res) === JSON.stringify(this._inv)) return;
+        this._inv = res;
+        this._settings = res.settings || {};
+      } catch (_) {
+        return; // the last inventory stays
+      }
+      this._render(true);
+    }, delay);
+    this._again?.unref?.();
   }
 
   _moduleHass() {
@@ -115,8 +150,11 @@ export class HomelabPanel extends HTMLElement {
   }
 
   set route(route) {
+    // Home Assistant gives the route of the tab just opened here: already drawn
+    const same = this._route && route?.path === this._route.path;
+    if (!same) this._term?.close();
     this._route = route;
-    this._render(true);
+    if (!same) this._render(true);
   }
 
   set panel(panel) {
@@ -151,6 +189,7 @@ export class HomelabPanel extends HTMLElement {
   }
 
   async _load() {
+    this._loading = true;
     try {
       const res = await this._hass.callWS({ type: "homelab_panel/inventory" });
       this._inv = res;
@@ -158,9 +197,19 @@ export class HomelabPanel extends HTMLElement {
       this._error = null;
       this._loadSso();
     } catch (err) {
-      this._error = err?.code === "unauthorized" ? "denied" : err?.message || String(err);
+      // A page already shown stays, with its last inventory
+      if (this._inv && err?.code !== "unauthorized") this._toast(err);
+      else this._error = err?.code === "unauthorized" ? "denied" : err?.message || String(err);
     }
+    this._loading = false;
+    // Asked for by hand: the detailed sections are put back too, and read their data again
+    this._remount = true;
     this._render(true);
+  }
+
+  /** A failure, said the way Home Assistant does. */
+  _toast(err) {
+    this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message: this._t("error", { error: err?.message || String(err) }) }, bubbles: true, composed: true }));
   }
 
   /** The sign-ins of the single sign-on provider: no entity changes with them, so they are asked for again. */
@@ -188,14 +237,18 @@ export class HomelabPanel extends HTMLElement {
   }
 
   _render(force = false) {
-    if (!this._hass) return;
+    // Under the terminal, the page is not seen: it is drawn again when the terminal closes
+    if (!this._hass || this._term) return;
+    // Home Assistant is starting: entities not back yet are no failures, the page stays as it was until it has started
+    if (!force && this._inv && this._drawnTab && this._starting) return;
     const updateOnly = !force && this._live && this._registry === this._hass.entities && this._dark === this._hass.themes?.darkMode;
     if (this._registry !== this._hass.entities) force = true;
     this._registry = this._hass.entities;
     this._dark = this._hass.themes?.darkMode;
     if (!force) {
-      // Never re-render under an input being typed in (Settings)
-      if (this.shadowRoot.activeElement?.tagName === "INPUT") return;
+      // Never re-render under an input being typed in (Settings); the search keeps its text and its caret
+      const typed = this.shadowRoot.activeElement;
+      if (typed?.tagName === "INPUT" && !typed.dataset.ct) return;
       const sig = this._signature();
       if (sig === this._sig) return;
       this._sig = sig;
@@ -242,15 +295,20 @@ export class HomelabPanel extends HTMLElement {
       services: m.services.length || m.proxies.length || m.certificates.length,
       backups: (!this._settings?.sources || this._settings.sources.includes("backups")) && (m.backups.length || m.hosts.some((h) => h.entities.last_backup) || !!bkSources?.length),
     };
+    has.resources = this._inv?.servers?.length;
     const views = homelabModules(this._hass,m,this._settings,box);
     for (const [k,v] of Object.entries(views)) if (k !== "backups") has[k] = !!v?.length;
     has.signins = !!this._inv?.sso;
     const shownTabs = HOMELAB_TABS.filter(k => !(k in has) || has[k]);
-    const labels = {hosts:"Proxmox", containers:"Docker", services:t("tab_uptime"),proxy:t("src_proxy"),certificates:t("src_certificates"),power:t("src_ups"),applications:t("tab_apps"),network:t("tab_network")};
+    const labels = {hosts:"Proxmox", containers:"Docker", services:t("tab_uptime"),proxy:t("src_proxy"),certificates:t("src_certificates"),power:t("src_ups"),applications:t("tab_apps"),network:t("tab_network"),resources:t("resources")};
     const tab = shownTabs.includes(this._tab) ? this._tab : "overview";
     const detailed = views[tab]?.length && this._inv && !this._error && typeof document !== "undefined" && this._hass.entities;
     this._live = !!detailed && this._summary !== tab;
     const choice = detailed && ["hosts","storage","containers","services","backups"].includes(tab);
+    const servers = tab === "resources" ? homelabServers(this._inv, this._hass, this._settings || {}, this._rs.sort, ctx.now) : [];
+    // The machine opened at first stays open when another one needs attention later
+    if (this._rs.open === undefined) this._rs.open = homelabOpenServer(servers, undefined)?.id;
+    const server = homelabOpenServer(servers, this._rs.open);
     let body;
     if (this._error === "denied") body = `<div class="card empty">${homelabEsc(t("denied"))}</div>`;
     else if (this._error) body = `<div class="card empty">${homelabEsc(t("error", { error: this._error }))}<br><br><button class="btn accent" data-retry>${t("retry")}</button></div>`;
@@ -269,6 +327,7 @@ export class HomelabPanel extends HTMLElement {
           return rest.length ? `${rich}<div style="height:14px"></div>${homelabContainers({ ...m, containers: rest, shownContainers: m.shownContainers.filter((x) => x.platform === "monitor_docker") }, ctx)}` : rich;
         },
         storage: () => homelabStorageRich(m, ctx) ?? homelabStorage(m, ctx),
+        resources: () => homelabServersTab(servers, this._rs, this._rsStats, ctx),
         services: () => homelabServices(m, ctx),
         backups: () => homelabBackupsRich(ctx, bkSources, this._bkStarted) ?? homelabBackups(m, ctx),
         signins: () => homelabSso(this._sso, ctx),
@@ -278,6 +337,10 @@ export class HomelabPanel extends HTMLElement {
     this._watch = tab === "overview" && this._hass.entities ? [...this._watchIds(m, ctx, envs, "storage"), ...this._watchIds(m, ctx, envs, "containers"), ...(bkSources || []).flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean)] : tab === "storage" || tab === "containers" ? this._watchIds(m, ctx, envs, tab) : tab === "backups" && bkSources ? bkSources.flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean) : [];
     // The header's scene follows the players, the downloads and the proxy rules
     const followed = { applications: /^(plex|jellyfin|emby|transmission|qbittorrent|deluge)$/, proxy: /^reverse_proxy$/ }[tab];
+    if (tab === "resources") {
+      this._watch.push(...homelabServerWatch(this._inv, server?.id));
+      if (server) this._loadServer(server);
+    }
     if (followed) this._watch.push(...Object.values(this._hass.entities || {}).filter((e) => followed.test(e?.platform)).map((e) => e.entity_id));
     this._watch.push(...(box?.watch || []), ...(bkSources || []).flatMap((src) => src.watch || []));
     // The open UPS card shows its device's other sensors: they render it again too (#43)
@@ -291,12 +354,13 @@ export class HomelabPanel extends HTMLElement {
     const pill = this._inv ? homelabPill(alerts ? t("pill_alerts", { n: alerts }) : t("pill_ok"), alerts ? (m.alerts.some((a) => ["host", "service", "ups", "sso"].includes(a.kind)) ? "crit" : "warn") : "ok") : "";
     const phone = homelabPhone(this, this._settings?.phone_header);
     this._phoneWidth = phone.width;
-    const drawn = this._inv ? homelabSceneData(tab, m, { hass: this._hass, views, sources: bkSources, started: this._bkStarted, sso: ctx.sso, box, now: ctx.now }) : null;
+    const drawn = this._inv ? homelabSceneData(tab, m, { hass: this._hass, views, sources: bkSources, started: this._bkStarted, sso: ctx.sso, box, servers, now: ctx.now }) : null;
     // Until the inventory is known, the scene of the settings: it says nothing of the homelab
     const scene = homelabScene({ tab: drawn ? tab : "settings", data: drawn || {}, width: phone.width, edge: phone.right, tall: phone.tall, night });
     if (updateOnly && this._live) {
       const status = this.shadowRoot.querySelector(".htext .htitle + *");
-      if (status) status.outerHTML = pill;
+      if (status && pill !== this._pill) status.outerHTML = pill;
+      this._pill = pill;
       const old = this.shadowRoot.querySelector(".banner .scene");
       if (old && scene !== this._scene) {
         old.outerHTML = scene;
@@ -305,22 +369,30 @@ export class HomelabPanel extends HTMLElement {
       }
       return;
     }
-    const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", m.ups.length && "UPS", m.services.length && "Uptime Kuma", HOMELAB_SSO_NAMES[this._inv?.sso]].filter(Boolean).join(" · ");
+    const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", this._inv?.servers?.length && "Glances", m.ups.length && "UPS", m.services.length && "Uptime Kuma", HOMELAB_SSO_NAMES[this._inv?.sso]].filter(Boolean).join(" · ");
     const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(labels[k] || t(`tab_${k}`))}</button>`).join("");
-    const html = `<style>${HOMELAB_STYLE}${HOMELAB_SSO_CSS}${HOMELAB_PHONE_CSS}${HOMELAB_SCENE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner" style="background:${homelabSceneTop(drawn ? tab : "settings", night)}">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    const html = `<style>${HOMELAB_STYLE}${HOMELAB_SSO_CSS}${tab === "resources" ? HOMELAB_SERVERS_CSS : ""}${HOMELAB_PHONE_CSS}${HOMELAB_SCENE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner" style="background:${homelabSceneTop(drawn ? tab : "settings", night)}">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh${this._loading ? ' aria-busy="true"' : ""} aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
     // The same page again (a sensor's last decimals, a state only read again): left as it is.
     if (!force && !this._live && html === this._drawn) return;
     this._drawn = html;
-    // The same tab again, without detailed sections: in place. Another tab, or the sections, are written whole.
-    const inPlace = !this._live && this._drawnTab === tab && !this._drawnLive && this.shadowRoot.querySelector(".banner");
-    this._drawnLive = this._live;
+    this._pill = pill;
+    // The same tab again: in place, the detailed sections left as they are when they are the same ones. Another tab,
+    // other sections or data asked for again are written whole.
+    const sections = this._live ? JSON.stringify(views[tab]) : "";
+    const inPlace = this._drawnTab === tab && this._sections === sections && !(this._live && this._remount) && this.shadowRoot.querySelector(".banner");
+    this._sections = sections;
+    this._remount = false;
     if (inPlace) {
       this._drawInPlace(html, scene);
+      if (this._live) this._mount(views[tab]);
       return;
     }
     const focus = this.shadowRoot.activeElement?.dataset?.ct;
     const caret = focus ? this.shadowRoot.activeElement.selectionStart : null;
-    const folded = Boolean(this.hasAttribute?.("pf-folded"));
+    const other = this._drawnTab && this._drawnTab !== tab;
+    // Another tab opens at its top, the bar unfolded
+    const folded = !other && Boolean(this.hasAttribute?.("pf-folded"));
+    if (other) globalThis.scrollTo?.(0, 0);
     // The detailed sections come back a moment after the page is drawn: it keeps its height until then, or the browser
     // would bring it back to its top. Not on another tab, which opens at its own height.
     const draw = (this._draw = {});
@@ -330,8 +402,7 @@ export class HomelabPanel extends HTMLElement {
     this._scene = scene;
     this._sceneTime();
     if (this._live) {
-      const mounts = [...this.shadowRoot.querySelectorAll(".hl-slot")].map((el, i) => homelabMount(el, views[tab][i], this));
-      void Promise.all(mounts).then(() =>
+      void this._mount(views[tab]).then(() =>
         globalThis.requestAnimationFrame?.(() => {
           if (draw === this._draw && this.style) this.style.minHeight = "";
         }),
@@ -350,6 +421,11 @@ export class HomelabPanel extends HTMLElement {
         if (caret !== null) input.setSelectionRange(caret, caret);
       }
     }
+  }
+
+  /** The detailed sections put in their places, those already there kept. */
+  _mount(sections) {
+    return Promise.all([...this.shadowRoot.querySelectorAll(".hl-slot")].map((el, i) => homelabMount(el, sections[i], this)));
   }
 
   /** The page's nodes brought in line with the new markup; the scene is replaced, only when it changed. */
@@ -381,11 +457,22 @@ export class HomelabPanel extends HTMLElement {
       if (this._phoneWidth && homelabPhone(this, this._settings?.phone_header).width !== this._phoneWidth) this._render(true);
     };
     globalThis.addEventListener?.("resize", this._onResize);
+    this._onScroll = () => {
+      this._y = globalThis.scrollY;
+    };
+    globalThis.addEventListener?.("scroll", this._onScroll, { passive: true });
+    if (this._away) globalThis.scrollTo?.(0, this._away);
+    this._away = 0;
   }
 
   disconnectedCallback() {
+    this._term?.close();
     clearInterval(this._ssoTimer);
     globalThis.removeEventListener?.("resize", this._onResize);
+    globalThis.removeEventListener?.("scroll", this._onScroll);
+    // Home Assistant takes the panel out of a page left in the background for five minutes, then puts it back: back to
+    // where it was scrolled
+    this._away = globalThis.document?.hidden ? this._y : 0;
     this._fold?.detach();
     this._fold = null;
   }
@@ -406,6 +493,7 @@ export class HomelabPanel extends HTMLElement {
         hosts: "mdi:server",
         containers: "mdi:docker",
         storage: "mdi:nas",
+        resources: "mdi:gauge",
         services: "mdi:web-check",
         proxy:"mdi:transit-connection-variant", certificates:"mdi:certificate", power:"mdi:power-plug", applications:"mdi:apps", network:"mdi:lan", signins:"mdi:account-key",
         backups: "mdi:backup-restore",
@@ -475,9 +563,8 @@ export class HomelabPanel extends HTMLElement {
   /** The last 24 hours of the tiles' entities, read again every 10 minutes (or when the list changes). */
   async _loadHistory(ids) {
     const key = ids.join(",");
-    if (!ids.length || (key === this._histKey && Date.now() - this._histAt < 600000)) return;
-    this._histKey = key;
-    this._histAt = Date.now();
+    if (!ids.length || Date.now() - (this._histAt.get(key) || 0) < 600000) return;
+    this._histAt.set(key, Date.now());
     try {
       const end = new Date();
       const res = await this._hass.callWS({
@@ -489,7 +576,7 @@ export class HomelabPanel extends HTMLElement {
         no_attributes: true,
         significant_changes_only: false,
       });
-      const hist = {};
+      const hist = { ...this._hist };
       for (const id of ids)
         hist[id] = (res?.[id] || [])
           .map((p) => ({ t: (p.lu ?? p.last_updated_ts ?? Date.parse(p.last_updated || p.last_changed || "") / 1000) * 1000, v: Number.parseFloat(p.s ?? p.state) }))
@@ -499,6 +586,48 @@ export class HomelabPanel extends HTMLElement {
     } catch (_) {
       // No history (recorder off): the tiles stay without their curve
     }
+  }
+
+  /**
+   * The open machine's CPU and memory over 24 hours: the recorder's five-minute means, a fifth of what the history
+   * holds for sensors read every minute, kept for five minutes.
+   */
+  async _loadServer(server) {
+    const ids = [server.cpuId, server.ramId].filter(Boolean);
+    if (!ids.length || !server.up || Date.now() - (this._rsAt[server.id] || 0) < 300000) return;
+    this._rsAt[server.id] = Date.now();
+    try {
+      const res = await this._hass.callWS({
+        type: "recorder/statistics_during_period",
+        start_time: new Date(Date.now() - 86400000).toISOString(),
+        statistic_ids: ids,
+        period: "5minute",
+        types: ["mean"],
+      });
+      for (const id of ids) this._rsStats[id] = (res?.[id] || []).map((p) => ({ t: p.start, v: p.mean })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
+      this._render(true);
+    } catch (_) {
+      // No recorder, or Home Assistant restarting: without their curves, asked for again in a minute
+      this._rsAt[server.id] = Date.now() - 240000;
+    }
+  }
+
+  /** Glances' own screen over the page, for the machine `id` (terminal.js). */
+  _openTerminal(id) {
+    if (this._term) return;
+    this._term = new HomelabTerminal(
+      {
+        servers: () => homelabServers(this._inv, this._hass, this._settings || {}, this._rs.sort),
+        read: async (device_id) => (await this._hass.callWS({ type: "homelab_panel/glances", device_id }))?.data,
+        closed: () => {
+          this._term = null;
+          this._render(true);
+          this.shadowRoot.querySelector("[data-term]")?.focus();
+        },
+      },
+      this._t("close"),
+    );
+    this._term.show(id);
   }
 
   _confirmHtml() {
@@ -530,15 +659,28 @@ export class HomelabPanel extends HTMLElement {
 
   async _act(act, entity) {
     const [domain] = entity.split(".");
-    if (act === "press") await this._hass.callService("button", "press", { entity_id: entity });
-    else if (act === "install") await this._hass.callService("update", "install", { entity_id: entity });
-    else if (act === "toggle") await this._hass.callService(domain === "switch" ? "switch" : "homeassistant", "toggle", { entity_id: entity });
+    try {
+      if (act === "press") await this._hass.callService("button", "press", { entity_id: entity });
+      else if (act === "install") await this._hass.callService("update", "install", { entity_id: entity });
+      else if (act === "toggle") await this._hass.callService(domain === "switch" ? "switch" : "homeassistant", "toggle", { entity_id: entity });
+    } catch (_) {
+      // Home Assistant has said it already
+    }
   }
 
   async _save(patch) {
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, this._settings?.[k]]));
     this._settings = { ...this._settings, ...patch };
-    const res = await this._hass.callWS({ type: "homelab_panel/update_settings", ...patch });
-    if (res?.settings) this._settings = res.settings;
+    try {
+      const res = await this._hass.callWS({ type: "homelab_panel/update_settings", ...patch });
+      if (res?.settings) this._settings = res.settings;
+    } catch (err) {
+      // Not saved: what is saved is shown again, with the reason
+      this._settings = { ...this._settings, ...before };
+      this._toast(err);
+      this._render(true);
+      return;
+    }
     if ("sources" in patch) await this._load();
     else this._render(true);
   }
@@ -553,7 +695,7 @@ export class HomelabPanel extends HTMLElement {
         this._settings = res.settings || this._settings;
       }
     } catch (err) {
-      this._error = err?.message || String(err);
+      this._toast(err);
     }
     this._render(true);
   }
@@ -564,6 +706,13 @@ export class HomelabPanel extends HTMLElement {
     if (!el) return;
     const d = el.dataset;
     if (d.mode) { this._summary = this._live ? d.mode : null; this._render(true); return; }
+    if (d.term) return this._openTerminal(d.term);
+    if (d.rs || d.rssort) {
+      if (d.rssort) this._rs.sort = d.rssort;
+      else this._rs.open = this._rs.open === d.rs ? null : d.rs;
+      this._render(true);
+      return;
+    }
     if (d.policy) return this._save({ backup_source: d.policy });
     if (d.phone) return this._save({ phone_header: d.phone });
     if (d.detail !== undefined || d.detailClose !== undefined) {
@@ -620,9 +769,10 @@ export class HomelabPanel extends HTMLElement {
       this._filter = d.filter;
       this._render(true);
     } else if (d.refresh !== undefined) {
-      this._inv = null;
+      // The page stays while it is read again: emptied, it would go back to its top
+      const reading = this._load();
       this._render(true);
-      this._load();
+      return reading;
     } else if (d.retry !== undefined) this._load();
     else if (d.act) {
       const ask = d.act === "press" || d.act === "toggle" || d.act === "install";
@@ -647,8 +797,15 @@ export class HomelabPanel extends HTMLElement {
     if (!src) return;
     this._bkStarted = { ...this._bkStarted, [key]: Date.now() };
     this._render(true);
-    if (Array.isArray(src.run)) await this._hass.callService(src.run[0], src.run[1], { ...src.run[2] });
-    else if (src.button) await this._hass.callService("button", "press", { entity_id: src.button });
+    try {
+      if (Array.isArray(src.run)) await this._hass.callService(src.run[0], src.run[1], { ...src.run[2] });
+      else if (src.button) await this._hass.callService("button", "press", { entity_id: src.button });
+    } catch (_) {
+      // Home Assistant has said why: it is not running
+      delete this._bkStarted[key];
+      this._render(true);
+      return;
+    }
     // Rendered again once the « running » state started from the panel has expired (the timer never holds a page open)
     setTimeout(() => this._render(true), 121000)?.unref?.();
   }

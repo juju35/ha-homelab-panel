@@ -20,6 +20,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import SOURCES
+from .glances import GLANCES, async_servers, natural
 
 
 @dataclass
@@ -56,10 +57,12 @@ class Inventory:
     items: list[Item] = field(default_factory=list)
     # Komodo's entities the panel reads: {entity id: {"key": what it tells, "service": the service it belongs to}}
     komodo: dict[str, dict[str, str]] = field(default_factory=dict)
+    # The machines watched by Glances, whatever else shows them (glances.py)
+    servers: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def configured(self) -> bool:
-        return any(info.entities for info in self.sources.values())
+        return bool(self.servers) or any(info.entities for info in self.sources.values())
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -67,6 +70,7 @@ class Inventory:
             "sources": {key: asdict(info) for key, info in self.sources.items()},
             "items": [asdict(item) for item in self.items],
             "komodo": self.komodo,
+            "servers": self.servers,
         }
 
 
@@ -454,7 +458,6 @@ def _unraid_disks(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[list[Item]
 
 # Glances keeps a server on one device: its file systems, sensors and network interfaces are entities of it, whose
 # unique ids are "<entry id>-<what it is about>-<reading>".
-GLANCES = "glances"
 GLANCES_ROLES = {"cpu_usage": "cpu", "memory_usage": "ram", "uptime": "uptime"}
 GLANCES_VOLUME_ROLES = {"disk_use_percent": "used_pct", "disk_use": "used", "disk_size": "total"}
 # Mounts of the system itself, or of files bound into the Glances container (/etc/hosts…): no storage of the NAS.
@@ -476,10 +479,6 @@ GLANCES_PHYSICAL_NET = re.compile(r"^(eth\d+|en[opsx]\w+|bond\d+|br\d+|wl\w+)$",
 GLANCES_VIRTUAL_NET = re.compile(r"^(lo$|hassio$|docker|veth|br-|virbr|vnet|zt|tailscale|wg|tun|tap)", re.IGNORECASE)
 
 
-def _natural(text: str) -> list[tuple[int, int, str]]:
-    return [(0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.split(r"(\d+)", text) if p]
-
-
 def _glances(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[dict[str, str], list[Item]]:
     """The roles of a server watched by Glances, and its file systems and drives as items of their own."""
     roles: dict[str, str] = {}
@@ -495,14 +494,14 @@ def _glances(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[dict[str, str],
     for reading, role in GLANCES_VOLUME_ROLES.items():
         for mount, entity_id in readings.get(reading, {}).items():
             volumes.setdefault(mount, {})[role] = entity_id
-    mounts = sorted(volumes, key=_natural)
+    mounts = sorted(volumes, key=natural)
     # Glances in a container without the host's mounts only sees bound files: one of them still tells the host's disk
     mounts = [m for m in mounts if not GLANCES_SYSTEM_MOUNT.search(m)] or mounts[:1]
 
     temps = {**readings.get("temperature_core", {}), **readings.get("temperature_hdd", {})}
     hdd = set(readings.get("temperature_hdd", {}))
-    disks = sorted((label for label in temps if label in hdd or GLANCES_DISK.search(label)), key=_natural)
-    others = sorted((label for label in temps if label not in disks), key=_natural)
+    disks = sorted((label for label in temps if label in hdd or GLANCES_DISK.search(label)), key=natural)
+    others = sorted((label for label in temps if label not in disks), key=natural)
     for pattern in GLANCES_TEMPERATURES:
         if found := next((label for label in others if re.search(pattern, label, re.IGNORECASE)), None):
             roles["temperature"] = temps[found]
@@ -511,7 +510,7 @@ def _glances(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[dict[str, str],
     # The first physical interface, else the first that is not a container's, a bridge's or a VPN's
     for reading, role in (("rx", "lan_down"), ("tx", "lan_up")):
         nets = readings.get(reading, {})
-        names = sorted(nets, key=_natural)
+        names = sorted(nets, key=natural)
         name = next((n for n in names if GLANCES_PHYSICAL_NET.search(n)), None) or next(
             (n for n in names if not GLANCES_VIRTUAL_NET.search(n)), None
         )
@@ -585,7 +584,7 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
     wanted = list(sources) if sources is not None else list(SOURCES)
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
-    inv = Inventory()
+    inv = Inventory(servers=async_servers(hass))
     doubles = _glances_doubles(hass, wanted)
     for source in wanted:
         platforms = SOURCES.get(source)

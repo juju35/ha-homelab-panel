@@ -700,3 +700,46 @@ export const homelabSceneSettings = (kit) => {
   o += pot(543, 80, 0.9);
   return [back, o];
 };
+
+/** Resources: the control room, a screen per machine with its four bars, and the owl that keeps an eye on them. */
+export const homelabSceneResources = (kit, D) => {
+  const { N, L, R, r, ci, el, p, l, g, G, glow, wall, floor, pot, rack, ko, flow } = kit;
+  const wood = N ? "#7a5b3e" : "#b98552",
+    leg = N ? "#6d5138" : "#a87645";
+  let back = wall("#e9f6f4", "#d2e8e8", "#0e1c2b", "#1a3348");
+  for (let x = Math.ceil(L / 50) * 50; x < R; x += 50) back += r(x, 0, 1.2, 80, N ? "#24405a" : "#c6dbe0", 0, 'opacity=".6"');
+  back += r(L, 64, R - L, 16, N ? "#16293b" : "#c9dfe3") + floor(N ? "#33495c" : "#9db7bd", N ? "#22364a" : "#7d9aa2", "#fff");
+  let o = r(580, 9, 636, 2.4, N ? "#2f5570" : "#a9c8cf") + rack(586, 20, 30, 60) + rack(618, 20, 30, 60, 2) + flow("M648 76H700", "#13b3c0", 1.6);
+  // A phone has room for one screen between the status pill and the round button: the last one, the first to look at
+  const list = (D.servers || []).slice(kit.phone ? -1 : 0);
+  let screens = "";
+  list.forEach((s, i) => {
+    const x = 932 - (list.length - 1 - i) * 88;
+    if (N && s.up) screens += glow(x + 40, 27, 52, "#57cb6a", 0.22);
+    screens += l(`M${x + 40} 0V6`, "#6b7885", 2) + r(x, 5, 80, 45, "#26303b", 3) + r(x + 3, 8, 74, 39, s.up ? "#0d1613" : "#1a1f25", 1.5);
+    if (!s.up) screens += ko(x + 40, 27, 1.7);
+    else
+      s.bars.forEach((b, j) => {
+        const y = 13 + j * 8.4;
+        screens += r(x + 7, y, 8, 3.4, "#8fa59a", 1, 'opacity=".75"') + r(x + 18, y, 54, 3.4, "#24312b", 1) + r(x + 18, y, Math.max(2, 0.54 * b.v), 3.4, { warn: "#ffb84a", crit: "#ff6b6b" }[b.level] || "#57cb6a", 1, j ? "" : 'class="bl"');
+      });
+  });
+  o += kit.phone ? `<g transform="translate(194 0) scale(.8)">${screens}</g>` : screens;
+  // the desk
+  o +=
+    r(700, 63, 268, 3, wood, 1) + r(708, 66, 3, 14, leg) + r(957, 66, 3, 14, leg) +
+    r(800, 59, 52, 4, "#3b4552", 1) + l("M804 61h44", "#8fa0b0", 1, 'stroke-dasharray="2 2"') + el(864, 61.5, 4, 2, "#3b4552") +
+    r(884, 55, 8, 8, "#0E9AA7", 1.5) + l("M892 57q4 0 4 2.5t-4 2.5", "#0E9AA7", 1.4) + r(724, 60, 30, 3, "#fff", 0.5) + r(727, 57, 26, 3, "#57cb6a", 0.5) +
+    l("M932 63v-5", "#6b7885", 1.6) + r(914, 54, 36, 4, "#57cb6a", 2);
+  // the owl, past what a phone keeps of the scene: the round button would cover it
+  o += g(
+    1082,
+    80,
+    el(0, -1, 17, 2.6, "#000", 'opacity=".18"') + r(-1.5, -26, 3, 26, leg) + r(-15, -27, 30, 3, wood, 1.5) +
+      G("#a9784f", "#7b5233", (u) => p("M-13 -40C-13 -58 13 -58 13 -40C13 -30 7 -26 0 -26S-13 -30 -13 -40Z", u)) +
+      p("M-12 -51L-13 -60L-5 -55ZM12 -51L13 -60L5 -55Z", "#7b5233") + el(0, -34, 7.5, 7, "#e8cfa8") +
+      [-5.6, 5.6].map((x) => ci(x, -46, 5.6, "#fff", 'stroke="#57cb6a" stroke-width="1.6"') + ci(x - 1, -46, 2.5, "#1f2328")).join("") +
+      p("M-2 -42H2L0 -38Z", "#f2a63b") + l("M-4 -27v2M-2 -27v2M4 -27v2M2 -27v2", "#f2a63b", 1.2),
+  );
+  return [back, o + pot(1116, 80, 0.9)];
+};

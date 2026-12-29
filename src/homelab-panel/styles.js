@@ -29,6 +29,8 @@ button { font:inherit; color:inherit; cursor:pointer; }
 .hbtn { position:absolute; right:14px; top:26px; width:38px; height:38px; border-radius:50%; border:0; background:#fff;
   box-shadow:0 1px 4px rgba(31,35,40,.15); display:grid; place-items:center; color:#3f5560; }
 .hbtn svg { width:18px; height:18px; }
+@media (prefers-reduced-motion:no-preference) { .hbtn[aria-busy=true] svg { animation:hl-busy 1s linear infinite; } }
+@keyframes hl-busy { to { transform:rotate(1turn); } }
 .pill { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; border-radius:999px; padding:4px 10px;
   background:#fff; white-space:nowrap; flex-shrink:0; box-shadow:0 1px 4px rgba(31,35,40,.1); }
 .pill i { width:8px; height:8px; border-radius:50%; background:currentColor; }

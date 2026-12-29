@@ -3,6 +3,7 @@
 import { fileURLToPath } from "node:url";
 import {browser,makePage} from "./preview-browser.mjs";
 import * as komodo from "./mock-komodo.mjs";
+import * as glances from "./mock-servers.mjs";
 import * as homelab from "./mock-states.mjs";
 import { shots } from "./screenshot-shots.mjs";
 import { writeIfChanged } from "./screenshot-write.mjs";
@@ -12,9 +13,9 @@ const { historyOf, NOW, ssoAuthelia, ssoAuthentik } = homelab;
 const root = fileURLToPath(new URL("..", import.meta.url));
 async function open(s) {
   const page=await makePage(s,NOW,2);
-  const { devices, entities, inventory, states } = s.komodo ? komodo : homelab;
+  const { devices, entities, inventory, states } = s.komodo ? komodo : s.servers ? glances : homelab;
   await page.evaluate(
-    async ({ s, sso, states, inventory: mock, entities, devices, history }) => {
+    async ({ s, sso, statistics, terminal, states, inventory: mock, entities, devices, history }) => {
       const inventory = { ...mock, sso: s.sso || null, settings: { ...mock.settings, ...s.settings } };
       const hass = {
         states,
@@ -24,7 +25,7 @@ async function open(s) {
         locale: { language: "en" },
         user: { is_admin: true },
         themes: { darkMode: s.theme === "dark" },
-        callWS: async (msg) => (msg.type === "homelab_panel/inventory" ? inventory : msg.type === "history/history_during_period" ? history : msg.type === "homelab_panel/sso" ? sso : { settings: inventory.settings }),
+        callWS: async (msg) => (msg.type === "homelab_panel/inventory" ? inventory : msg.type === "history/history_during_period" ? history : msg.type === "homelab_panel/sso" ? sso : msg.type === "recorder/statistics_during_period" ? statistics : msg.type === "homelab_panel/glances" ? { data: terminal } : { settings: inventory.settings }),
         callService: async () => {},
       };
       await customElements.whenDefined("homelab-panel");
@@ -39,6 +40,7 @@ async function open(s) {
           el._dev = { ...el._dev, sel: s.dev };
           el._render(true);
         }, 300);
+      if (s.terminal) setTimeout(() => el._openTerminal(s.terminal), 300);
       if (s.detail)
         setTimeout(() => {
           el._detail = s.detail;
@@ -50,7 +52,7 @@ async function open(s) {
           el._render(true);
         }, 300);
     },
-    { s, sso: s.sso === "authelia" ? ssoAuthelia : ssoAuthentik, states, inventory, entities, devices, history: historyOf(Object.keys(states), states) },
+    { s, sso: s.sso === "authelia" ? ssoAuthelia : ssoAuthentik, statistics: glances.statistics, terminal: glances.terminal, states, inventory, entities, devices, history: historyOf(Object.keys(states), states) },
   );
   await page.waitForTimeout(700);
   return page;
@@ -59,7 +61,10 @@ async function open(s) {
 for (const s of shots) {
   const page = await open(s);
   let clip;
-  if (s.clip) {
+  if (s.terminal) {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    clip = { x: 0, y: 0, width: s.width, height: s.height };
+  } else if (s.clip) {
     // One card of the page, scrolled into view, with a margin around it
     const r = await page.evaluate((sel) => {
       const el = document.querySelector("homelab-panel").shadowRoot.querySelector(sel);
