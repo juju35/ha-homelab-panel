@@ -710,18 +710,21 @@ export const homelabSceneResources = (kit, D) => {
   for (let x = Math.ceil(L / 50) * 50; x < R; x += 50) back += r(x, 0, 1.2, 80, N ? "#24405a" : "#c6dbe0", 0, 'opacity=".6"');
   back += r(L, 64, R - L, 16, N ? "#16293b" : "#c9dfe3") + floor(N ? "#33495c" : "#9db7bd", N ? "#22364a" : "#7d9aa2", "#fff");
   let o = r(580, 9, 636, 2.4, N ? "#2f5570" : "#a9c8cf") + rack(586, 20, 30, 60) + rack(618, 20, 30, 60, 2) + flow("M648 76H700", "#13b3c0", 1.6);
-  const list = D.servers || [];
+  // A phone has room for one screen between the status pill and the round button: the last one, the first to look at
+  const list = (D.servers || []).slice(kit.phone ? -1 : 0);
+  let screens = "";
   list.forEach((s, i) => {
     const x = 932 - (list.length - 1 - i) * 88;
-    if (N && s.up) o += glow(x + 40, 27, 52, "#57cb6a", 0.22);
-    o += l(`M${x + 40} 0V6`, "#6b7885", 2) + r(x, 5, 80, 45, "#26303b", 3) + r(x + 3, 8, 74, 39, s.up ? "#0d1613" : "#1a1f25", 1.5);
-    if (!s.up) o += ko(x + 40, 27, 1.7);
+    if (N && s.up) screens += glow(x + 40, 27, 52, "#57cb6a", 0.22);
+    screens += l(`M${x + 40} 0V6`, "#6b7885", 2) + r(x, 5, 80, 45, "#26303b", 3) + r(x + 3, 8, 74, 39, s.up ? "#0d1613" : "#1a1f25", 1.5);
+    if (!s.up) screens += ko(x + 40, 27, 1.7);
     else
       s.bars.forEach((b, j) => {
         const y = 13 + j * 8.4;
-        o += r(x + 7, y, 8, 3.4, "#8fa59a", 1, 'opacity=".75"') + r(x + 18, y, 54, 3.4, "#24312b", 1) + r(x + 18, y, Math.max(2, 0.54 * b.v), 3.4, { warn: "#ffb84a", crit: "#ff6b6b" }[b.level] || "#57cb6a", 1, j ? "" : 'class="bl"');
+        screens += r(x + 7, y, 8, 3.4, "#8fa59a", 1, 'opacity=".75"') + r(x + 18, y, 54, 3.4, "#24312b", 1) + r(x + 18, y, Math.max(2, 0.54 * b.v), 3.4, { warn: "#ffb84a", crit: "#ff6b6b" }[b.level] || "#57cb6a", 1, j ? "" : 'class="bl"');
       });
   });
+  o += kit.phone ? `<g transform="translate(194 0) scale(.8)">${screens}</g>` : screens;
   // the desk
   o +=
     r(700, 63, 268, 3, wood, 1) + r(708, 66, 3, 14, leg) + r(957, 66, 3, 14, leg) +

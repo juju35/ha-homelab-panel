@@ -143,3 +143,10 @@ test("without Glances' answer, the terminal shows what the sensors tell", () => 
   assert.match(lib.homelabTermPage(null, { servers: servers("watch"), sel: off.id, by: "cpu" }), /OFFLINE/);
   assert.match(lib.homelabTermPage(undefined, { servers: servers("watch"), sel: s.id, by: "cpu" }), /Loading/);
 });
+
+test("the header shows one screen per machine, a phone the first to look at only", () => {
+  const servers = [{ up: true, bars: [] }, { up: true, bars: [] }, { up: false, bars: [] }];
+  const screens = (width) => lib.homelabScene({ tab: "resources", data: { servers }, width }).split('width="80" height="45"').length - 1;
+  assert.equal(screens(1216), 3);
+  assert.equal(screens(390), 1);
+});
