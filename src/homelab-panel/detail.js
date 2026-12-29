@@ -3,6 +3,7 @@
 // NAS: UGREEN's entity ids (pool_1_volume_1_used_size…), Synology DSM's and QNAP's translation keys. Docker: the
 // Dockhand environments and Portainer endpoints, their stacks and containers, keyed by translation key.
 import { homelabNum, homelabState, homelabValue } from "./core.js";
+import { homelabOfDevice } from "./registry.js";
 
 // ── NAS ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 // UGREEN: entity ids end with the sensor key, then "_<n>" when Home Assistant had to de-duplicate the id
@@ -79,18 +80,11 @@ const homelabSet = (obj, key, id) => {
 
 /** Entities (registry entries) of a set of devices, sorted by entity id. */
 const homelabEntitiesOf = (hass, deviceIds) =>
-  Object.values(hass.entities || {})
-    .filter((e) => e && deviceIds.has(e.device_id))
+  [...deviceIds]
+    .flatMap((id) => homelabOfDevice(hass, id))
     .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
 
-/**
- * The NAS's detail: { scalars: { slot: entity_id }, fans: [entity_id], pools: [{ label, level, status, volumes, disks }] }
- * with volumes [{ label, status, filesystem, used, total, used_pct }] and disks [{ label, model, temperature, status,
- * power_on_hours, size }] (entity ids). `nas` is the inventory item, `items` every item (its parts carry `parent`).
- * Null without the frontend registries.
- */
-export const homelabNasDetail = (hass, nas, items) => {
-  if (!hass?.entities || !nas) return null;
+const homelabReadNas = (hass, nas, items) => {
   const parts = items.filter((i) => i.parent === nas.id);
   const ids = new Set([nas.id, ...parts.map((p) => p.id)]);
   let ents = homelabEntitiesOf(hass, ids);
@@ -186,6 +180,27 @@ export const homelabNasDetail = (hass, nas, items) => {
     } else if (HOMELAB_NAS_MANUAL[role]) out.scalars[HOMELAB_NAS_MANUAL[role]] = id;
   }
   return out;
+};
+
+// A render reads the detail of a NAS several times (its card, the figures of the overview, the entities to follow and
+// those with a curve): read once for the same states. Home Assistant gives new states objects, it never edits them.
+const homelabNasRead = new WeakMap();
+/**
+ * The NAS's detail: { scalars: { slot: entity_id }, fans: [entity_id], pools: [{ label, level, status, volumes, disks }] }
+ * with volumes [{ label, status, filesystem, used, total, used_pct }] and disks [{ label, model, temperature, status,
+ * power_on_hours, size }] (entity ids). `nas` is the inventory item, `items` every item (its parts carry `parent`).
+ * Null without the frontend registries.
+ */
+export const homelabNasDetail = (hass, nas, items) => {
+  if (!hass?.entities || !nas) return null;
+  let read = homelabNasRead.get(hass.states);
+  if (!read) homelabNasRead.set(hass.states, (read = new Map()));
+  let hit = read.get(nas.id);
+  if (!hit || hit.entities !== hass.entities || hit.devices !== hass.devices || hit.items !== items || hit.roles !== nas.entities || hit.manual !== nas.manual) {
+    hit = { entities: hass.entities, devices: hass.devices, items, roles: nas.entities, manual: nas.manual, detail: homelabReadNas(hass, nas, items) };
+    read.set(nas.id, hit);
+  }
+  return hit.detail;
 };
 
 // ── Docker ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -285,12 +300,7 @@ export const HOMELAB_DOCKER_SOURCES = {
   komodo: { env: "Server", key: (e) => (HOMELAB_KOMODO_KEYS.has(e.translation_key) ? e.translation_key : undefined) },
 };
 
-/**
- * Dockhand and Arcane environments and Portainer endpoints (Arcane's compose projects as stacks): [{ id, name, source, entities, stacks: [...], containers: [...] }],
- * each stack and container { id, name, entities }. Null without the frontend registries.
- */
-export const homelabDockerEnvs = (hass) => {
-  if (!hass?.entities || !hass?.devices) return null;
+const homelabReadEnvs = (hass) => {
   const byDevice = new Map();
   for (const e of Object.values(hass.entities)) {
     const src = HOMELAB_DOCKER_SOURCES[e?.platform];
@@ -326,6 +336,19 @@ export const homelabDockerEnvs = (hass) => {
     env.containers.sort(byName);
   }
   return list;
+};
+
+// They come from the registries alone: read again when one of them changes
+const homelabEnvsRead = new WeakMap();
+/**
+ * Dockhand and Arcane environments and Portainer endpoints (Arcane's compose projects as stacks): [{ id, name, source, entities, stacks: [...], containers: [...] }],
+ * each stack and container { id, name, entities }. Null without the frontend registries.
+ */
+export const homelabDockerEnvs = (hass) => {
+  if (!hass?.entities || !hass?.devices) return null;
+  let hit = homelabEnvsRead.get(hass.entities);
+  if (hit?.devices !== hass.devices) homelabEnvsRead.set(hass.entities, (hit = { devices: hass.devices, envs: homelabReadEnvs(hass) }));
+  return hit.envs;
 };
 
 /** A Docker state's class: ok (running, healthy), warn (starting, paused…) or crit (exited, dead…). */

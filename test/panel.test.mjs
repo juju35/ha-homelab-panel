@@ -817,8 +817,9 @@ test("Portainer RAM shows container bytes without endpoint capacity and a percen
   const hass = { devices: { dev_docker: { id: "dev_docker", model: "Endpoint", name: "Local" } }, entities: {}, states: {} };
   const sensor = (device_id, translation_key, state, unit) => {
     const entity_id = `sensor.${device_id}_${translation_key}`;
-    hass.entities[entity_id] = { entity_id, device_id, platform: "portainer", translation_key };
-    hass.states[entity_id] = { entity_id, state, attributes: { unit_of_measurement: unit } };
+    // New objects, as Home Assistant's frontend gives them
+    hass.entities = { ...hass.entities, [entity_id]: { entity_id, device_id, platform: "portainer", translation_key } };
+    hass.states = { ...hass.states, [entity_id]: { entity_id, state, attributes: { unit_of_measurement: unit } } };
   };
   sensor("dev_docker", "containers_count", "3");
   for (const id of ["app", "db", "other"]) hass.devices[id] = { id, name: id, model: "Container", via_device_id: "dev_docker" };

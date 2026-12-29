@@ -31,6 +31,8 @@ const homelabPatchNode = (a, b) => {
     if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
     return;
   }
+  // The detailed sections draw themselves: their places are filled by homelabMount
+  if (a.classList.contains("hl-modules") && b.classList.contains("hl-modules")) return;
   for (const { name, value } of b.attributes) {
     // The classes of the folded bar stay
     const wanted = name === "class" ? [value.trim(), ...[...a.classList].filter((c) => c.startsWith("pf-"))].join(" ") : value;

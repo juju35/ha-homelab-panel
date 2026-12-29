@@ -1,10 +1,27 @@
 # Changelog
 
-## 2.9.0 - 2026-12-29
+## 3.0.0 - 2026-12-29
 
 ### Features
 - **Resources**, a new tab for the machines watched by [Glances](https://www.home-assistant.io/integrations/glances/), those also shown through Proxmox VE or a NAS integration included (#60): one line per machine (CPU, RAM, fullest file system, temperature, load, network), those needing attention first, or sorted by name, CPU, RAM or disk. A click opens a machine: why it needs attention, its CPU and RAM over 24 hours, file systems, network, disk I/O, sensors, RAID, GPU, containers and processes. With a single machine, its details are shown straight away.
 - **Terminal**: a button opens Glances' own screen, full screen, with the containers and the processes (sorted by CPU or memory), as on the machine. Its data is the last answer Home Assistant's Glances integration received: no request is added to the machine. Secrets given on a command line (tokens, passwords, keys) are masked before they leave Home Assistant.
+- A device added, changed or removed in Home Assistant is shown by itself: the inventory is read again, without the Refresh button.
+
+### Fixes
+- **Refresh** no longer brings the page back to its top: the page stays while it is read again, and the button turns meanwhile.
+- A page left in the background for more than five minutes comes back where it was scrolled, not at its top.
+- Another tab opens at its top, instead of at the place the previous one was scrolled to.
+- **Detailed sections** stay as they are when something changes in Home Assistant's registry, whatever the device: what was unfolded or opened in them, a question waiting for its answer included, was lost, and their history read again.
+- While Home Assistant starts, the entities not back yet are no longer counted as alerts: the page stays as it was until it has started.
+- A setting Home Assistant refuses to save goes back to its saved value and the reason is shown; a Refresh that fails says so and leaves the page.
+- A backup that could not be started is no longer shown as running for two minutes.
+- The containers' values go on changing while the search field is in use.
+- **Sign-ins**: when Authelia does not answer, the hours already counted are still shown, with the reason.
+
+### Performance
+- A change of value is drawn faster with many entities: the backups, the NAS, the router and the Docker hosts are no longer looked for in the whole registry each time.
+- The folded top bar and the status pill are written only when they change, and a tab opened from the panel is drawn once instead of twice.
+- The 24-hour curves are kept per tab for ten minutes: going back and forth between two tabs no longer asks for them each time.
 
 ## 2.8.0 - 2026-12-28
 

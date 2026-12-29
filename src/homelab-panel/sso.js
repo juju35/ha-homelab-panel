@@ -142,7 +142,8 @@ export const homelabSso = (sso, c) => {
     const since = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(new Date(sso.since));
     // Less than a day of counting: said, so that a low total is not read as a quiet day
     const young = c.now - sso.since < 864e5 ? ` ${homelabEsc(t("sso_since", { date: since }))}` : "";
-    return `<div class="grid"><div class="cols">${homelabSsoFactor(t("sso_first"), "key", sso.factors.first, t)}${homelabSsoFactor(t("sso_second"), "lock", sso.factors.second, t)}</div>${homelabSsoChart(sso, c)}<div class="card"><b>${homelabEsc(t("sso_counts_title"))}</b><div class="k" style="margin-top:4px">${homelabEsc(t("sso_counts_note"))}${young}</div></div></div>`;
+    const stale = sso.stale ? `<div class="row mid"><span class="dot warn"></span><span class="grow">${homelabEsc(name)} · ${homelabEsc(t(`sso_err_${sso.stale}`))}</span></div>` : "";
+    return `<div class="grid">${stale}<div class="cols">${homelabSsoFactor(t("sso_first"), "key", sso.factors.first, t)}${homelabSsoFactor(t("sso_second"), "lock", sso.factors.second, t)}</div>${homelabSsoChart(sso, c)}<div class="card"><b>${homelabEsc(t("sso_counts_title"))}</b><div class="k" style="margin-top:4px">${homelabEsc(t("sso_counts_note"))}${young}</div></div></div>`;
   }
   const kpis = [
     homelabSsoKpi("key", n(sso.logins), t("sso_logins")),

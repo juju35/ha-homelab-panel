@@ -2,6 +2,7 @@
 // order into the single module the integration serves (custom_components/homelab_panel/frontend/homelab-panel.js).
 import "./core.js";
 import "./drawings.js";
+import "./registry.js";
 import "./router-images.js";
 import "./router.js";
 import "./model.js";

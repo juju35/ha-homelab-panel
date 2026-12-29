@@ -263,6 +263,8 @@ async def test_terminal_reads_the_kept_answer(hass: HomeAssistant):
     entry.runtime_data = SimpleNamespace(last_update_success=True)
     assert async_terminal(hass, device.id) is None
     assert async_terminal(hass, "unknown") is None
+    # Left loaded, it would be unloaded with the real integration, whose library is not installed
+    entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
 
 
 async def test_command_and_hidden_machine(hass: HomeAssistant, hass_ws_client):
