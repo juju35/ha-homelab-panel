@@ -10,6 +10,8 @@ const pairs = [
   { light: "panel-komodo", dark: "panel-komodo-dark", tab: "containers", komodo: true },
   { light: "panel-confirm", dark: "panel-confirm-dark", tab: "containers", confirm: ["button.jellyfin_restart", "jellyfin"] },
   { light: "panel-storage", dark: "panel-storage-dark", tab: "storage" },
+  // The machines watched by Glances (scripts/mock-servers.mjs), then Glances' own screen, always dark
+  { light: "panel-resources", dark: "panel-resources-dark", tab: "resources", servers: "all" },
   { light: "panel-services", dark: "panel-services-dark", tab: "services" },
   { light: "panel-backups", dark: "panel-backups-dark", tab: "backups" },
   // The sign-ins of the single sign-on: Authentik, then Authelia and its counters
@@ -23,7 +25,10 @@ const pairs = [
   { light: "phone-tall", dark: "phone-tall-dark", tab: "overview", width: 390, height: 620, settings: { phone_header: "tall" } },
 ];
 
-export const shots = pairs.flatMap(({ light, dark, ...setup }) => [
-  { file: light, theme: "light", width: 1200, ...setup },
-  { file: dark, theme: "dark", width: 1200, ...setup },
-]);
+export const shots = [
+  ...pairs.flatMap(({ light, dark, ...setup }) => [
+    { file: light, theme: "light", width: 1200, ...setup },
+    { file: dark, theme: "dark", width: 1200, ...setup },
+  ]),
+  { file: "panel-terminal", theme: "dark", width: 1440, height: 860, tab: "resources", servers: "all", terminal: "dev_mini_pc" },
+];

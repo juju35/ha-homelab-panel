@@ -13,6 +13,8 @@ import { homelabBackupState, homelabSelectBackups, homelabBackupSources } from "
 import { homelabBackupsRich, homelabContainersRich, homelabHistoryIds, homelabOverviewHistoryIds, homelabOverviewRich, homelabStorageRich } from "./rich.js";
 import { HOMELAB_DOCKER_SVG, HOMELAB_MDI_DOCKER, HOMELAB_MDI_HASS, HOMELAB_PVE_SVG, HOMELAB_UPS_SVG, homelabNasSvg, homelabSized, homelabUid } from "./drawings.js";
 import { homelabDevicesCard } from "./devices.js";
+import { HOMELAB_SERVERS_CSS, homelabOpenServer, homelabServerWatch, homelabServers, homelabServersTab } from "./servers.js";
+import { HomelabTerminal } from "./terminal.js";
 import { HOMELAB_STYLE } from "./styles.js";
 import { homelabPanelFold } from "./fold.js";
 import { HOMELAB_PHONE_CSS, homelabPhone } from "./phone.js";
@@ -58,6 +60,10 @@ export class HomelabPanel extends HTMLElement {
     // Containers list of the rich view: search, sort (name, cpu, ram), only those needing attention
     this._ct = { query: "", sort: "name", problems: false };
     this._dev = { sel: null, filter: "all", adding: false };
+    // Resources: the order of the machines, the one open (undefined: not chosen yet), and their curves
+    this._rs = { sort: "watch", open: undefined };
+    this._rsStats = {};
+    this._rsAt = {};
     this._hist = {};
     this._histAt = 0;
     this._watch = [];
@@ -115,6 +121,7 @@ export class HomelabPanel extends HTMLElement {
   }
 
   set route(route) {
+    if (route?.path !== this._route?.path) this._term?.close();
     this._route = route;
     this._render(true);
   }
@@ -188,7 +195,8 @@ export class HomelabPanel extends HTMLElement {
   }
 
   _render(force = false) {
-    if (!this._hass) return;
+    // Under the terminal, the page is not seen: it is drawn again when the terminal closes
+    if (!this._hass || this._term) return;
     const updateOnly = !force && this._live && this._registry === this._hass.entities && this._dark === this._hass.themes?.darkMode;
     if (this._registry !== this._hass.entities) force = true;
     this._registry = this._hass.entities;
@@ -242,15 +250,20 @@ export class HomelabPanel extends HTMLElement {
       services: m.services.length || m.proxies.length || m.certificates.length,
       backups: (!this._settings?.sources || this._settings.sources.includes("backups")) && (m.backups.length || m.hosts.some((h) => h.entities.last_backup) || !!bkSources?.length),
     };
+    has.resources = this._inv?.servers?.length;
     const views = homelabModules(this._hass,m,this._settings,box);
     for (const [k,v] of Object.entries(views)) if (k !== "backups") has[k] = !!v?.length;
     has.signins = !!this._inv?.sso;
     const shownTabs = HOMELAB_TABS.filter(k => !(k in has) || has[k]);
-    const labels = {hosts:"Proxmox", containers:"Docker", services:t("tab_uptime"),proxy:t("src_proxy"),certificates:t("src_certificates"),power:t("src_ups"),applications:t("tab_apps"),network:t("tab_network")};
+    const labels = {hosts:"Proxmox", containers:"Docker", services:t("tab_uptime"),proxy:t("src_proxy"),certificates:t("src_certificates"),power:t("src_ups"),applications:t("tab_apps"),network:t("tab_network"),resources:t("resources")};
     const tab = shownTabs.includes(this._tab) ? this._tab : "overview";
     const detailed = views[tab]?.length && this._inv && !this._error && typeof document !== "undefined" && this._hass.entities;
     this._live = !!detailed && this._summary !== tab;
     const choice = detailed && ["hosts","storage","containers","services","backups"].includes(tab);
+    const servers = tab === "resources" ? homelabServers(this._inv, this._hass, this._settings || {}, this._rs.sort, ctx.now) : [];
+    // The machine opened at first stays open when another one needs attention later
+    if (this._rs.open === undefined) this._rs.open = homelabOpenServer(servers, undefined)?.id;
+    const server = homelabOpenServer(servers, this._rs.open);
     let body;
     if (this._error === "denied") body = `<div class="card empty">${homelabEsc(t("denied"))}</div>`;
     else if (this._error) body = `<div class="card empty">${homelabEsc(t("error", { error: this._error }))}<br><br><button class="btn accent" data-retry>${t("retry")}</button></div>`;
@@ -269,6 +282,7 @@ export class HomelabPanel extends HTMLElement {
           return rest.length ? `${rich}<div style="height:14px"></div>${homelabContainers({ ...m, containers: rest, shownContainers: m.shownContainers.filter((x) => x.platform === "monitor_docker") }, ctx)}` : rich;
         },
         storage: () => homelabStorageRich(m, ctx) ?? homelabStorage(m, ctx),
+        resources: () => homelabServersTab(servers, this._rs, this._rsStats, ctx),
         services: () => homelabServices(m, ctx),
         backups: () => homelabBackupsRich(ctx, bkSources, this._bkStarted) ?? homelabBackups(m, ctx),
         signins: () => homelabSso(this._sso, ctx),
@@ -278,6 +292,10 @@ export class HomelabPanel extends HTMLElement {
     this._watch = tab === "overview" && this._hass.entities ? [...this._watchIds(m, ctx, envs, "storage"), ...this._watchIds(m, ctx, envs, "containers"), ...(bkSources || []).flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean)] : tab === "storage" || tab === "containers" ? this._watchIds(m, ctx, envs, tab) : tab === "backups" && bkSources ? bkSources.flatMap((x) => [x.drive, ...Object.values(x.parts || {})]).filter(Boolean) : [];
     // The header's scene follows the players, the downloads and the proxy rules
     const followed = { applications: /^(plex|jellyfin|emby|transmission|qbittorrent|deluge)$/, proxy: /^reverse_proxy$/ }[tab];
+    if (tab === "resources") {
+      this._watch.push(...homelabServerWatch(this._inv, server?.id));
+      if (server) this._loadServer(server);
+    }
     if (followed) this._watch.push(...Object.values(this._hass.entities || {}).filter((e) => followed.test(e?.platform)).map((e) => e.entity_id));
     this._watch.push(...(box?.watch || []), ...(bkSources || []).flatMap((src) => src.watch || []));
     // The open UPS card shows its device's other sensors: they render it again too (#43)
@@ -291,7 +309,7 @@ export class HomelabPanel extends HTMLElement {
     const pill = this._inv ? homelabPill(alerts ? t("pill_alerts", { n: alerts }) : t("pill_ok"), alerts ? (m.alerts.some((a) => ["host", "service", "ups", "sso"].includes(a.kind)) ? "crit" : "warn") : "ok") : "";
     const phone = homelabPhone(this, this._settings?.phone_header);
     this._phoneWidth = phone.width;
-    const drawn = this._inv ? homelabSceneData(tab, m, { hass: this._hass, views, sources: bkSources, started: this._bkStarted, sso: ctx.sso, box, now: ctx.now }) : null;
+    const drawn = this._inv ? homelabSceneData(tab, m, { hass: this._hass, views, sources: bkSources, started: this._bkStarted, sso: ctx.sso, box, servers, now: ctx.now }) : null;
     // Until the inventory is known, the scene of the settings: it says nothing of the homelab
     const scene = homelabScene({ tab: drawn ? tab : "settings", data: drawn || {}, width: phone.width, edge: phone.right, tall: phone.tall, night });
     if (updateOnly && this._live) {
@@ -305,9 +323,9 @@ export class HomelabPanel extends HTMLElement {
       }
       return;
     }
-    const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", m.ups.length && "UPS", m.services.length && "Uptime Kuma", HOMELAB_SSO_NAMES[this._inv?.sso]].filter(Boolean).join(" · ");
+    const names = [m.hosts.length && "Proxmox", m.containers.length && "Docker", m.nas.length && "NAS", this._inv?.servers?.length && "Glances", m.ups.length && "UPS", m.services.length && "Uptime Kuma", HOMELAB_SSO_NAMES[this._inv?.sso]].filter(Boolean).join(" · ");
     const tabs = shownTabs.map((k) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}" role="tab" aria-selected="${k === tab}" ${k === tab ? 'aria-current="page"' : ""}>${homelabEsc(labels[k] || t(`tab_${k}`))}</button>`).join("");
-    const html = `<style>${HOMELAB_STYLE}${HOMELAB_SSO_CSS}${HOMELAB_PHONE_CSS}${HOMELAB_SCENE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner" style="background:${homelabSceneTop(drawn ? tab : "settings", night)}">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
+    const html = `<style>${HOMELAB_STYLE}${HOMELAB_SSO_CSS}${tab === "resources" ? HOMELAB_SERVERS_CSS : ""}${HOMELAB_PHONE_CSS}${HOMELAB_SCENE_CSS}</style><div class="wrap${night ? " night" : ""}"><header class="banner" style="background:${homelabSceneTop(drawn ? tab : "settings", night)}">${scene}<div class="htext"><ha-menu-button></ha-menu-button><div class="hicon">${HOMELAB_ICON}</div><div class="htitle"><div class="n">${t("title")}</div><div class="s">${homelabEsc(names)}</div></div>${pill}</div><button class="hbtn" data-refresh aria-label="${homelabEsc(t("refresh"))}" title="${homelabEsc(t("refresh"))}">${HOMELAB_REFRESH}</button></header><nav class="tabs" role="tablist" aria-label="${homelabEsc(t("title"))}">${tabs}</nav><main>${body}</main>${this._confirm ? this._confirmHtml() : ""}</div>`;
     // The same page again (a sensor's last decimals, a state only read again): left as it is.
     if (!force && !this._live && html === this._drawn) return;
     this._drawn = html;
@@ -384,6 +402,7 @@ export class HomelabPanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._term?.close();
     clearInterval(this._ssoTimer);
     globalThis.removeEventListener?.("resize", this._onResize);
     this._fold?.detach();
@@ -406,6 +425,7 @@ export class HomelabPanel extends HTMLElement {
         hosts: "mdi:server",
         containers: "mdi:docker",
         storage: "mdi:nas",
+        resources: "mdi:gauge",
         services: "mdi:web-check",
         proxy:"mdi:transit-connection-variant", certificates:"mdi:certificate", power:"mdi:power-plug", applications:"mdi:apps", network:"mdi:lan", signins:"mdi:account-key",
         backups: "mdi:backup-restore",
@@ -501,6 +521,47 @@ export class HomelabPanel extends HTMLElement {
     }
   }
 
+  /**
+   * The open machine's CPU and memory over 24 hours: the recorder's five-minute means, a fifth of what the history
+   * holds for sensors read every minute, kept for five minutes.
+   */
+  async _loadServer(server) {
+    const ids = [server.cpuId, server.ramId].filter(Boolean);
+    if (!ids.length || !server.up || Date.now() - (this._rsAt[server.id] || 0) < 300000) return;
+    this._rsAt[server.id] = Date.now();
+    try {
+      const res = await this._hass.callWS({
+        type: "recorder/statistics_during_period",
+        start_time: new Date(Date.now() - 86400000).toISOString(),
+        statistic_ids: ids,
+        period: "5minute",
+        types: ["mean"],
+      });
+      for (const id of ids) this._rsStats[id] = (res?.[id] || []).map((p) => ({ t: p.start, v: p.mean })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v));
+      this._render(true);
+    } catch (_) {
+      // No recorder: the sections stay without their curves
+    }
+  }
+
+  /** Glances' own screen over the page, for the machine `id` (terminal.js). */
+  _openTerminal(id) {
+    if (this._term) return;
+    this._term = new HomelabTerminal(
+      {
+        servers: () => homelabServers(this._inv, this._hass, this._settings || {}, this._rs.sort),
+        read: async (device_id) => (await this._hass.callWS({ type: "homelab_panel/glances", device_id }))?.data,
+        closed: () => {
+          this._term = null;
+          this._render(true);
+          this.shadowRoot.querySelector("[data-term]")?.focus();
+        },
+      },
+      this._t("close"),
+    );
+    this._term.show(id);
+  }
+
   _confirmHtml() {
     const c = this._confirm;
     return `<div class="modal" data-cancel><div class="card" role="dialog" aria-modal="true"><h3>${homelabEsc(this._t("confirm", { action: c.label, name: c.name }))}</h3><div class="acts"><button class="btn" data-cancel>${homelabEsc(this._t("cancel"))}</button><button class="btn danger" data-confirm>${homelabEsc(c.label)}</button></div></div></div>`;
@@ -564,6 +625,13 @@ export class HomelabPanel extends HTMLElement {
     if (!el) return;
     const d = el.dataset;
     if (d.mode) { this._summary = this._live ? d.mode : null; this._render(true); return; }
+    if (d.term) return this._openTerminal(d.term);
+    if (d.rs || d.rssort) {
+      if (d.rssort) this._rs.sort = d.rssort;
+      else this._rs.open = this._rs.open === d.rs ? null : d.rs;
+      this._render(true);
+      return;
+    }
     if (d.policy) return this._save({ backup_source: d.policy });
     if (d.phone) return this._save({ phone_header: d.phone });
     if (d.detail !== undefined || d.detailClose !== undefined) {

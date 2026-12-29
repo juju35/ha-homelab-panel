@@ -12,8 +12,8 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "2.8.0";
-export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
+export const HOMELAB_PANEL_VERSION = "2.9.0";
+export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "resources", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
 export const HOMELAB_PLATFORM_NAMES = {
@@ -229,6 +229,18 @@ export const HOMELAB_EN = {
   needs_attention: "Needs attention",
   resources: "Resources",
   last_24h: "last 24 h",
+  rs_fullest: "Fullest file system",
+  rs_no_answer: "Glances does not answer",
+  rs_terminal: "Terminal",
+  rs_fs: "File systems",
+  rs_io: "Disk I/O",
+  rs_read: "Read",
+  rs_write: "Write",
+  rs_sensors: "Sensors",
+  rs_tasks: "Processes",
+  rs_total: "total",
+  rs_sleeping: "sleeping",
+  rs_threads: "threads",
   more_n: "+ {n} more",
   backups_power: "Backups, power and certificates",
   dev_title: "Devices",

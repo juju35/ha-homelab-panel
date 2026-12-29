@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.0 - 2026-12-29
+
+### Features
+- **Resources**, a new tab for the machines watched by [Glances](https://www.home-assistant.io/integrations/glances/), those also shown through Proxmox VE or a NAS integration included (#60): one line per machine (CPU, RAM, fullest file system, temperature, load, network), those needing attention first, or sorted by name, CPU, RAM or disk. A click opens a machine: why it needs attention, its CPU and RAM over 24 hours, file systems, network, disk I/O, sensors, RAID, GPU, containers and processes. With a single machine, its details are shown straight away.
+- **Terminal**: a button opens Glances' own screen, full screen, with the containers and the processes (sorted by CPU or memory), as on the machine. Its data is the last answer Home Assistant's Glances integration received: no request is added to the machine. Secrets given on a command line (tokens, passwords, keys) are masked before they leave Home Assistant.
+
 ## 2.8.0 - 2026-12-28
 
 ### Features

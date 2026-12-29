@@ -18,13 +18,13 @@ const homelabRichLevel = (v, warn, crit) => (v === null ? "" : v >= crit ? "crit
 
 // A rate sensor in bytes per second, from its unit (B/s, kB/s, MiB/s, bit/s, Mbit/s…)
 const HOMELAB_RATE = { "b/s": 1, "kb/s": 1e3, "mb/s": 1e6, "gb/s": 1e9, "kib/s": 1024, "mib/s": 1024 ** 2, "bit/s": 1 / 8, "kbit/s": 125, "mbit/s": 125e3, "gbit/s": 125e6 };
-const homelabRateOf = (hass, id) => {
+export const homelabRateOf = (hass, id) => {
   const n = homelabNum(hass, id);
   if (n === null) return null;
   const u = String(homelabState(hass, id)?.attributes?.unit_of_measurement || "B/s").toLowerCase();
   return n * (HOMELAB_RATE[u] ?? 1);
 };
-const homelabRate = (bps, lang) => (bps === null ? "—" : `${homelabBytes(bps, lang)}/s`);
+export const homelabRate = (bps, lang) => (bps === null ? "—" : `${homelabBytes(bps, lang)}/s`);
 // A size sensor in bytes (UGREEN's *_raw sizes are plain bytes)
 const homelabSizeOf = (hass, id) => {
   const n = homelabNum(hass, id);

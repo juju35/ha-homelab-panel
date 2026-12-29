@@ -13,6 +13,7 @@ import {
   homelabSceneHosts,
   homelabSceneOverview,
   homelabScenePower,
+  homelabSceneResources,
   homelabSceneSettings,
   homelabSceneSignins,
   homelabSceneStorage,
@@ -25,6 +26,7 @@ const HOMELAB_SCENES = {
   hosts: [homelabSceneHosts, 768, "#c3cfdd", "#2a3647"],
   containers: [homelabSceneContainers, 780, "#9ed7f4", "#0f1c33"],
   storage: [homelabSceneStorage, 846, "#f6f1e4", "#2a2520"],
+  resources: [homelabSceneResources, 1000, "#e9f6f4", "#0e1c2b"],
   services: [homelabSceneServices, 1110, "#bcdcf3", "#101a30"],
   proxy: [homelabSceneProxy, 868, "#a5dbec", "#0f2030"],
   certificates: [homelabSceneCertificates, 918, "#eef4ee", "#17231f"],
@@ -43,7 +45,7 @@ const HOMELAB_DOWNLOADERS = new Set(["transmission", "qbittorrent", "deluge"]);
 const HOMELAB_PLAYERS = new Set(["plex", "jellyfin", "emby"]);
 
 /** What the scene of `tab` shows, from the panel's model `m` and what the panel read besides. */
-export const homelabSceneData = (tab, m, { hass, views = {}, sources = [], started = {}, sso = null, box = null, now = Date.now() } = {}) => {
+export const homelabSceneData = (tab, m, { hass, views = {}, sources = [], started = {}, sso = null, box = null, servers = [], now = Date.now() } = {}) => {
   const entries = () => Object.values(hass?.entities || {}).filter((e) => e && hass.states?.[e.entity_id]);
   const nas = () => m.nas.map((n) => ({ model: n.model, brand: n.brand, pct: n.pct, ok: n.up && n.healthy && !n.disks.some((d) => !d.ok || d.hot) }));
   // What is wrong comes first where there is not room for all
@@ -56,6 +58,14 @@ export const homelabSceneData = (tab, m, { hass, views = {}, sources = [], start
     }),
     containers: () => ({ stopped: m.containers.length ? m.containers.filter((c) => !c.up).length : m.dockerHosts.reduce((a, d) => a + (d.stopped ?? 0), 0) }),
     storage: () => ({ nas: first(nas(), (n) => !n.ok) }),
+    // One screen per machine, four at most, those needing attention kept and at the right end
+    resources: () => {
+      const rank = (s) => (s.up ? { crit: 1, warn: 2 }[s.level] ?? 3 : 0);
+      const list = [...servers].sort((a, b) => rank(a) - rank(b)).slice(0, 4).reverse();
+      return {
+        servers: list.map((s) => ({ up: s.up, bars: [[s.cpu, s.cpuLevel], [s.ram, s.ramLevel], [s.swap, ""], [s.fs[0]?.pct ?? null, s.fs[0]?.level ?? ""]].filter(([v]) => v !== null).map(([v, level]) => ({ v: Math.max(0, Math.min(100, v)), level })) })),
+      };
+    },
     // The ones down at the right end, seen on any width
     services: () => ({ services: first(m.services, (s) => s.status !== "up").slice(0, 8).map((s) => s.status).reverse() }),
     proxy: () => {

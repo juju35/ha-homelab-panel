@@ -1,12 +1,13 @@
 """Sidebar panel and its WebSocket commands.
 
-The panel (``frontend/homelab-panel.js``) has seven tabs: Overview, Hosts, Containers, Storage, Services, Backups
-and Settings, plus Sign-ins once a single sign-on provider is set up. It reads the states of the entities of the
+The panel (``frontend/homelab-panel.js``) shows a tab per source, plus Resources with Glances and Sign-ins once a
+single sign-on provider is set up. It reads the states of the entities of the
 sources it shows, so it only needs:
 
 - ``homelab_panel/inventory``: the devices of each source, their kind and their entities by role;
 - ``homelab_panel/settings`` / ``homelab_panel/update_settings``: the settings (options of the entry);
 - ``homelab_panel/sso``: the sign-ins of the single sign-on provider over 24 hours (sso.py);
+- ``homelab_panel/glances``: the last answer of a machine's Glances, for the terminal (glances.py);
 - ``homelab_panel/update_device`` / ``homelab_panel/add_device``: the devices chosen by hand in the Settings tab.
 
 The panel and its commands are for administrators only.
@@ -46,6 +47,7 @@ from .const import (
     VERSION,
 )
 from .discovery import async_inventory
+from .glances import GLANCES, async_terminal
 from .overrides import ADDABLE_KINDS, apply_overrides
 from .sso import SSO_KEY, configured
 
@@ -92,8 +94,8 @@ def _entries_key(hass: HomeAssistant, sources: list[str]) -> tuple:
         tuple(sources),
         tuple(
             (entry.entry_id, entry.state.value, entry.title, entry.data.get("host"))
-            for source in sources
-            for domain in SOURCES[source]
+            # Glances' machines are shown whatever the sources (the Resources tab)
+            for domain in dict.fromkeys((*(d for source in sources for d in SOURCES[source]), GLANCES))
             for entry in hass.config_entries.async_entries(domain)
         ),
     )
@@ -113,7 +115,15 @@ def cached_inventory(hass: HomeAssistant) -> dict[str, Any]:
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
     """The panel's WebSocket commands, and the inventory dropped when the registries change."""
-    for command in (_ws_inventory, _ws_settings, _ws_update_settings, _ws_update_device, _ws_add_device, _ws_sso):
+    for command in (
+        _ws_inventory,
+        _ws_settings,
+        _ws_update_settings,
+        _ws_update_device,
+        _ws_add_device,
+        _ws_sso,
+        _ws_glances,
+    ):
         websocket_api.async_register_command(hass, command)
 
     @callback
@@ -144,10 +154,12 @@ def inventory_payload(hass: HomeAssistant) -> dict[str, Any]:
     # Its name only: the address and the token stay on the server
     provider = configured(entry.options) if entry else None
     items, devices = apply_overrides(hass, inv, _devices(entry), current[CONF_SOURCES])
+    hidden = {device_id for device_id, choice in _devices(entry).items() if choice.get("hidden")}
     return {
         **inv,
         "items": items,
         "devices": devices,
+        "servers": [s for s in inv["servers"] if s["id"] not in hidden],
         "addable": list(ADDABLE_KINDS),
         "settings": current,
         "sso": provider,
@@ -230,6 +242,13 @@ def _ws_add_device(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
 async def _ws_sso(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
     sso = hass.data.get(SSO_KEY)
     connection.send_result(msg["id"], await sso.summary() if sso else {"provider": None})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/glances", vol.Required("device_id"): str})
+@websocket_api.require_admin
+@callback
+def _ws_glances(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> None:
+    connection.send_result(msg["id"], {"data": async_terminal(hass, msg["device_id"])})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/settings"})

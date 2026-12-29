@@ -163,7 +163,7 @@ test("each NAS model has its own drawing", () => {
   assert.notEqual(synology, qnap);
 });
 
-const TABS = ["overview", "hosts", "containers", "storage", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
+const TABS = ["overview", "hosts", "containers", "storage", "resources", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
 const sceneOf = (tab, extra = {}, o = {}) => {
   const m = lib.homelabModel(inventory, { states }, inventory.settings);
   return lib.homelabScene({ tab, data: { ...lib.homelabSceneData(tab, m, { hass: { states, entities: {} } }), ...extra }, ...o });

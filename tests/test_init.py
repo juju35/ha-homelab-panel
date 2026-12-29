@@ -89,13 +89,18 @@ async def test_administrators_only(hass: HomeAssistant, hass_ws_client, hass_adm
     await _setup(hass)
     hass_admin_user.groups = []  # no longer an administrator
     client = await hass_ws_client(hass)
-    extra = {"update_device": {"item_id": "x"}, "add_device": {"device_id": "x", "kind": "nas"}}
+    extra = {
+        "update_device": {"item_id": "x"},
+        "add_device": {"device_id": "x", "kind": "nas"},
+        "glances": {"device_id": "x"},
+    }
     for command in (
         "inventory",
         "settings",
         "update_settings",
         "update_device",
         "add_device",
+        "glances",
         "pve/inventory",
         "pve/update_settings",
     ):
