@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 3.0.2 - 2026-12-30
 
 ### Performance
-- The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster. Nothing else changes.
+- The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster.
 - **Lighter views**: each view (NAS, Docker, router, UPS…) loads only the language shown, instead of carrying the 22 of them: about a third less to download.
 
 ## 3.0.1 - 2026-12-29
