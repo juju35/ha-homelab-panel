@@ -63,6 +63,8 @@ export const homelabMount = async (target, spec, panel) => {
       return;
     }
     const mod = await import(`/homelab_panel/modules/${name}.js?v=${HOMELAB_PANEL_VERSION}`);
+    // In the release, a view's languages are files of their own (scripts/split-frontend.mjs)
+    await mod.languageReady?.(panel._hass?.locale?.language || panel._hass?.language);
     if (!target.isConnected) return;
     if (name === "docker") mod.registerSources({ arcane: HOMELAB_DOCKER_SOURCES.arcane, komodo: HOMELAB_DOCKER_SOURCES.komodo });
     const hass = panel._moduleHass();
