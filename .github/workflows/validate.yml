@@ -132,3 +132,7 @@ jobs:
       # npm test assembles the panel from src/ first (pretest)
       - name: Run panel tests
         run: npm test
+
+      # The split the release makes before the zip, on a copy: every table is rebuilt from its files and compared.
+      - name: Check the translation split
+        run: node scripts/split-frontend.mjs --check

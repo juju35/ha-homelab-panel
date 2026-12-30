@@ -81,6 +81,7 @@ This builds on other Home Assistant integrations, so keep the `## Supported inte
 - The release adds a `.gz` next to each JavaScript file: Home Assistant serves it in the file's place. Replacing a file of an
   installed release by hand means removing its `.gz` too.
 - The release minifies the frontend with `scripts/minify.mjs` (esbuild) before the zip; sources, tests and screenshots keep the readable files.
+- **Only English is in the views of `frontend/modules/` once released**, each other language is its own file (`scripts/split-frontend.mjs`): the panel waits for `languageReady()` before it creates a view (`modules.js`).
 
 ## Translations
 - English is the source. Keep every language in sync when a user-facing string changes.
