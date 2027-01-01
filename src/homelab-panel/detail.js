@@ -147,6 +147,11 @@ const homelabReadNas = (hass, nas, items) => {
     for (const e of ents) {
       const key = e.translation_key || "";
       if (e.device_id === nas.id) {
+        if (nas.platform === "synology_dsm" && e.entity_id.startsWith("update.")) {
+          if (key === "update") out.scalars.update = e.entity_id;
+          else if (!key) homelabSet(out.scalars, "update", e.entity_id);
+          continue;
+        }
         const slot = HOMELAB_REG_SCALARS[key] || (e.entity_id.startsWith("update.") ? "update" : null);
         if (slot) homelabSet(out.scalars, slot, e.entity_id);
         else if (!key && /_temp(?:erature)?(?:_\d+)?$/.test(e.entity_id)) homelabSet(out.scalars, "sys_temp", e.entity_id);

@@ -71,15 +71,25 @@ export const homelabMount = async (target, spec, panel) => {
     const pve = name === "proxmox-panel";
     const tag = pve ? "hl2-proxmox-panel" : `homelab-${name}-view`;
     if (!customElements.get(tag)) customElements.define(tag, mod.View);
+    const instances = field && name !== "reverse-proxy" ? mod.instances(hass) : [];
     const ids = name === "reverse-proxy"
       ? [...new Set(homelabOfPlatform(hass,"reverse_proxy").map(e=>e.device_id).filter(Boolean))]
-      : field ? mod.instances(hass).map(x=>x.value) : [];
+      : instances.map(x=>x.value);
     const kept = new Map([...target.children].filter((v) => v.dataset.liveView).map((v) => [v.dataset.instance, v]));
     const views = (ids.length ? ids : [""]).map((id) => {
       const old = kept.get(id);
-      if (old) return old;
+      const options = name === "nas" && id ? mod.optionsFor(hass, id, panel._inv?.items || []) : {};
+      const config = { ...defaults, ...(id ? {[field]:id} : {}), ...options, illustration:false };
+      if (old) {
+        if (name === "nas" && old._panelConfig !== JSON.stringify(config)) {
+          old.configure(config);
+          old._panelConfig = JSON.stringify(config);
+        }
+        return old;
+      }
       const view = document.createElement(tag);
-      if (!pve) view.configure({ ...defaults, ...(id ? {[field]:id} : {}), illustration:false });
+      if (!pve) view.configure(config);
+      if (name === "nas") view._panelConfig = JSON.stringify(config);
       if (!pve) styleSection(view);
       view.dataset.liveView = name;
       view.dataset.instance = id;

@@ -214,7 +214,20 @@ def _roles(kind: str, entries: Iterable[er.RegistryEntry]) -> dict[str, str]:
     found: dict[str, str] = {}
     taken: set[str] = set()
     base = "guest" if kind.startswith("guest") else kind
-    keyed = [(e.entity_id, e.entity_id.split(".", 1)[0], _key(e)) for e in sorted(entries, key=lambda e: e.entity_id)]
+    ordered = sorted(entries, key=lambda e: e.entity_id)
+    if base == "nas":
+        # Do not advertise a package as a firmware update, even if the DSM entity is disabled.
+        ordered = [e for e in ordered if not (e.platform == "synology_dsm" and e.translation_key == "package_update")]
+        for entry in ordered:
+            if (
+                entry.platform == "synology_dsm"
+                and entry.translation_key == "update"
+                and entry.entity_id.startswith("update.")
+            ):
+                found["update"] = entry.entity_id
+                taken.add(entry.entity_id)
+                break
+    keyed = [(e.entity_id, e.entity_id.split(".", 1)[0], _key(e)) for e in ordered]
     for role, domains, pattern in ROLES.get(base, []):
         if role in found:
             continue

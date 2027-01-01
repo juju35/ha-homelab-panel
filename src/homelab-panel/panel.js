@@ -832,10 +832,19 @@ export class HomelabPanel extends HTMLElement {
       else set.delete(d.src);
       this._save({ sources: [...set] });
     } else if (d.dvhide !== undefined) this._device({ type: "homelab_panel/update_device", item_id: this._dev.sel, hidden: !el.checked });
+    else if (d.dvfold !== undefined) this._device({ type: "homelab_panel/update_device", item_id: this._dev.sel, collapse_disks: el.checked });
     else if (d.dvrole) {
       // An entity that exists, or nothing (back to the one found); anything else is marked and not saved
       const value = el.value.trim();
-      if (value && !this._hass.states[value]) {
+      const entry = this._hass.entities?.[value];
+      const invalid = {
+        community_packages_entity: !value.startsWith("sensor."),
+        arc_loader: !value.startsWith("sensor."),
+        arc_control: !value.startsWith("update.") || entry?.device_id !== this._dev.sel || entry?.translation_key !== "package_update",
+        wake_entity: !/^(button|switch)\./.test(value) || entry?.platform !== "wake_on_lan",
+        online_entity: !value.startsWith("binary_sensor."),
+      };
+      if (value && (!this._hass.states[value] || invalid[d.dvrole])) {
         el.classList.add("bad");
         return;
       }

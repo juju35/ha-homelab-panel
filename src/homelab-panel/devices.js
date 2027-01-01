@@ -27,7 +27,7 @@ export const homelabRoleLabel = (t, role) => t(HOMELAB_ROLE_KEYS[role] || `role_
 export const homelabEditorDevices = (inv) =>
   (inv?.devices || []).filter((d) => !d.parent && HOMELAB_EDIT_ROLES[d.kind]).sort((a, b) => a.name.localeCompare(b.name));
 
-const homelabEdited = (d) => Object.keys(d.chosen || {}).length;
+const homelabEdited = (d) => Object.keys(d.chosen || {}).length + Number(!!d.collapse_disks);
 
 export const homelabDevicesCard = (inv, ui, c) => {
   const { t } = c;
@@ -75,7 +75,12 @@ const homelabEntityList = (hass) => {
 
 const homelabDeviceDetail = (d, c) => {
   const { t } = c;
-  const roles = HOMELAB_EDIT_ROLES[d.kind] || [];
+  const synology = d.kind === "nas" && d.platform === "synology_dsm";
+  const roles = [...(HOMELAB_EDIT_ROLES[d.kind] || [])];
+  if (synology) roles.push("community_packages_entity", "arc_loader", "arc_control", "wake_entity", "online_entity");
+  const fold = d.kind === "nas"
+    ? `<label class="set"><span>${homelabEsc(t("collapse_disks"))}</span><input type="checkbox" data-dvfold ${d.collapse_disks ? "checked" : ""}></label>`
+    : "";
   const fields = roles
     .map((role) => {
       const chosen = d.chosen?.[role] || "";
@@ -90,7 +95,7 @@ const homelabDeviceDetail = (d, c) => {
   const remove = d.added ? `<button class="btn danger" data-dvremove>${homelabEsc(t("dev_remove"))}</button>` : "";
   return `<div class="dhead"><div><b class="dtitle">${homelabEsc(d.name)}</b><div class="k">${homelabEsc(`${t(`kind_${d.kind}`)} · ${how}`)}</div></div>
     <label class="set dshow"><span>${homelabEsc(t("dev_show"))}</span><input type="checkbox" data-dvhide ${d.hidden ? "" : "checked"}></label></div>
-    <div class="dsub">${homelabEsc(t("dev_readings"))}</div><div class="dfields">${fields}</div>
+    ${fold}<div class="dsub">${homelabEsc(t("dev_readings"))}</div><div class="dfields">${fields}</div>
     <div class="dfoot"><span class="k">${homelabEsc(t("dev_hint"))}</span>${remove}</div>`;
 };
 

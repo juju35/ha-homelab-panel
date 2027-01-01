@@ -1,5 +1,11 @@
 const STRINGS = {
   en: {
+    packages: "Packages",
+    package_community: "Community",
+    package_plugins: "Plugins",
+    package_candidate: "Check in DSM",
+    package_skipped: "Skipped",
+    package_progress: "In progress",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -109,6 +115,12 @@ const STRINGS = {
     lang_auto: "Automatic",
   },
   fr: {
+    packages: "Paquets",
+    package_community: "Communauté",
+    package_plugins: "Plugins",
+    package_candidate: "À vérifier dans DSM",
+    package_skipped: "Version ignorée",
+    package_progress: "En cours",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -217,6 +229,12 @@ const STRINGS = {
     lang_auto: "Automatique",
   },
   de: {
+    packages: "Pakete",
+    package_community: "Community",
+    package_plugins: "Plugins",
+    package_candidate: "In DSM prüfen",
+    package_skipped: "Übersprungen",
+    package_progress: "Läuft",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -325,6 +343,12 @@ const STRINGS = {
     lang_auto: "Automatisch",
   },
   es: {
+    packages: "Paquetes",
+    package_community: "Comunidad",
+    package_plugins: "Plugins",
+    package_candidate: "Verificar en DSM",
+    package_skipped: "Omitida",
+    package_progress: "En curso",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -433,6 +457,12 @@ const STRINGS = {
     lang_auto: "Automático",
   },
   sr: {
+    packages: "Пакети",
+    package_community: "Заједница",
+    package_plugins: "Додаци",
+    package_candidate: "Проверите у DSM-у",
+    package_skipped: "Прескочено",
+    package_progress: "У току",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Темп.",
@@ -541,6 +571,12 @@ const STRINGS = {
     lang_auto: "Аутоматски",
   },
   "sr-Latn": {
+    packages: "Paketi",
+    package_community: "Zajednica",
+    package_plugins: "Dodaci",
+    package_candidate: "Proverite u DSM-u",
+    package_skipped: "Preskočeno",
+    package_progress: "U toku",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -649,6 +685,12 @@ const STRINGS = {
     lang_auto: "Automatski",
   },
   it: {
+    packages: "Pacchetti",
+    package_community: "Comunità",
+    package_plugins: "Plugin",
+    package_candidate: "Verifica in DSM",
+    package_skipped: "Ignorata",
+    package_progress: "In corso",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -757,6 +799,12 @@ const STRINGS = {
     lang_auto: "Automatica",
   },
   nl: {
+    packages: "Pakketten",
+    package_community: "Gemeenschap",
+    package_plugins: "Plug-ins",
+    package_candidate: "Controleer in DSM",
+    package_skipped: "Overgeslagen",
+    package_progress: "Bezig",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -865,6 +913,12 @@ const STRINGS = {
     lang_auto: "Automatisch",
   },
   pt: {
+    packages: "Pacotes",
+    package_community: "Comunidade",
+    package_plugins: "Plugins",
+    package_candidate: "Verificar no DSM",
+    package_skipped: "Ignorada",
+    package_progress: "Em curso",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -973,6 +1027,12 @@ const STRINGS = {
     lang_auto: "Automático",
   },
   pl: {
+    packages: "Pakiety",
+    package_community: "Społeczność",
+    package_plugins: "Wtyczki",
+    package_candidate: "Sprawdź w DSM",
+    package_skipped: "Pominięto",
+    package_progress: "W toku",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -1081,6 +1141,12 @@ const STRINGS = {
     lang_auto: "Automatycznie",
   },
   ro: {
+    packages: "Pachete",
+    package_community: "Comunitate",
+    package_plugins: "Pluginuri",
+    package_candidate: "Verifică în DSM",
+    package_skipped: "Omisă",
+    package_progress: "În curs",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -1189,6 +1255,12 @@ const STRINGS = {
     lang_auto: "Automată",
   },
   da: {
+    packages: "Pakker",
+    package_community: "Fællesskab",
+    package_plugins: "Plugins",
+    package_candidate: "Tjek i DSM",
+    package_skipped: "Sprunget over",
+    package_progress: "I gang",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -1297,6 +1369,12 @@ const STRINGS = {
     lang_auto: "Automatisk",
   },
   sv: {
+    packages: "Paket",
+    package_community: "Gemenskap",
+    package_plugins: "Insticksprogram",
+    package_candidate: "Kontrollera i DSM",
+    package_skipped: "Överhoppad",
+    package_progress: "Pågår",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -1405,6 +1483,12 @@ const STRINGS = {
     lang_auto: "Automatiskt",
   },
   bg: {
+    packages: "Пакети",
+    package_community: "Общност",
+    package_plugins: "Плъгини",
+    package_candidate: "Проверете в DSM",
+    package_skipped: "Пропусната",
+    package_progress: "В ход",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Темп.",
@@ -1513,6 +1597,12 @@ const STRINGS = {
     lang_auto: "Автоматично",
   },
   ru: {
+    packages: "Пакеты",
+    package_community: "Сообщество",
+    package_plugins: "Плагины",
+    package_candidate: "Проверьте в DSM",
+    package_skipped: "Пропущено",
+    package_progress: "В процессе",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Темп.",
@@ -1621,6 +1711,12 @@ const STRINGS = {
     lang_auto: "Автоматически",
   },
   uk: {
+    packages: "Пакунки",
+    package_community: "Спільнота",
+    package_plugins: "Плагіни",
+    package_candidate: "Перевірте в DSM",
+    package_skipped: "Пропущено",
+    package_progress: "Виконується",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Темп.",
@@ -1729,6 +1825,12 @@ const STRINGS = {
     lang_auto: "Автоматично",
   },
   hu: {
+    packages: "Csomagok",
+    package_community: "Közösség",
+    package_plugins: "Bővítmények",
+    package_candidate: "Ellenőrzés a DSM-ben",
+    package_skipped: "Kihagyva",
+    package_progress: "Folyamatban",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Hőm.",
@@ -1837,6 +1939,12 @@ const STRINGS = {
     lang_auto: "Automatikus",
   },
   sk: {
+    packages: "Balíky",
+    package_community: "Komunita",
+    package_plugins: "Doplnky",
+    package_candidate: "Overiť v DSM",
+    package_skipped: "Preskočené",
+    package_progress: "Prebieha",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Tepl.",
@@ -1945,6 +2053,12 @@ const STRINGS = {
     lang_auto: "Automaticky",
   },
   cs: {
+    packages: "Balíčky",
+    package_community: "Komunita",
+    package_plugins: "Pluginy",
+    package_candidate: "Ověřit v DSM",
+    package_skipped: "Přeskočeno",
+    package_progress: "Probíhá",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Tepl.",
@@ -2053,6 +2167,12 @@ const STRINGS = {
     lang_auto: "Automaticky",
   },
   sl: {
+    packages: "Paketi",
+    package_community: "Skupnost",
+    package_plugins: "Vtičniki",
+    package_candidate: "Preveri v DSM",
+    package_skipped: "Preskočeno",
+    package_progress: "V teku",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -2161,6 +2281,12 @@ const STRINGS = {
     lang_auto: "Samodejno",
   },
   lv: {
+    packages: "Pakotnes",
+    package_community: "Kopiena",
+    package_plugins: "Spraudņi",
+    package_candidate: "Pārbaudīt DSM",
+    package_skipped: "Izlaists",
+    package_progress: "Notiek",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Temp.",
@@ -2269,6 +2395,12 @@ const STRINGS = {
     lang_auto: "Automātiski",
   },
   el: {
+    packages: "Πακέτα",
+    package_community: "Κοινότητα",
+    package_plugins: "Πρόσθετα",
+    package_candidate: "Έλεγχος στο DSM",
+    package_skipped: "Παραλείφθηκε",
+    package_progress: "Σε εξέλιξη",
     cpu: "CPU",
     ram: "RAM",
     temperature: "Θερμ.",
@@ -2379,6 +2511,7 @@ const STRINGS = {
 };
 
 const ICONS = {
+  packages: "M3 3H11V11H3ZM13 3H21V11H13ZM3 13H11V21H3ZM13 13H21V21H13Z",
   info: "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z",
   chevronRight: "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
   chevronDown: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
@@ -3539,7 +3672,10 @@ const discoverRegistry = (hass, brand, nasId) => {
     } else if (tk in SCALARS_BY_KEY) {
       set(nas.scalars, SCALARS_BY_KEY[tk], id);
     } else if (e.device_id === rootId && id.startsWith("update.")) {
-      set(nas.scalars, "update", id); // Synology DSM update.
+      // A package must never supply the OS update, even if it sorts first.
+      if (brand === "synology" && tk === "package_update") (nas.packages ??= []).push(id);
+      else if (brand === "synology" && tk === "update") nas.scalars.update = id;
+      else if (brand !== "synology" || !tk) set(nas.scalars, "update", id);
     } else if (
       e.device_id === rootId &&
       id.startsWith("button.") &&
@@ -4142,6 +4278,12 @@ class NasBase extends HTMLElement {
 
   // An explicit switch takes priority over auto-discovered buttons.
   _wakeTarget(nas) {
+    // A configured target must still be a registered Wake-on-LAN entity. Never fall back to another device.
+    if (this._config.wake_entity) {
+      const id = this._config.wake_entity;
+      if (!this._wakeEnabled() || !this._usableWakeEntity(id) || this._hass.entities?.[id]?.platform !== "wake_on_lan") return null;
+      return id.startsWith("button.") ? { button: id } : { switch: id };
+    }
     if (!this._wakeEnabled()) return null;
     const selected = this._config.wake_entity;
     if (selected?.startsWith("switch.") && this._usableWakeEntity(selected)) return { switch: selected };
@@ -4186,7 +4328,13 @@ class NasBase extends HTMLElement {
   // An explicit (existing) sensor wins, otherwise a matching Ping sensor is auto-discovered.
   _pingEntity(nas) {
     const requested = this._config.online_entity;
-    if (requested && this._s(requested)) return requested;
+    const sensor = this._s(requested);
+    const entry = this._hass?.entities?.[requested];
+    // Tailscale's control connection can drop while the NAS still answers on the LAN.
+    // Some frontend registries omit translation_key. Never guess from a translated name.
+    const control = entry?.platform === "tailscale" && (entry.translation_key === "connected_to_control"
+      || (!entry.translation_key && sensor?.attributes?.device_class === "connectivity"));
+    if (sensor && !control) return requested;
     return this._autoPing(nas);
   }
 
@@ -4233,6 +4381,7 @@ class NasBase extends HTMLElement {
     const wake = kind === "reboot" && offline && this._hasWake(nas);
     if (kind === "reboot" && offline && !wake) return;
     const action = wake ? "wake" : kind;
+    const target = wake ? this._wakeTarget(nas) : null;
     const id = nas.scalars[kind];
     if (!wake && (!id || this._s(id)?.state === "unavailable")) return;
     this._dialog = {
@@ -4241,7 +4390,13 @@ class NasBase extends HTMLElement {
       title: this._t(action),
       body: this._t(`${action}_confirm`),
       ok: this._t(`${action}_btn`),
-      onOk: () => (wake ? this._wake(nas) : this._press(id)),
+      onOk: () => {
+        const current = discover(this._hass, this._config.nas);
+        if (!nas.nasId || current.nasId !== nas.nasId || (this._powerState(current) === "offline") !== offline) return;
+        if (wake) {
+          if (JSON.stringify(this._wakeTarget(current)) === JSON.stringify(target)) this._wake(current);
+        } else if (current.scalars[kind] === id && this._s(id) && this._s(id).state !== "unavailable") this._press(id);
+      },
     };
     window.addEventListener("keydown", this._onKey);
     this._update();
@@ -4323,6 +4478,7 @@ class NasBase extends HTMLElement {
   }
 
   configure(config) {
+    this._disksOpen = undefined;
     if (!config) throw new Error("Invalid configuration");
     this._config = { ...config };
     // show_title / show_subtitle: the header's title / subtitle, hidden by the stylesheet
@@ -4416,6 +4572,10 @@ class NasBase extends HTMLElement {
       }
     };
     walk(nas.scalars);
+    if (this._infoOpen && nas.brand === "synology") {
+      walk(nas.packages || []);
+      sig.push(h.states[this._config.community_packages_entity], h.states[this._config.arc?.entity], Math.floor(Date.now() / 60000));
+    }
     const ping = this._pingEntity(nas);
     if (ping) sig.push(h.states[ping]);
     const wol = this._wakeTarget(nas);
@@ -4646,6 +4806,11 @@ const FULL_STYLE = `
   .vol .row .grow { min-width: min(64px, 30%); }
   .vol .bar { margin: 4px 0 0; grid-column: 1 / -1; grid-row: 2; }
   .vol .detail { font-size: 11px; color: var(--secondary-text-color); display: flex; justify-content: flex-end; grid-column: 2; grid-row: 1; gap: 8px; }
+  .disk-toggle { width: 100%; min-height: 24px; padding: 0; border: 0; background: none; font-family: inherit; text-align: start; cursor: pointer; }
+  @media (pointer: coarse) { .disk-toggle { min-height: 44px; } }
+  .disk-toggle:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; border-radius: 6px; }
+  .disk-toggle .icon:last-child { margin-left: auto; }
+  .disks[hidden] { display: none; }
   .disks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
   .disk { padding: 6px 8px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); min-width: 0; }
   .disk .top { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
@@ -4669,6 +4834,31 @@ const FULL_STYLE = `
   .info .kv > span { color: var(--secondary-text-color); flex: none; }
   .info .kv > b { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
   .info .kv > b.ok, .info .kv > b.warn, .info .kv > b.crit { color: color-mix(in srgb, var(--c) 40%, var(--primary-text-color, #212121)); }
+  .pkg-toggle, .pkg-row { font: inherit; color: inherit; cursor: pointer; border: 0; text-align: start; }
+  .pkg-toggle { align-items: stretch; grid-column: 1 / -1; }
+  .pkg-toggle .ihead { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .pkg-toggle .icon:last-child { margin-inline-start: auto; }
+  .pkg-toggle .kv { flex-wrap: wrap; gap: 2px 6px; }
+  .info .pkg-toggle .kv > span { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .pkg-count { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 12px; margin-inline-start: auto; }
+  .pkg-count b { font-weight: 500; color: color-mix(in srgb, var(--c, var(--nas-na)) 40%, var(--primary-text-color, #212121)); }
+  .pkg-toggle:hover { box-shadow: inset 0 0 0 1px var(--nas-accent); }
+  .pkg-toggle:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: -2px; }
+  .pkg { grid-column: 1 / -1; font-size: 13px; overflow-wrap: anywhere; }
+  .pkg button { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; width: 100%; padding: 6px 0;
+                font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: start; }
+  .pkg button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: -2px; }
+  .pkg button:hover { background: var(--secondary-background-color); }
+  .pkg-row > span:first-child { flex: 1 1 8em; min-width: 0; }
+  .pkg .chip { max-width: 100%; box-sizing: border-box; white-space: normal; }
+  .pkg small { display: block; color: var(--secondary-text-color); }
+  .pkg .pkg-row + .pkg-row { border-top: 1px solid var(--divider-color, rgba(127,127,127,.25)); }
+  .info .arc { grid-column: 1 / -1; }
+  .info .arc .kv { flex-wrap: wrap; }
+  .info .arc .kv b { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; margin-left: auto; white-space: normal; }
+  .info .arc .st { color: var(--secondary-text-color); }
+  .info .arc .st.ok, .info .arc .st.warn { color: color-mix(in srgb, var(--c) 40%, var(--primary-text-color, #212121)); }
+  .info .arc a { text-decoration: underline; text-underline-offset: 2px; }
   .info .big { font-size: 16px; font-weight: 500; }
   .info a { color: inherit; text-decoration: none; }
   .info a:hover { text-decoration: underline; }
@@ -4695,16 +4885,174 @@ const HOST_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[\da-f]*:[\da-f:]+|(?=[a-z\d-]*[a-z
 
 const RAID_ALERT_KEYS = new Set(["raid_rebuilding", "raid_repairing", "status_problem"]);
 
+// BEGIN shared NAS logic
+
+// juju35/ha-nas-card v1.36.0 · src/packages.js and src/arc.js · see scripts/sync-nas-logic.mjs
+
+/*
+MIT License
+
+Copyright (c) 2026 juju35
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+
+// A community feed supplies candidates only. The NAS, package and installed version
+// always come from Home Assistant's Synology DSM integration.
+
+const packageText = (value) => typeof value === "string" && !NO_VALUE.has(value.trim()) && value.trim() !== "none" ? value.trim() : "";
+const packageVersion = /^\d+(?:[.-]\d+){1,6}$/;
+const dsmVersion = /^\d+(?:\.\d+){1,3}$/;
+
+// Compare decimal components, including the build after a dash. Do not rank
+// pre-releases, arbitrary text, or versions with a different build convention.
+const comparePackage = (a, b) => {
+  const x = a.split(/[.-]/);
+  const y = b.split(/[.-]/);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const diff = (x[i] ?? "0").localeCompare(y[i] ?? "0", "en", { numeric: true });
+    if (diff) return diff;
+  }
+  return 0;
+};
+
+const packageCatalog = (feed, os, now) => {
+  const offers = new Map();
+  if (!feed || NO_VALUE.has(feed.state)) return offers;
+  const { checked_at, packages } = feed.attributes ?? {};
+  if (typeof checked_at !== "string") return offers;
+  const age = now - Date.parse(checked_at);
+  if (!Array.isArray(packages) || !(age >= 0 && age < 3 * 3600000)) return offers;
+  const dsm = packageText(os?.attributes?.installed_version).match(/^(?:DSM\s+)?(\d+\.\d+(?:\.\d+)?)(?:-|$|\s)/i)?.[1];
+  if (!dsm || os.state === "unavailable") return offers;
+  for (const row of packages) {
+    const id = packageText(row?.entity_id);
+    const version = packageText(row?.version);
+    const min = packageText(row?.minimum);
+    const max = row?.maximum ?? "";
+    if (!id.startsWith("update.") || !packageVersion.test(version) || !dsmVersion.test(min)) continue;
+    if (comparePackage(dsm, min) < 0 || (max !== "" && (typeof max !== "string" || !dsmVersion.test(max) || comparePackage(dsm, max) > 0))) continue;
+    // A feed can contain multiple architectures. Do not guess which one to use.
+    offers.set(id, offers.has(id) ? null : version);
+  }
+  return offers;
+};
+
+// A container is named after its image without its registry nor its tag ("ghcr.io/home/app:2.1" → "app").
+const containerName = (title) => title.split("@")[0].split("/").pop().split(":")[0];
+
+// `kinds`: update entity → "plugin" or "container" (Unraid); any other is a Synology package, the only ones the
+// community feed completes. A container has no version to show: a tag that does not move, or an image digest.
+const packageRows = (nas, states, feed, now = Date.now(), kinds = {}) => {
+  const offers = nas.brand === "synology" ? packageCatalog(feed, states[nas.scalars.update], now) : new Map();
+  const rows = [];
+  for (const id of nas.packages ?? []) {
+    const s = states[id];
+    if (!s || s.state === "unavailable") continue;
+    const a = s.attributes ?? {};
+    const kind = kinds[id] ?? "package";
+    const title = packageText(a.title);
+    const full = packageText(a.friendly_name) || id;
+    const name = (kind === "container" ? containerName(title) : title) || full;
+    const installed = packageText(a.installed_version);
+    const native = packageText(a.latest_version);
+    const candidate = offers.get(id);
+    const busy = a.in_progress === true || typeof a.in_progress === "number";
+    const community = !!candidate && !native && s.state !== "on" && !busy && packageVersion.test(installed)
+      && candidate.includes("-") === installed.includes("-");
+    const latest = community ? candidate : native;
+    let status = "unknown";
+    if (busy) status = "package_progress";
+    else if (latest && latest !== installed && latest === a.skipped_version) status = "package_skipped";
+    else if (s.state === "on") status = "update_available";
+    else if (community && comparePackage(latest, installed) > 0) status = "package_candidate";
+    else if (installed && installed === latest) status = "up_to_date";
+    rows.push({ id, name, full, kind, installed, latest, community, status });
+  }
+  // Two containers of the same image are told apart by the names of their entities.
+  const count = new Map();
+  for (const r of rows) count.set(r.name, (count.get(r.name) ?? 0) + 1);
+  for (const r of rows) if (r.kind === "container" && count.get(r.name) > 1) r.name = r.full;
+  return rows.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+};
+
+// Arc is a bootloader. Arc Control is a DSM package with its own releases.
+// User-selected per NAS, never inferred from a Synology model or package name.
+
+const arcVersion = (v) => typeof v === "string" && /^v?\d{1,8}\.\d{1,8}\.\d{1,8}(?:-\d{1,8})?$/.test(v) ? v.replace(/^v/, "") : "";
+
+const arcRows = (nas, states, config, now = Date.now()) => {
+  if (nas.brand !== "synology" || typeof config?.entity !== "string" || !/^sensor\.\w+$/.test(config.entity)) return [];
+  const sample = states[config.entity];
+  const a = sample?.attributes ?? {};
+  const stamp = typeof a.observed_at === "string" ? Date.parse(a.observed_at) : NaN;
+  const age = now - stamp;
+  const fresh = sample?.state !== "unavailable" && age >= 0 && age < 3 * 3600000;
+  // Only accept a native package entity belonging to this NAS.
+  const native = nas.packages?.includes(config.control) && states[config.control];
+  const pkg = native && native.state !== "unavailable" ? native : null;
+  const attrs = pkg?.attributes ?? {};
+  const row = (name, repo, local, remote, control) => {
+    const installed = arcVersion(local);
+    const latest = arcVersion(remote);
+    let status = "unknown";
+    if (control && (attrs.in_progress === true || typeof attrs.in_progress === "number")) status = "package_progress";
+    else if (control && latest && latest !== installed && latest === arcVersion(attrs.skipped_version)) status = "package_skipped";
+    else if (control && pkg?.state === "on") status = "update_available";
+    else if (installed && installed === latest) status = "up_to_date";
+    else if (installed && latest && installed.includes("-") === latest.includes("-")
+      && (control || (!installed.includes("-") && parseInt(installed, 10) < 20 && parseInt(latest, 10) < 20))
+      && comparePackage(latest, installed) > 0) status = "package_candidate";
+    return { name, repo, installed, latest, status };
+  };
+  return [
+    row("Arc Loader", "arc", fresh && sample.state, fresh && a.latest_version, false),
+    row("Arc Control", "arc-control", (fresh && a.package_installed) || attrs.installed_version,
+      attrs.latest_version || (fresh && a.package_latest), true),
+  ];
+};
+
+// END shared NAS logic
+
 class NasView extends NasBase {
   constructor() {
     super();
     // Information section (#122): folded by default, unfolded by its toggle, folded again by a click outside the card
     // (not in a dialog opened from it) and whenever the card leaves the page.
+    this._packagesOpen = false;
+    this.shadowRoot.addEventListener("click", (ev) => {
+      if (this._dialog || !ev.composedPath().some((n) => n.dataset?.action === "packages")) return;
+      this._packagesOpen = !this._packagesOpen;
+      this._update(this._sig);
+      if (ev.detail === 0) this.shadowRoot.querySelector(".pkg-toggle")?.focus({ preventScroll: true });
+    });
     this._infoOpen = false;
     this.shadowRoot.addEventListener("click", (ev) => {
       if (this._dialog || !ev.composedPath().some((n) => n.dataset?.action === "info")) return;
       this._setInfo(!this._infoOpen);
       if (ev.detail === 0) this.shadowRoot.querySelector(".info-toggle")?.focus({ preventScroll: true });
+    });
+    this.shadowRoot.addEventListener("click", (ev) => {
+      if (this._dialog || this._dialogClosedBy === ev || !ev.composedPath().some((n) => n.dataset?.action === "toggle-disks")) return;
+      this._disksOpen = !this._disksExpanded;
+      this._update(this._sig);
+      if (ev.detail === 0) this.shadowRoot.querySelector(".disk-toggle")?.focus({ preventScroll: true });
     });
     this._onInfoOutside = (ev) => {
       if (this._dialogClosedBy === ev) return;
@@ -4720,12 +5068,20 @@ class NasView extends NasBase {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._infoWatch?.off();
+    this._disksOpen = undefined;
+    this._packagesOpen = false;
     this._infoOpen = false;
+  }
+
+  // A local override survives hass updates. Existing dashboards start expanded.
+  get _disksExpanded() {
+    return this._disksOpen ?? (this._config.collapse_disks !== true);
   }
 
   _setInfo(open) {
     if (this._infoOpen === open) return;
     this._infoOpen = open;
+    if (!open) this._packagesOpen = false;
     this._update(this._sig);
   }
 
@@ -4751,6 +5107,45 @@ class NasView extends NasBase {
         ${this._header(nas)}
         <div class="content">${parts.filter(Boolean).join("")}</div>
       </article>`;
+  }
+
+  _packages(nas) {
+    // A separate Ping sensor can be off even when DSM is returning live data.
+    // Rely on each package entity's availability and leave power controls alone.
+    if (!nas.packages?.length || this._config.show_packages === false) return "";
+    const rows = packageRows(nas, this._hass.states, this._s(this._config.community_packages_entity));
+    if (!rows.length) return "";
+    const label = (key) => esc(this._t(key));
+    const order = ["update_available", "package_candidate", "package_progress", "package_skipped", "unknown", "up_to_date"];
+    const summary = [];
+    const tone = (status) => order.indexOf(status) < 2 ? "warn" : status === "up_to_date" ? "ok" : "na";
+    let details = "";
+    const source = (r) => (r.community ? label("package_community") : r.kind === "plugin" ? label("package_plugins") : r.kind === "container" ? "Docker" : "DSM");
+    const sources = [label("package_plugins"), "Docker", "DSM", label("package_community")].filter((x) => rows.some((r) => source(r) === x));
+    for (const title of sources) {
+      const group = rows.filter((r) => source(r) === title);
+      const counts = order.map((status) => {
+        const count = group.filter((r) => r.status === status).length;
+        if (!count || (status === "up_to_date" && count !== group.length)) return "";
+        const cls = tone(status);
+        return `<b class="${cls}">${count === group.length ? "" : count + " · "}${label(status)}</b>`;
+      }).join("");
+      summary.push(`<span class="kv"><span>${title} (${group.length})</span><span class="pkg-count">${counts}</span></span>`);
+    }
+    if (this._packagesOpen) {
+      rows.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+      for (const r of rows) {
+        const next = r.latest && r.latest !== r.installed && r.status !== "unknown" ? " → " + r.latest : "";
+        const cls = tone(r.status);
+        details += `<button type="button" class="pkg-row" data-key="${esc(r.id)}" data-entity="${esc(r.id)}">
+          <span>${esc(r.name)}<small>${source(r)}${r.kind === "container" ? "" : ` · ${esc((r.installed || "—") + next)}`}</small></span><span class="chip ${cls}">${label(r.status)}</span>
+        </button>`;
+      }
+    }
+    const arrow = this._packagesOpen ? ICONS.chevronDown : ICONS.chevronRight;
+    return `<button type="button" class="itile pkg-toggle" data-action="packages" aria-expanded="${this._packagesOpen}">
+      <span class="ihead">${svgIcon(ICONS.packages)}${nas.brand === "synology" ? label("packages") : sources.join(" · ")} (${rows.length})${svgIcon(arrow)}</span>${summary.join("")}
+    </button>${details ? `<div class="itile pkg">${details}</div>` : ""}`;
   }
 
   _gauge(id, label, icon, value, display, cls, hist = null) {
@@ -4903,7 +5298,28 @@ class NasView extends NasBase {
       osRows.push(upd ? kv(this._t("update"), next || upd.text, "warn", upd.id) : kv(this._t("update"), this._t("up_to_date"), "ok", u.entity_id));
     }
     if (osRows.length) tiles.push(tile(ICONS.monitor, m ? m[1] : this._t("system"), osRows.join("")));
+    if (this._infoOpen || !tiles.length) {
+      tiles.push(this._arc(nas, addr?.href));
+      tiles.push(this._packages(nas));
+    }
     return tiles.join("");
+  }
+
+  // Arc Loader and Arc Control (option `arc`): the installed version, the published one when it differs. A newer one is
+  // only to be checked in DSM: its status leads there when the address is known.
+  _arc(nas, href) {
+    const rows = arcRows(nas, this._hass.states, this._config.arc);
+    if (!rows.length) return "";
+    const link = (url, text, title = "") => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${esc(title)}"` : ""}>${text}</a>`;
+    const lines = rows.map(({ name, repo, installed, latest, status }) => {
+      const tone = status === "up_to_date" ? "ok" : ["package_candidate", "update_available"].includes(status) ? "warn" : "";
+      const versions = latest && latest !== installed ? `${installed || "—"} → ${latest}` : installed || "—";
+      const text = esc(this._t(status));
+      return `<div class="kv"><span>${link(`https://github.com/AuxXxilium/${repo}/releases/latest`, esc(name))}</span><b>${esc(versions)}<span class="st ${tone}">${
+        tone === "warn" && href ? link(href, text, this._t("open_nas")) : text
+      }</span></b></div>`;
+    });
+    return `<div class="itile arc"><div class="ihead">${svgIcon(ICONS.cpu)}<span>Arc</span></div>${lines.join("")}</div>`;
   }
 
   // Local address of the NAS: the host of its interface (the card's url, else the device's configuration_url: UGREEN,
@@ -5040,15 +5456,22 @@ class NasView extends NasBase {
   }
 
   _disks(nas) {
+    const open = this._disksExpanded;
+    let alerts = 0, critical = false;
     const items = [];
     const disks = Object.entries(nas.pools).flatMap(([pn, pool]) => Object.entries(pool.disks).map(([dn, d], di) => ({ pn, dn, d, di })));
-    // UGREEN numbers the disks of a pool in the order they joined it: shown by bay, the number of their label.
+    // UGREEN (the only one with a label entity) numbers the disks of a pool in the order they joined it: shown by bay, the
+    // number of their label. Disks set by hand keep their order.
     const bay = ({ d, dn }) => this._text(d.label) || this._t("disk_n").replace("{n}", dn);
-    if (nas.brand === "ugreen") disks.sort((a, b) => naturalOrder(bay(a), bay(b)));
+    if (disks.some(({ d }) => d.label)) disks.sort((a, b) => naturalOrder(bay(a), bay(b)));
     for (const { pn, dn, d, di } of disks) {
       const dno = DEVICE_ID_RE.test(dn) ? String(di + 1) : dn; // Synology keys disks by device id (QNAP by bay, « 0:1 »).
       const health = diskHealth(this._hass, d);
       const temp = temperature(this._s(d.temperature), this._hass);
+      const level = this._level("disk_temperature", temp.c);
+      if (health?.cls === "crit" || level === "crit" || level === "warn") alerts++;
+      if (health?.cls === "crit" || level === "crit") critical = true;
+      if (!open) continue;
       const hours = num(this._s(d.power_on_hours));
       const size = toBytes(this._s(d.size)) ?? attrBytes(this._s(d.usage), UNRAID_SIZE_ATTRS.total); // Unraid: an attribute
       items.push(`<div class="disk clickable" role="button" tabindex="0" data-key="${esc(`${pn}-${dn}`)}" data-entity="${d.temperature || d.status || ""}">
@@ -5057,17 +5480,19 @@ class NasView extends NasBase {
         <div class="model">${esc(this._text(d.model) || d.modelText || "")}</div>
         ${this._diskChecks(d)}
         <div class="meta">
-          <span class="temp ${this._level("disk_temperature", temp.c)}">${temp.text}</span>
+          <span class="temp ${level}">${temp.text}</span>
           <span class="muted">${size !== null ? fmtBytes(size, this._loc()) : ""}${
             hours !== null ? ` · ${Math.round(hours).toLocaleString(this._loc())} ${this._t("hours")}` : ""
           }</span>
         </div>
       </div>`);
     }
-    if (!items.length) return "";
-    return `<div><div class="section-title">${svgIcon(ICONS.disk)}${this._t("disks")}</div><div class="disks">${items.join(
-      ""
-    )}</div></div>`;
+    if (!disks.length) return "";
+    const alert = alerts ? `<span class="chip ${critical ? "crit" : "warn"}">${esc(this._t("status_problem"))} (${alerts})</span>` : "";
+    const id = `disk-details-${this._uid}`;
+    return `<div data-key="disks"><button type="button" class="section-title disk-toggle" data-action="toggle-disks" aria-controls="${id}" aria-expanded="${open}">${svgIcon(
+      ICONS.disk
+    )}${esc(this._t("disks"))} (${disks.length})${alert}${svgIcon(open ? ICONS.chevronDown : ICONS.chevronRight)}</button><div class="disks" id="${id}"${open ? "" : " hidden"}>${items.join("")}</div></div>`;
   }
 
   // Health chips of a drive (#122): what the integration checks (status, bad sectors, remaining life), grey while fine.
@@ -5120,6 +5545,25 @@ const NET_STYLE = `
   @container (max-width: 260px) { .net { grid-template-columns: minmax(0, 1fr); } }
 `;
 
+// Resolve the same root as discover(), including names shared by several NAS devices.
+function optionsFor(hass, value, items) {
+  const nas = discover(hass, value);
+  const item = items.find(row => row.kind === "nas" && row.id === nas.nasId);
+  if (!item) return {};
+  const options = { collapse_disks: !!item.collapse_disks };
+  if (nas.brand !== "synology") return options;
+  const roles = item.entities || {};
+  if (roles.community_packages_entity?.startsWith("sensor.")) options.community_packages_entity = roles.community_packages_entity;
+  if (roles.arc_loader?.startsWith("sensor.")) {
+    options.arc = { entity: roles.arc_loader };
+    if (nas.packages?.includes(roles.arc_control)) options.arc.control = roles.arc_control;
+  }
+  if (roles.online_entity?.startsWith("binary_sensor.")) options.online_entity = roles.online_entity;
+  if (roles.wake_entity && hass.entities?.[roles.wake_entity]?.platform === "wake_on_lan"
+      && /^(button|switch)\./.test(roles.wake_entity)) options.wake_entity = roles.wake_entity;
+  return options;
+}
+
 export const instances = listNas;
 
-export { NasView as View };
+export { NasView as View, optionsFor };

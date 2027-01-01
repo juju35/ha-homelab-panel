@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.0 - 2027-01-01
+
+### Features
+- Storage lists Synology packages with optional community version offers and optional Arc readings. Each NAS can start with disks folded. Synology devices can use a selected Wake-on-LAN button or switch.
+
+### Fixes
+- Keep the DSM firmware separate from package updates, including in the inventory and the overview.
+- Recheck the target and offline status on power confirmation.
+
 ## 3.0.2 - 2026-12-30
 
 ### Performance
