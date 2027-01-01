@@ -2263,6 +2263,38 @@ const SOURCES = {
   },
 };
 
+// SNMP Device (juju35/ha-snmp-device): the sensors of a UPS have no translation key, their name is the same in every
+// language.
+SOURCES.snmp_device = {
+  name: "SNMP Device",
+  logo: "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20256%20256%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%220%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%236E8BFF%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%233D4FD0%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22s%22%20x1=%220%22%20y1=%220%22%20x2=%220%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23fff%22%20stop-opacity=%22.22%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23fff%22%20stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x=%228%22%20y=%228%22%20width=%22240%22%20height=%22240%22%20rx=%2256%22%20fill=%22url(%23g)%22/%3E%3Crect%20x=%228%22%20y=%228%22%20width=%22240%22%20height=%22240%22%20rx=%2256%22%20fill=%22url(%23s)%22/%3E%3Cg%20transform=%22translate(46%2038)%20scale(5.3)%22%20fill=%22%23fff%22%3E%3Cpath%20d=%22M13,18H14A1,1%200%200,1%2015,19H22V21H15A1,1%200%200,1%2014,22H10A1,1%200%200,1%209,21H2V19H9A1,1%200%200,1%2010,18H11V16H8A1,1%200%200,1%207,15V3A1,1%200%200,1%208,2H16A1,1%200%200,1%2017,3V15A1,1%200%200,1%2016,16H13V18M13,6H14V4H13V6M9,4V6H11V4H9M9,8V10H11V8H9M9,12V14H11V12H9Z%22/%3E%3C/g%3E%3Ccircle%20cx=%22196%22%20cy=%22196%22%20r=%2246%22%20fill=%22%23fff%22/%3E%3Ccircle%20cx=%22196%22%20cy=%22196%22%20r=%2239%22%20fill=%22%233D4FD0%22/%3E%3Cg%20transform=%22translate(173%20173)%20scale(1.9)%22%20fill=%22%23fff%22%3E%3Cpath%20d=%22M9,3L5,7H8V14H10V7H13M16,17V10H14V17H11L15,21L19,17H16Z%22/%3E%3C/g%3E%3C/svg%3E",
+  site: "https://github.com/juju35/ha-snmp-device",
+  keys: {},
+  names: {
+    "output source": "status",
+    "battery charge": "battery",
+    "battery runtime": "runtime",
+    load: "load",
+    "output power": "power",
+    "input voltage": "input_voltage",
+    "battery temperature": "battery_temperature",
+  },
+};
+
+// What a UPS feeds its outlets from, as SNMP gives it, in the words read below.
+const SNMP_STATES = {
+  normal: "ONLINE",
+  eco: "ONLINE",
+  "high efficiency": "ONLINE",
+  "energy saver": "ONLINE",
+  standby: "ONLINE",
+  battery: "ON BATTERY",
+  reducer: "TRIM",
+  buck: "TRIM",
+  none: "OFF",
+  sleeping: "OFF",
+};
+
 const DEFAULT_COLLAPSED = [];
 
 const DEFAULTS = { history_days: 30, max_outages: 5, battery_life: 4, low_runtime: 10 };
@@ -2386,7 +2418,8 @@ const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24
 
 const STATES = ["online", "charging", "on_battery", "low_battery", "overload", "bypass", "calibrating", "test", "shutdown", "offline", "unknown"];
 
-const parseStatus = (raw) => {
+const parseStatus = (status) => {
+  const raw = SNMP_STATES[String(status ?? "").toLowerCase()] ?? status;
   const s = ` ${String(raw ?? "").toUpperCase().replace(/[_,;]+/g, " ").replace(/\s+/g, " ").trim()} `;
   const has = (re) => re.test(s);
   const flags = new Set();
@@ -2480,7 +2513,8 @@ const resolve = (hass) => {
     if (!tk && !st) waiting.push(e.entity_id);
     const key =
       (domain === "binary_sensor" ? src.keys[`bs:${tk}`] : tk && !src.keys[`bs:${tk}`] ? src.keys[tk] : undefined) ??
-      (!tk && dc ? src.keys[`dc:${dc}`] : undefined);
+      (!tk && dc ? src.keys[`dc:${dc}`] : undefined) ??
+      (!tk ? src.names?.[String(e.name ?? "").toLowerCase()] : undefined);
     if (!key) continue;
     const item = byDevice.get(e.device_id) || { source: e.platform, entities: {} };
     item.entities[key] ??= e.entity_id;

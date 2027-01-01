@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.0 - 2027-01-01
+
+### Features
+- **SNMP Device** ([ha-snmp-device](https://github.com/juju35/ha-snmp-device)): its NAS and Linux servers are in the Storage tab, with their CPU, memory, temperature, uptime, network, system status (Synology) and hottest disk, which counts in the alerts; its UPS are in the Power tab, with their state, battery, runtime, load and outages. SNMP gives no volumes. Switches, access points and printers are left out, and so is a machine that its own integration already shows at the same address.
+
+### Fixes
+- A UPS testing its battery no longer raises the « on battery » alert of the overview.
+
 ## 3.0.2 - 2026-12-30
 
 ### Performance

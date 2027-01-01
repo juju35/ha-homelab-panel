@@ -16,7 +16,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "No NAS entities found. Is a supported integration (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP or ASUSTOR) installed?",
+    no_nas: "No NAS entities found. Is a supported integration (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP or ASUSTOR) installed?",
     unknown_nas: "NAS not found",
     status_ok: "Normal",
     status_problem: "Warning",
@@ -125,7 +125,7 @@ const STRINGS = {
     hours: "h",
     days: "j",
     minutes: "min",
-    no_nas: "Aucune entité NAS trouvée. Une intégration prise en charge (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ou ASUSTOR) est-elle installée ?",
+    no_nas: "Aucune entité NAS trouvée. Une intégration prise en charge (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP ou ASUSTOR) est-elle installée ?",
     unknown_nas: "NAS introuvable",
     status_ok: "Normal",
     status_problem: "Alerte",
@@ -233,7 +233,7 @@ const STRINGS = {
     hours: "h",
     days: "T",
     minutes: "min",
-    no_nas: "Keine NAS-Entitäten gefunden. Ist eine unterstützte Integration (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP oder ASUSTOR) installiert?",
+    no_nas: "Keine NAS-Entitäten gefunden. Ist eine unterstützte Integration (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP oder ASUSTOR) installiert?",
     unknown_nas: "NAS nicht gefunden",
     status_ok: "Normal",
     status_problem: "Warnung",
@@ -341,7 +341,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "No se han encontrado entidades de NAS. ¿Está instalada una integración compatible (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP o ASUSTOR)?",
+    no_nas: "No se han encontrado entidades de NAS. ¿Está instalada una integración compatible (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP o ASUSTOR)?",
     unknown_nas: "NAS no encontrado",
     status_ok: "Normal",
     status_problem: "Alerta",
@@ -449,7 +449,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Нису пронађени NAS ентитети. Да ли је инсталирана подржана интеграција (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP или ASUSTOR)?",
+    no_nas: "Нису пронађени NAS ентитети. Да ли је инсталирана подржана интеграција (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP или ASUSTOR)?",
     unknown_nas: "NAS није пронађен",
     status_ok: "Нормално",
     status_problem: "Упозорење",
@@ -557,7 +557,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nisu pronađeni NAS entiteti. Da li je instalirana podržana integracija (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ili ASUSTOR)?",
+    no_nas: "Nisu pronađeni NAS entiteti. Da li je instalirana podržana integracija (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP ili ASUSTOR)?",
     unknown_nas: "NAS nije pronađen",
     status_ok: "Normalno",
     status_problem: "Upozorenje",
@@ -665,7 +665,7 @@ const STRINGS = {
     hours: "h",
     days: "g",
     minutes: "min",
-    no_nas: "Nessuna entità NAS trovata. È installata un'integrazione supportata (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP o ASUSTOR)?",
+    no_nas: "Nessuna entità NAS trovata. È installata un'integrazione supportata (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP o ASUSTOR)?",
     unknown_nas: "NAS non trovato",
     status_ok: "Normale",
     status_problem: "Avviso",
@@ -773,7 +773,7 @@ const STRINGS = {
     hours: "u",
     days: "d",
     minutes: "min",
-    no_nas: "Geen NAS-entiteiten gevonden. Is een ondersteunde integratie (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP of ASUSTOR) geïnstalleerd?",
+    no_nas: "Geen NAS-entiteiten gevonden. Is een ondersteunde integratie (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP of ASUSTOR) geïnstalleerd?",
     unknown_nas: "NAS niet gevonden",
     status_ok: "Normaal",
     status_problem: "Waarschuwing",
@@ -881,7 +881,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nenhuma entidade de NAS encontrada. Está instalada uma integração suportada (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ou ASUSTOR)?",
+    no_nas: "Nenhuma entidade de NAS encontrada. Está instalada uma integração suportada (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP ou ASUSTOR)?",
     unknown_nas: "NAS não encontrado",
     status_ok: "Normal",
     status_problem: "Aviso",
@@ -989,7 +989,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nie znaleziono encji NAS. Czy zainstalowano obsługiwaną integrację (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP lub ASUSTOR)?",
+    no_nas: "Nie znaleziono encji NAS. Czy zainstalowano obsługiwaną integrację (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP lub ASUSTOR)?",
     unknown_nas: "Nie znaleziono NAS",
     status_ok: "Normalny",
     status_problem: "Ostrzeżenie",
@@ -1097,7 +1097,7 @@ const STRINGS = {
     hours: "h",
     days: "z",
     minutes: "min",
-    no_nas: "Nu s-au găsit entități NAS. Este instalată o integrare compatibilă (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP sau ASUSTOR)?",
+    no_nas: "Nu s-au găsit entități NAS. Este instalată o integrare compatibilă (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP sau ASUSTOR)?",
     unknown_nas: "NAS negăsit",
     status_ok: "Normal",
     status_problem: "Avertisment",
@@ -1205,7 +1205,7 @@ const STRINGS = {
     hours: "t",
     days: "d",
     minutes: "min",
-    no_nas: "Ingen NAS-enheder fundet. Er en understøttet integration (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP eller ASUSTOR) installeret?",
+    no_nas: "Ingen NAS-enheder fundet. Er en understøttet integration (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP eller ASUSTOR) installeret?",
     unknown_nas: "NAS ikke fundet",
     status_ok: "Normal",
     status_problem: "Advarsel",
@@ -1313,7 +1313,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Inga NAS-entiteter hittades. Är en integration som stöds (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP eller ASUSTOR) installerad?",
+    no_nas: "Inga NAS-entiteter hittades. Är en integration som stöds (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP eller ASUSTOR) installerad?",
     unknown_nas: "NAS hittades inte",
     status_ok: "Normal",
     status_problem: "Varning",
@@ -1421,7 +1421,7 @@ const STRINGS = {
     hours: "ч",
     days: "д",
     minutes: "мин",
-    no_nas: "Не са намерени NAS обекти. Инсталирана ли е поддържана интеграция (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP или ASUSTOR)?",
+    no_nas: "Не са намерени NAS обекти. Инсталирана ли е поддържана интеграция (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP или ASUSTOR)?",
     unknown_nas: "NAS не е намерен",
     status_ok: "Нормално",
     status_problem: "Предупреждение",
@@ -1529,7 +1529,7 @@ const STRINGS = {
     hours: "ч",
     days: "д",
     minutes: "мин",
-    no_nas: "Объекты NAS не найдены. Установлена ли поддерживаемая интеграция (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP или ASUSTOR)?",
+    no_nas: "Объекты NAS не найдены. Установлена ли поддерживаемая интеграция (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP или ASUSTOR)?",
     unknown_nas: "NAS не найден",
     status_ok: "Норма",
     status_problem: "Предупреждение",
@@ -1637,7 +1637,7 @@ const STRINGS = {
     hours: "год",
     days: "д",
     minutes: "хв",
-    no_nas: "Об'єкти NAS не знайдено. Чи встановлено підтримувану інтеграцію (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP або ASUSTOR)?",
+    no_nas: "Об'єкти NAS не знайдено. Чи встановлено підтримувану інтеграцію (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP або ASUSTOR)?",
     unknown_nas: "NAS не знайдено",
     status_ok: "Норма",
     status_problem: "Попередження",
@@ -1745,7 +1745,7 @@ const STRINGS = {
     hours: "ó",
     days: "n",
     minutes: "p",
-    no_nas: "Nem található NAS-entitás. Telepítve van egy támogatott integráció (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP vagy ASUSTOR)?",
+    no_nas: "Nem található NAS-entitás. Telepítve van egy támogatott integráció (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP vagy ASUSTOR)?",
     unknown_nas: "A NAS nem található",
     status_ok: "Normál",
     status_problem: "Figyelmeztetés",
@@ -1853,7 +1853,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nenašli sa žiadne entity NAS. Je nainštalovaná podporovaná integrácia (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP alebo ASUSTOR)?",
+    no_nas: "Nenašli sa žiadne entity NAS. Je nainštalovaná podporovaná integrácia (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP alebo ASUSTOR)?",
     unknown_nas: "NAS sa nenašiel",
     status_ok: "Normálny",
     status_problem: "Upozornenie",
@@ -1961,7 +1961,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Nebyly nalezeny žádné entity NAS. Je nainstalována podporovaná integrace (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP nebo ASUSTOR)?",
+    no_nas: "Nebyly nalezeny žádné entity NAS. Je nainstalována podporovaná integrace (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP nebo ASUSTOR)?",
     unknown_nas: "NAS nenalezen",
     status_ok: "Normální",
     status_problem: "Varování",
@@ -2069,7 +2069,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Ni najdenih entitet NAS. Ali je nameščena podprta integracija (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ali ASUSTOR)?",
+    no_nas: "Ni najdenih entitet NAS. Ali je nameščena podprta integracija (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP ali ASUSTOR)?",
     unknown_nas: "NAS ni najden",
     status_ok: "Normalno",
     status_problem: "Opozorilo",
@@ -2177,7 +2177,7 @@ const STRINGS = {
     hours: "h",
     days: "d",
     minutes: "min",
-    no_nas: "Netika atrastas NAS entītijas. Vai ir instalēta atbalstīta integrācija (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP vai ASUSTOR)?",
+    no_nas: "Netika atrastas NAS entītijas. Vai ir instalēta atbalstīta integrācija (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP vai ASUSTOR)?",
     unknown_nas: "NAS nav atrasts",
     status_ok: "Normāls",
     status_problem: "Brīdinājums",
@@ -2285,7 +2285,7 @@ const STRINGS = {
     hours: "ώρ.",
     days: "ημ.",
     minutes: "λεπ.",
-    no_nas: "Δεν βρέθηκαν οντότητες NAS. Είναι εγκατεστημένη μια υποστηριζόμενη ενσωμάτωση (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, QNAP ή ASUSTOR);",
+    no_nas: "Δεν βρέθηκαν οντότητες NAS. Είναι εγκατεστημένη μια υποστηριζόμενη ενσωμάτωση (UGREEN NAS, Synology DSM, OpenMediaVault, Glances, SNMP Device, QNAP ή ASUSTOR);",
     unknown_nas: "Το NAS δεν βρέθηκε",
     status_ok: "Κανονικό",
     status_problem: "Προειδοποίηση",
@@ -2644,6 +2644,7 @@ const PALETTES = {
   // Unraid runs on any hardware: a dark home-server tower with Unraid's orange strip.
   omv: { top: "#374659", bottom: "#101823", front: "#172333", tray: "#243348", handle: "#425972", mark: "#98bbd9", accent: "#48b2ed" },
   // Glances runs on any hardware: a neutral dark tower with Glances' green strip.
+  snmp: { top: "#3e4250", bottom: "#14161d", front: "#12141a", tray: "#21242e", handle: "#393e4c", mark: "#7f8596", accent: "#6e8bff" },
   glances: { top: "#3d4340", bottom: "#141816", front: "#121614", tray: "#212724", handle: "#3a433e", mark: "#7f8a84", accent: "#57cb6a" },
   unraid: { top: "#3a3c40", bottom: "#151618", front: "#121315", tray: "#212326", handle: "#383b40", mark: "#7a7e84", accent: "#f15a2c" },
 };
@@ -2838,6 +2839,7 @@ const nasSvg = (model, brand) => {
   const b = (/^FS\d/.test(m) && brand === "asustor" ? "asustor" : brandOfModel(m)) || brand || "ugreen";
   if (b === "asustor") return asustorSvg(m);
   if (b === "omv") return towerSvg(4, PALETTES.omv);
+  if (b === "snmp") return towerSvg(4, PALETTES.snmp);
   if (b === "glances") return towerSvg(4, PALETTES.glances);
   if (UNRAID_BRANDS.has(b)) return towerSvg(6, PALETTES.unraid);
   if (b === "synology") return /^RS/.test(m) ? rackSvg(synoRackBays(m), PALETTES.synology) : towerSvg(synoBays(m), PALETTES.synology);
@@ -2852,7 +2854,10 @@ const nasSvg = (model, brand) => {
 const nasPicture = (image, model, brand) =>
   /^(https?:|\/|data:)/.test(image || "") ? image : `data:image/svg+xml,${encodeURIComponent(nasSvg(image || model, brand))}`;
 
-const BRAND_NAMES = { ugreen: "UGREEN", synology: "Synology", qnap: "QNAP", asustor: "ASUSTOR", unraid: "Unraid", unraid_agent: "Unraid", omv: "OpenMediaVault", glances: "Glances" };
+const BRAND_NAMES = { ugreen: "UGREEN", synology: "Synology", qnap: "QNAP", asustor: "ASUSTOR", unraid: "Unraid", unraid_agent: "Unraid", omv: "OpenMediaVault", glances: "Glances", snmp: "SNMP Device" };
+
+// The maker that SNMP Device tells, else the brand of the integration.
+const lookOf = (nas) => nas.maker || nas.brand;
 
 const BRAND_SITES = {
   ugreen: "https://nas.ugreen.com",
@@ -2861,6 +2866,7 @@ const BRAND_SITES = {
   asustor: "https://www.asustor.com",
   omv: "https://www.openmediavault.org",
   glances: "https://nicolargo.github.io/glances/",
+  snmp: "https://github.com/juju35/ha-snmp-device",
   unraid: "https://unraid.net",
   unraid_agent: "https://unraid.net",
 };
@@ -2889,6 +2895,8 @@ BRAND_LOGOS.unraid_agent = BRAND_LOGOS.unraid;
 // Dashboard Icons (images/openmediavault.svg).
 BRAND_LOGOS.omv = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20xml%3Aspace%3D%22preserve%22%20id%3D%22svg4578%22%20x%3D%220%22%20y%3D%220%22%20version%3D%221.1%22%20viewBox%3D%220%20-0.05%20512%20512%22%3E%3Cstyle%3E.st2%7Bfill%3A%23fff%7D%3C%2Fstyle%3E%3Cg%20id%3D%22layer1%22%20transform%3D%22translate%28-130.696%20-505.148%29%22%3E%3Cpath%20d%3D%22M631.2%201017.1h-489c-6.4%200-11.5-5.1-11.5-11.5v-489c0-6.4%205.1-11.5%2011.5-11.5h489c6.4%200%2011.5%205.1%2011.5%2011.5v489c0%206.4-5.2%2011.5-11.5%2011.5%22%20style%3D%22fill%3A%235dacdf%22%2F%3E%3Cg%20id%3D%22g4145%22%3E%3Cpath%20id%3D%22rect3772-1-2-9-1-9%22%20d%3D%22M187.7%20573.5h398c4.1%200%207.4%203.3%207.4%207.4v360.4c0%204.1-3.3%207.4-7.4%207.4h-398c-4.1%200-7.4-3.3-7.4-7.4V581c0-4.1%203.3-7.5%207.4-7.5z%22%20style%3D%22fill%3Anone%3Bstroke%3A%23fff%3Bstroke-width%3A4.7859%22%2F%3E%3Cg%20id%3D%22g4372%22%20transform%3D%22translate%28-228.617%20-1077.89%29scale%282.34953%29%22%3E%3Cpath%20id%3D%22path23-4-1-6-9-0%22%20d%3D%22M197%20724.4c-1.5%200-2.8%201.1-2.8%202.6v28.3c0%201.4%201.2%202.6%202.8%202.6h129.8c1.5%200%202.8-1.2%202.8-2.6V727c0-1.4-1.2-2.6-2.8-2.6zm15.8%206.8c5.5%200%209.9%204.5%209.9%209.9%200%205.5-4.5%209.9-9.9%209.9-5.5%200-9.9-4.5-9.9-9.9-.1-5.5%204.4-9.9%209.9-9.9m0%204.7c-2.9%200-5.2%202.3-5.2%205.2s2.3%205.2%205.2%205.2%205.2-2.3%205.2-5.2-2.4-5.2-5.2-5.2%22%20class%3D%22st2%22%2F%3E%3Cpath%20id%3D%22path23-4-1-8-7-5%22%20d%3D%22M197%20766c-1.5%200-2.8%201.1-2.8%202.6v28.3c0%201.4%201.2%202.6%202.8%202.6h129.8c1.5%200%202.8-1.2%202.8-2.6v-28.3c0-1.4-1.2-2.6-2.8-2.6zm15.8%206.8c5.5%200%209.9%204.5%209.9%209.9%200%205.5-4.5%209.9-9.9%209.9-5.5%200-9.9-4.5-9.9-9.9-.1-5.5%204.4-9.9%209.9-9.9m0%204.7c-2.9%200-5.2%202.3-5.2%205.2s2.3%205.2%205.2%205.2%205.2-2.3%205.2-5.2c0-2.8-2.4-5.2-5.2-5.2%22%20class%3D%22st2%22%2F%3E%3Cpath%20id%3D%22path23-4-1-8-3-8-73%22%20d%3D%22M197%20807.6c-1.5%200-2.8%201.1-2.8%202.6v28.3c0%201.4%201.2%202.6%202.8%202.6h129.8c1.5%200%202.8-1.2%202.8-2.6v-28.3c0-1.4-1.2-2.6-2.8-2.6zm15.8%206.8c5.5%200%209.9%204.5%209.9%209.9%200%205.5-4.5%209.9-9.9%209.9-5.5%200-9.9-4.5-9.9-9.9-.1-5.5%204.4-9.9%209.9-9.9m0%204.7c-2.9%200-5.2%202.3-5.2%205.2s2.3%205.2%205.2%205.2%205.2-2.3%205.2-5.2c0-2.8-2.4-5.2-5.2-5.2%22%20class%3D%22st2%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E";
 BRAND_LOGOS.glances = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20xml:space=%22preserve%22%20id=%22Layer_1%22%20x=%220%22%20y=%220%22%20version=%221.1%22%20viewBox=%2224.6%201.3%20462.81%20509.4%22%3E%3Cstyle%3E.st0%7Bfill-rule:evenodd;clip-rule:evenodd;fill:%2357cb6a%7D%3C/style%3E%3Cpath%20d=%22M279.4%2061.9c-47.8%200-91.5%2017.3-125.4%2045.9l-39.2-46.3C159.3%2024%20216.7%201.3%20279.4%201.3S399.6%2024%20444%2061.5l-39.2%2046.3C371%2079.1%20327.2%2061.9%20279.4%2061.9%22%20class=%22st0%22/%3E%3Cpath%20d=%22M81.1%20270.6c9.8-32.1%2025.6-60.6%2047.6-85.6-5.3.7-10.5%202.2-15.5%204.5-.3-.2-.5-.3-.7-.5s-.5-.3-.7-.5c18.6-27.8%2042-50.6%2070.1-68.6-16.9-28.2-25.5-58.7-26-91.6%2038.4%206.2%2070.8%2023.4%2097.1%2051.6%2046.8%208.1%2089.2%2026.2%20127.2%2054.1%209.4%206.7%2016.6%2015.2%2021.5%2025.5q3.3%2012%206%2024c3.3%207.3%208.2%2013.5%2014.5%2018.5q12.3%2010.8%2027%2018%2018.6%205.85%2038.1%207.5c.7%209.9-1.9%2018.9-7.5%2027-21.2%2015.9-45.1%2022.1-71.6%2018.5-21.9-3.8-43.8-7.6-65.6-11.5-16.8.5-26.5%209.1-29.1%2026-1.6%2014.1%201.4%2027.1%209%2039.1%203.8%205.9%207.8%2011.5%2012%2017%2011.7%2013.2%2024.3%2025.6%2037.6%2037.1-6.8%201.9-13.8%203.1-21%203.5%207.4%204.4%2016.3%2010%2025.5%2015.8%2015.7%209.9%2032.5%2020.6%2045.6%2027.2-54.3%2031.5-113%2065.4-234.4%2019.6-52.1-19.7-92.4-55.2-106.6-91.8-12.5-31.6-9.9-52.4-.1-84.4m239.4-98.5c24.7%2014.2%2053.2%2011%2053.2%2011s-10.1-28.7-34.7-42.9-54.5-8.6-54.5-8.6%2011.4%2026.2%2036%2040.5%22%20style=%22fill-rule:evenodd;clip-rule:evenodd;fill:%23080808%22/%3E%3Cpath%20d=%22M324%20363.6c-5.7-.3-11.4-.8-17-1.5%2020.8%2015.9%2036.8%2035.6%2048.1%2059.1-4.8-1.6-9.8-2.8-15-3.5%204%209.6%208%2019.3%2012%2029-65.9%2019.2-127.1%209.5-183.7-29-.7-5.7-.7-11.3%200-17%201.3-12.1%203-24.1%205-36.1-9.9%2011.9-17.2%2025.2-22%2040.1l-6.5-6.5c2.9-21.6%209.5-42%2020-61.1-2.3.4-4.6.4-7%200%201.2.9%201.2%201.7%200%202.5-4.7%203.3-9.4%206.7-14%2010%2013.2-28.7%2032.2-52.9%2057.1-72.6%206.9-4.6%2014.3-8.5%2022-11.5%202.1%2013.4%205.6%2026.4%2010.5%2039.1.6%201.6%201.6%203%203%204%209.7-18.2%2021.6-34.9%2035.5-50.1l-1-1c-11.5%206.3-21.7%2014.3-30.5%2024-4-11-6.3-22.4-7-34-.4-.9-1.1-1.6-2-2-15.7%205.5-30.3%2012.8-44.1%2022q8.4-27.15%2025.5-50.1c-1.9-1.1-3.9-1.3-6-.5-6.3%201.9-12.7%203.8-19%205.5v-1c18.5-21.6%2041.8-35%2070.1-40.1-7.5-3.3-15.1-6.2-23-8.5q30.75-.3%2059.1%2012c26%2013%2051.3%2027%2076.1%2042.1%2026.4%2015.4%2054.7%2021.7%2085.1%2019%205.7-2.8%2010.7-2%2015%202.5-17%2013.6-36.3%2018.8-58.1%2015.5-17.8-3.2-35.5-6.8-53.1-11-42.5-9.2-62.7%207.9-60.6%2051.6%201.1%2010.4%203.8%2020.4%208%2030%205.4%2010.1%2011.2%2019.8%2017.5%2029.1M216.9%2075.2c-8.8-4.6-17.8-8.9-27-13l-1%201c4.4%206.9%208.4%2014.1%2012%2021.5-3.6-1-6.9-2.9-10-5.5l-1%201c1.5%206.7%202.8%2013.3%204%2020-11.4-15.6-19.1-32.9-23-52.1%2017.8%204.9%2033.2%2013.9%2046%2027.1%22%20style=%22fill-rule:evenodd;clip-rule:evenodd;opacity:.976;fill:%23383838%22/%3E%3Cpath%20d=%22M154.1%20107.8C112%20143.5%2085.3%20196.6%2085.3%20256c0%20107.2%2086.9%20194.1%20194.1%20194.1%2040.1%200%2077.2-12.1%20108.1-32.9V311.5h60.6v135.9l-11.6%209.1c-43.3%2034-97.9%2054.2-157.2%2054.2-140.7%200-254.7-114-254.7-254.7%200-78%2035.1-147.8%2090.2-194.5z%22%20class=%22st0%22/%3E%3Cpath%20d=%22M326.1%20168.1v-17.2c-.4.4-1%20.8-1.7%201.3-.6.4-1.3.8-2%201.1s-1.4.7-2.1%201-1.3.5-1.8.7v-5.1c.6-.2%201.3-.6%202-1.1.8-.5%201.5-1%202.3-1.5.7-.6%201.4-1.1%202-1.6q.9-.75%201.2-1.2h5.6v23.7h-5.5z%22%20style=%22fill:%2357cb6a%22/%3E%3C/svg%3E";
+
+BRAND_LOGOS.snmp = "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20256%20256%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%220%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%236E8BFF%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%233D4FD0%22/%3E%3C/linearGradient%3E%3ClinearGradient%20id=%22s%22%20x1=%220%22%20y1=%220%22%20x2=%220%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23fff%22%20stop-opacity=%22.22%22/%3E%3Cstop%20offset=%22.5%22%20stop-color=%22%23fff%22%20stop-opacity=%220%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20x=%228%22%20y=%228%22%20width=%22240%22%20height=%22240%22%20rx=%2256%22%20fill=%22url(%23g)%22/%3E%3Crect%20x=%228%22%20y=%228%22%20width=%22240%22%20height=%22240%22%20rx=%2256%22%20fill=%22url(%23s)%22/%3E%3Cg%20transform=%22translate(46%2038)%20scale(5.3)%22%20fill=%22%23fff%22%3E%3Cpath%20d=%22M13,18H14A1,1%200%200,1%2015,19H22V21H15A1,1%200%200,1%2014,22H10A1,1%200%200,1%209,21H2V19H9A1,1%200%200,1%2010,18H11V16H8A1,1%200%200,1%207,15V3A1,1%200%200,1%208,2H16A1,1%200%200,1%2017,3V15A1,1%200%200,1%2016,16H13V18M13,6H14V4H13V6M9,4V6H11V4H9M9,8V10H11V8H9M9,12V14H11V12H9Z%22/%3E%3C/g%3E%3Ccircle%20cx=%22196%22%20cy=%22196%22%20r=%2246%22%20fill=%22%23fff%22/%3E%3Ccircle%20cx=%22196%22%20cy=%22196%22%20r=%2239%22%20fill=%22%233D4FD0%22/%3E%3Cg%20transform=%22translate(173%20173)%20scale(1.9)%22%20fill=%22%23fff%22%3E%3Cpath%20d=%22M9,3L5,7H8V14H10V7H13M16,17V10H14V17H11L15,21L19,17H16Z%22/%3E%3C/g%3E%3C/svg%3E";
 
 const UGREEN_LOGO = `<svg viewBox="31.54 11.44 86.93 129.63"><defs><linearGradient id="ug-logo" x1="75" y1="10.18" x2="75" y2="137.54" gradientUnits="userSpaceOnUse">
   <stop offset="0" stop-color="#02f2a6"/><stop offset="1" stop-color="#001509"/></linearGradient></defs>
@@ -3125,7 +3133,7 @@ const offlineUgreen = (hass, nasId) => {
   return offline ? nas : null;
 };
 
-const REGISTRY_PLATFORMS = { synology: "synology_dsm", qnap: "qnap", asustor: "asustor", unraid: "unraid", unraid_agent: "unraid_management_agent", omv: "omv", glances: "glances" };
+const REGISTRY_PLATFORMS = { synology: "synology_dsm", qnap: "qnap", asustor: "asustor", unraid: "unraid", unraid_agent: "unraid_management_agent", omv: "omv", glances: "glances", snmp: "snmp_device" };
 
 const UNRAID_BRANDS = new Set(["unraid", "unraid_agent"]);
 
@@ -3320,6 +3328,7 @@ const registryRoots = (hass, brand) => {
   const byRoot = new Map();
   if (hass.entities && hass.devices) {
     if (brand === "omv") omvRoots(hass, byRoot);
+    else if (brand === SNMP_BRAND) snmpRoots(hass, byRoot);
     else for (const [id, e] of Object.entries(hass.entities)) {
       if (e?.platform !== REGISTRY_PLATFORMS[brand] || !e.device_id) continue;
       const root = rootDevice(hass, e.device_id, REGISTRY_PLATFORMS[brand]);
@@ -3437,6 +3446,74 @@ const mapGlances = (hass, nas, ids) => {
   }
 };
 
+// SNMP Device (juju35/ha-snmp-device): a NAS or a Linux server read over SNMP, as in ha-nas-card.
+const SNMP_BRAND = "snmp";
+const SNMP_SCALARS = { cpu: "cpu_usage", memory: "ram_usage", last_restart: "boot", uptime: "runtime", online: "online" };
+const SNMP_NAMES = { "cpu usage": "cpu_usage", "memory usage": "ram_usage", temperature: "sys_temp", "cpu temperature": "cpu_temp", "dsm update": "update" };
+const SNMP_MAKERS = { synology: "synology", qnap: "qnap", ugreen: "ugreen", asustor: "asustor" };
+const SNMP_PHYSICAL_NET = /^(?:bond\d+|(?:ovs_)?eth\d+|en[opsx]\w+|br\d+|port \d+|wl\w+)$/i;
+const SNMP_VIRTUAL_NET = /^(?:lo$|docker|veth|br-|virbr|vnet|vmbr|tap|tun|wg|zt|tailscale|sit|ip6)/i;
+// A machine named by its system: "Linux nas 6.1.0-18-amd64 #1 SMP…"
+const SNMP_LINUX = /^Linux\b(?:\s+\S+\s+(\d[^\s#]*))?/;
+
+const snmpName = (id, e) => String(e.name || id.split(".")[1].replace(/_/g, " ")).trim();
+
+/** The brand of a NAS from what the device says of itself; null for another machine. */
+const snmpMaker = (dev) => {
+  const maker = String(dev?.manufacturer || "").toLowerCase();
+  return Object.entries(SNMP_MAKERS).find(([name]) => maker.includes(name))?.[1] ?? brandOfModel(String(dev?.model || "").toUpperCase().replace(/\s+/g, ""));
+};
+
+/** Whether a device is a NAS, or a Linux server: not a switch, an access point, a UPS… */
+const isSnmpNas = (dev, entries) => {
+  const names = entries.map(([id, e]) => snmpName(id, e).toLowerCase());
+  if (names.some((n) => /^(?:battery|poe) /.test(n)) || entries.filter(([, e]) => e.translation_key === "link" && /^port \d+$/i.test(e.name || "")).length > 4) return false;
+  if (snmpMaker(dev) || names.includes("hottest disk")) return true;
+  return SNMP_LINUX.test(dev?.model || "") && entries.some(([, e]) => e.translation_key === "cpu" || e.translation_key === "memory");
+};
+
+/** The NAS of the integration: device id → entity ids. */
+const snmpRoots = (hass, byRoot) => {
+  const devices = new Map();
+  for (const [id, e] of Object.entries(hass.entities)) {
+    if (e?.platform !== "snmp_device" || !hass.devices[e.device_id]) continue;
+    if (!devices.has(e.device_id)) devices.set(e.device_id, []);
+    devices.get(e.device_id).push([id, e]);
+  }
+  for (const [deviceId, entries] of devices) if (isSnmpNas(hass.devices[deviceId], entries)) byRoot.set(deviceId, entries.map(([id]) => id));
+};
+
+/** Fill `nas` from the entities (sorted ids) of one device. */
+const mapSnmp = (hass, nas, ids) => {
+  const dev = hass.devices[nas.nasId];
+  nas.maker = snmpMaker(dev);
+  const linux = SNMP_LINUX.exec(dev.model || "");
+  if (linux) nas.info.model = ["Linux", linux[1]].filter(Boolean).join(" ");
+  const pool = (nas.pools[1] = { volumes: {}, disks: {} });
+  const rates = {};
+  let health = null;
+  for (const id of ids) {
+    const e = hass.entities[id];
+    const name = snmpName(id, e);
+    const key = name.toLowerCase();
+    if (Object.hasOwn(SNMP_SCALARS, e.translation_key)) set(nas.scalars, SNMP_SCALARS[e.translation_key], id);
+    else if (e.translation_key === "received_rate" || e.translation_key === "sent_rate") {
+      const net = name.replace(/ (?:receive|send) rate$/i, "");
+      (rates[net] ??= {})[e.translation_key === "sent_rate" ? "lan_up" : "lan_down"] = id;
+    } else if (e.translation_key) continue;
+    else if (Object.hasOwn(SNMP_NAMES, key)) set(nas.scalars, SNMP_NAMES[key], id);
+    else if (key === "system status") health = id;
+    else if (key === "hottest disk") pool.disks.hottest = { labelText: name, temperature: id, hottest: true };
+    else if (/^fan(?: \d+)?$/.test(key)) nas.fans[Object.keys(nas.fans).length + 1] = id;
+  }
+  // What a Synology says of itself, else whether the machine answers.
+  const status = health ?? nas.scalars.online;
+  if (status) nas.scalars.server_status = status;
+  const nets = Object.keys(rates).sort(naturalOrder);
+  const net = nets.find((n) => SNMP_PHYSICAL_NET.test(n)) ?? nets.find((n) => !SNMP_VIRTUAL_NET.test(n));
+  if (net) Object.assign(nas.scalars, rates[net]);
+};
+
 const discoverRegistry = (hass, brand, nasId) => {
   const cache = registryCache(hass);
   const key = `${brand}\n${nasId || ""}`;
@@ -3463,6 +3540,11 @@ const discoverRegistry = (hass, brand, nasId) => {
   if (brand === "glances") {
     nas.pools[1] = { volumes: {}, disks: {} };
     mapGlances(hass, nas, byRoot.get(rootId));
+    cache.set(key, nas);
+    return nas;
+  }
+  if (brand === SNMP_BRAND) {
+    mapSnmp(hass, nas, byRoot.get(rootId));
     cache.set(key, nas);
     return nas;
   }
@@ -4197,6 +4279,8 @@ class NasBase extends HTMLElement {
     if (state === "on") return "online";
     if (state === "off") return "offline";
     const sc = nas.scalars;
+    const answers = this._s(sc.online)?.state;
+    if (answers === "on" || answers === "off") return answers === "on" ? "online" : "offline";
     const monitored = ["cpu_usage", "ram_usage", "sys_temp", "cpu_temp", "runtime", "boot", "lan_up", "lan_down", "server_status"]
       .map((key) => this._s(sc[key]))
       .filter(Boolean);
@@ -4303,7 +4387,7 @@ class NasBase extends HTMLElement {
   // brings, for the update chip.
   _updateInfo(nas) {
     const u = this._s(nas.scalars.update);
-    if (!u || !/^(on|true)$/i.test(String(u.state))) return null;
+    if (!u || !/^(on|true|available)$/i.test(String(u.state))) return null;
     const latest = u.attributes?.latest_version ?? u.attributes?.available_version;
     const version = latest && /\d/.test(String(latest)) ? String(latest) : "";
     return { id: u.entity_id, text: this._t("update_available"), version };
@@ -4338,6 +4422,7 @@ class NasBase extends HTMLElement {
   // the translated unavailable / unknown state rather than a security warning.
   _statusText(status, brand) {
     if (NO_VALUE.has(status.state)) return this._t(status.state);
+    if (brand === "snmp" && /^(on|off)$/.test(status.state)) return this._t(status.state === "on" ? "status_ok" : "unavailable");
     if (brand === "omv") return this._t(status.state === "on" ? "status_ok" : "status_problem");
     if (brand === "synology") return this._t(String(status.state) === "off" ? "status_ok" : "status_problem");
     if (UNRAID_BRANDS.has(brand)) {
@@ -4350,7 +4435,7 @@ class NasBase extends HTMLElement {
 
   // Class of the server status: healthy, problem, or no value (neutral).
   _statusClass(nas, status) {
-    return NO_VALUE.has(status.state) ? "na" : statusOk(nas, status) ? "ok" : "warn";
+    return NO_VALUE.has(status.state) || (nas.brand === "snmp" && status.state === "off") ? "na" : statusOk(nas, status) ? "ok" : "warn";
   }
 
   // Title of a status dot (volume, disk): the reported state, translated when it has no value.
@@ -4525,15 +4610,15 @@ class NasBase extends HTMLElement {
     // which the narrow pill (dot only) hides.
     const message = this._s(sc.system_message);
     const messageText = message && !NO_VALUE.has(message.state) ? message.state : "";
-    const name = c.title || this._text(sc.name) || nas.info?.name || `${BRAND_NAMES[nas.brand]} NAS`;
+    const name = c.title || this._text(sc.name) || nas.info?.name || `${BRAND_NAMES[lookOf(nas)]} NAS`;
     const model = this._text(sc.model) || nas.info?.model;
     const version = this._text(sc.version);
-    const os = version ? `UGOS ${version}` : osVersion(nas.info?.version, nas.brand);
+    const os = version ? `UGOS ${version}` : osVersion(nas.info?.version, lookOf(nas));
     // The compact mini card shares its header with the NAS picture: the model alone, the OS version zoomed in.
     // The agent's Unraid model is its OS ("Unraid 7.2.0"): written once.
     const sub = [model, os && !this._compactHeader() ? os : null].filter((x, i, a) => x && a.indexOf(x) === i);
     const state = this._headerState(nas, status);
-    const icon = this._link(webUrl(c.brand_url) || BRAND_SITES[nas.brand], this._t("open_brand").replace("{brand}", BRAND_NAMES[nas.brand]), "brand-link", headerIcon(state, nas.brand));
+    const icon = this._link(webUrl(c.brand_url) || BRAND_SITES[lookOf(nas)], this._t("open_brand").replace("{brand}", BRAND_NAMES[lookOf(nas)]), "brand-link", headerIcon(state, lookOf(nas)));
     const chip = status
       ? `<span class="chip clickable ${this._statusClass(nas, status)}" role="button" tabindex="0" data-entity="${status.entity_id}" title="${esc(
           messageText || statusText
@@ -4548,7 +4633,7 @@ class NasBase extends HTMLElement {
       // The illustrated header: the card's drawing of the model (or the picture given by URL) on the scene.
       let art = null;
       if (c.show_image !== false)
-        art = /^(https?:|\/|data:)/.test(c.image || "") ? nasArtImage(c.image) : nasArt(nasSvg(c.image || model, nas.brand), this._uid);
+        art = /^(https?:|\/|data:)/.test(c.image || "") ? nasArtImage(c.image) : nasArt(nasSvg(c.image || model, lookOf(nas)), this._uid);
       const scene = nasScene(this._uid, art, state);
       return `
       <div class="header banner st-${state}${nasIsNight(this._hass, c) ? " night" : ""}">
@@ -4563,7 +4648,7 @@ class NasBase extends HTMLElement {
         ${icon}${titles}
         ${
           c.show_image !== false
-            ? this._link(href, this._t("open_nas"), "nas-link", `<img class="nas" src="${esc(nasPicture(c.image, model, nas.brand))}" alt="${esc(model || "NAS")}">`)
+            ? this._link(href, this._t("open_nas"), "nas-link", `<img class="nas" src="${esc(nasPicture(c.image, model, lookOf(nas)))}" alt="${esc(model || "NAS")}">`)
             : ""
         }
         ${this._zoomButton()}
@@ -4891,7 +4976,7 @@ class NasView extends NasBase {
       );
     // OS: its name as the title (DSM, UGOS, QTS…), the version and whether it is up to date.
     const version = this._text(sc.version);
-    const os = version ? `UGOS ${version}` : osVersion(nas.info?.version, nas.brand);
+    const os = version ? `UGOS ${version}` : osVersion(nas.info?.version, lookOf(nas));
     const m = os?.match(/^(.*?)\s+(\d.*)$/);
     const osRows = [];
     if (os) osRows.push(kv(this._t("version"), m ? m[2] : os));

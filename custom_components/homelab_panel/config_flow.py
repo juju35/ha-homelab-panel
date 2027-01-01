@@ -22,6 +22,8 @@ from .const import (
     SSO_AUTHENTIK,
     SSO_PROVIDERS,
 )
+from .discovery import NAS_MODEL_RE
+from .snmp import SNMP, snmp_kinds
 from .sso import SsoError, client
 
 SSO_NONE = "none"
@@ -48,7 +50,13 @@ SSO_SCHEMA = vol.Schema(
 
 def detected(hass: HomeAssistant) -> list[str]:
     """The sources one of whose integrations is set up (every source when none is: the panel explains what to add)."""
-    found = [s for s, domains in SOURCES.items() if any(hass.config_entries.async_entries(d) for d in domains)]
+    # An entry of SNMP Device only counts for what it reads
+    snmp = set(snmp_kinds(hass, NAS_MODEL_RE).values())
+    found = [
+        s
+        for s, domains in SOURCES.items()
+        if s in snmp or any(hass.config_entries.async_entries(d) for d in domains if d != SNMP)
+    ]
     return found or list(SOURCES)
 
 

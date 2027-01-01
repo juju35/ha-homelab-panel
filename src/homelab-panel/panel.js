@@ -133,7 +133,9 @@ export class HomelabPanel extends HTMLElement {
       for (const d of devices) if (hidden.has(d.parent)) hidden.add(d.id);
       // Glances runs on any machine: its devices that the panel does not show as a NAS stay out of the Storage tab
       const nas = new Set((this._inv.items || []).filter(i=>i.kind==="nas").map(i=>i.id));
-      const other = e => e?.platform === "glances" && !nas.has(e.device_id);
+      // So does SNMP Device, whose UPS are in the Power tab
+      const known = new Set((this._inv.items || []).filter(i=>i.platform==="snmp_device").map(i=>i.id));
+      const other = e => (e?.platform === "glances" && !nas.has(e.device_id)) || (e?.platform === "snmp_device" && !known.has(e.device_id));
       const skip = new Set(Object.keys(hass.entities).filter(id=>hidden.has("entity:"+id) || hidden.has(hass.entities[id]?.device_id) || other(hass.entities[id])));
       const entities = Object.fromEntries(Object.entries(hass.entities).filter(([id])=>!skip.has(id)));
       this._filtered = {inventory:this._inv,registry:hass.entities,entities,skip};
