@@ -33,7 +33,7 @@ test("the language resolves to the full code, then its base, then English", () =
 
 test("sizes in decimal units, durations in their largest unit", () => {
   assert.equal(lib.homelabBytes(14.4e12), "14 TB");
-  assert.equal(lib.homelabBytes(2.5e9), "2.5 GB");
+  assert.equal(lib.homelabBytes(2.5e9, "en"), "2.5 GB");
   assert.equal(lib.homelabBytes(512), "512 B");
   assert.equal(lib.homelabBytes(null), "—");
   assert.equal(lib.homelabBytes(2.5e9, "fr"), "2,5 GB");

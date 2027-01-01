@@ -8,7 +8,7 @@
 //   for the assembled file; the same names imported again by a later module are dropped.
 // The result is parsed as a module: an import of another module of src/<stem>/ left in it fails the build.
 import { readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "acorn";
 
@@ -28,8 +28,8 @@ export const bundle = (entry, out) => {
   const imported = new Map(); // external file -> names already imported
   const outside = (from, spec) => {
     const target = resolve(dirname(from), spec);
-    if (target.startsWith(`${dir}/`)) return null;
-    const r = relative(outDir, target);
+    if (target.startsWith(`${dir}${sep}`)) return null;
+    const r = relative(outDir, target).split(sep).join("/");
     return { target, spec: r.startsWith(".") ? r : `./${r}` };
   };
   const parts = [...index.matchAll(SIDE)].map((m) => {
