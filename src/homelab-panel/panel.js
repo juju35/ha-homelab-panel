@@ -138,12 +138,15 @@ export class HomelabPanel extends HTMLElement {
       const other = e => (e?.platform === "glances" && !nas.has(e.device_id)) || (e?.platform === "snmp_device" && !known.has(e.device_id));
       const skip = new Set(Object.keys(hass.entities).filter(id=>hidden.has("entity:"+id) || hidden.has(hass.entities[id]?.device_id) || other(hass.entities[id])));
       const entities = Object.fromEntries(Object.entries(hass.entities).filter(([id])=>!skip.has(id)));
-      this._filtered = {inventory:this._inv,registry:hass.entities,entities,skip};
+      // The views find the devices of SNMP Device through the registry only: no need to copy every state at each update
+      const gone = [...skip].filter(id=>hass.entities[id]?.platform !== "snmp_device");
+      this._filtered = {inventory:this._inv,registry:hass.entities,entities,skip,gone};
     }
-    const {entities,skip} = this._filtered;
+    const {entities,skip,gone} = this._filtered;
     if (!skip.size) return hass;
+    if (!gone.length) return Object.create(hass,{entities:{value:entities}});
     const states = {...hass.states};
-    for (const id of skip) delete states[id];
+    for (const id of gone) delete states[id];
     return Object.create(hass,{entities:{value:entities},states:{value:states}});
   }
 

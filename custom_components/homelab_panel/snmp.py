@@ -12,10 +12,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from .glances import natural
+
 SNMP = "snmp_device"
 
 UPS_KEYS = {"profile_battery_charge", "profile_ups_load", "profile_output_source"}
 NAS_KEYS = {"profile_disk_temperature", "profile_system_status"}
+OTHER_KEYS = {"profile_poe_power", "profile_printed_pages"}
 NAS_MAKER_RE = re.compile(r"synology|qnap|ugreen|asustor", re.IGNORECASE)
 # A machine named by its system: "Linux nas 6.1.0-18-amd64 #1 SMP…"
 LINUX_RE = re.compile(r"^Linux\b(?:\s+\S+\s+(\d[^\s#]*))?")
@@ -62,7 +65,7 @@ def _kind(device: dr.DeviceEntry, ents: list[er.RegistryEntry], nas_model: re.Pa
     if own.keys() & UPS_KEYS:
         return "ups"
     ports = [e for e in ents if e.translation_key == "link" and PORT_RE.match(e.original_name or "")]
-    if len(ports) > 4 or "profile_poe_power" in own:
+    if len(ports) > 4 or own.keys() & OTHER_KEYS:
         return None
     model = str(device.model or "")
     if NAS_MAKER_RE.search(str(device.manufacturer or "")) or nas_model.search(model) or own.keys() & NAS_KEYS:
@@ -94,7 +97,7 @@ def snmp_nas(ents: list[er.RegistryEntry]) -> tuple[dict[str, str], str | None]:
     roles = _pick(own, NAS_ROLES)
     # The rates of the first physical interface, else of the first that is not a container's, a bridge's or a VPN's
     rates = {_split(e): e.entity_id for e in ents if _split(e)[1] in ("received_rate", "sent_rate")}
-    nets = sorted({interface for interface, _ in rates})
+    nets = sorted({interface for interface, _ in rates}, key=natural)
     net = next((n for n in nets if PHYSICAL_NET_RE.search(n)), None) or next(
         (n for n in nets if not VIRTUAL_NET_RE.search(n)), None
     )

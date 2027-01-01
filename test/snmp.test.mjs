@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
-import { lib } from "./load.mjs";
+import { element, lib } from "./load.mjs";
 
 const view = (name, names) => {
   const source = readFileSync(new URL(`../custom_components/homelab_panel/frontend/modules/${name}.js`, import.meta.url), "utf8").split("export const instances")[0];
@@ -68,4 +68,15 @@ test("SNMP Device UPS: the Power tab's own view, and the alert on battery", () =
   const ups = { id: "dev", kind: "ups", platform: "snmp_device", name: "rack", entities: { status: "sensor.src", battery: "sensor.bat" } };
   const onBattery = (source) => lib.homelabModel({ items: [ups] }, device({}, rows(source))).ups[0].onBattery;
   assert.deepEqual(["normal", "battery", "battery test"].map(onBattery), [false, true, false]);
+});
+
+test("a switch read by SNMP Device stays out of the views, without a copy of every state", () => {
+  const Panel = element("homelab-panel");
+  const hassOf = (platform) => ({ devices: {}, entities: { "sensor.sw": { entity_id: "sensor.sw", platform, device_id: "sw" }, "sensor.x": { entity_id: "sensor.x", platform: "mqtt" } }, states: { "sensor.sw": { state: "1" }, "sensor.x": { state: "1" } } });
+  const shown = (hass) => Panel.prototype._moduleHass.call({ _hass: hass, _inv: { items: [], devices: [] } });
+  const snmp = hassOf("snmp_device");
+  assert.deepEqual(Object.keys(shown(snmp).entities), ["sensor.x"]);
+  assert.equal(shown(snmp).states, snmp.states);
+  // Another integration's device left out: its states too, some views read them by themselves
+  assert.deepEqual(Object.keys(shown(hassOf("glances")).states), ["sensor.x"]);
 });
