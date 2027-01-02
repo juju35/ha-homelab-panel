@@ -208,7 +208,7 @@ In **Settings → Devices**, select a detected Synology NAS. Each of the followi
 | NAS online status | An optional binary sensor monitoring LAN reachability. |
 | Start with disks collapsed | Off by default. Each device remembers its own preference. |
 
-Firmware and native packages work without a catalog. The panel does not install packages or contact repositories. Verify community candidates in DSM. See [field formats, examples and checks](docs/NAS-STORAGE.md).
+Firmware and native packages work without a catalog. The panel does not install packages or contact repositories. Verify community candidates in DSM. See [field formats, examples and checks](https://github.com/juju35/ha-homelab-panel/blob/main/docs/NAS-STORAGE.md).
 
 ## How it works
 

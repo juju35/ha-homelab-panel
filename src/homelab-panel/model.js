@@ -13,9 +13,13 @@ import {
 } from "./core.js";
 import { HOMELAB_NAS_PLATFORM_BRAND } from "./drawings.js";
 
-// A device is available when one of its entities has a state other than unavailable
+// Chosen in Settings beside a NAS but living elsewhere (a template, Wake-on-LAN, a ping): they answer while it is off
+const HOMELAB_OUTSIDE_ROLES = new Set(["community_packages_entity", "arc_loader", "wake_entity", "online_entity"]);
+
+// A device is available when one of its own entities has a state other than unavailable
 const homelabAvailable = (hass, item) =>
-  Object.values(item.entities || {}).some((id) => {
+  Object.entries(item.entities || {}).some(([role, id]) => {
+    if (HOMELAB_OUTSIDE_ROLES.has(role)) return false;
     const s = homelabState(hass, id);
     return s && s.state !== "unavailable";
   });

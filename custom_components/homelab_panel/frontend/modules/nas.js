@@ -4970,33 +4970,7 @@ const HOST_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[\da-f]*:[\da-f:]+|(?=[a-z\d-]*[a-z
 
 const RAID_ALERT_KEYS = new Set(["raid_rebuilding", "raid_repairing", "status_problem"]);
 
-// BEGIN shared NAS logic
-
-// juju35/ha-nas-card v1.36.0 · src/packages.js and src/arc.js · see scripts/sync-nas-logic.mjs
-
-/*
-MIT License
-
-Copyright (c) 2026 juju35
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-*/
+// The packages and Arc, as in ha-nas-card: copied, the repositories stay independent.
 
 // A community feed supplies candidates only. The NAS, package and installed version
 // always come from Home Assistant's Synology DSM integration.
@@ -5112,8 +5086,6 @@ const arcRows = (nas, states, config, now = Date.now()) => {
       attrs.latest_version || (fresh && a.package_latest), true),
   ];
 };
-
-// END shared NAS logic
 
 class NasView extends NasBase {
   constructor() {

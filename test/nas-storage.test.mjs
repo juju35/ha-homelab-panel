@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { nasFixture } from "../scripts/fixtures/nas-storage.mjs";
 import { homelabNasDetail } from "../src/homelab-panel/detail.js";
+import { homelabModel } from "../src/homelab-panel/model.js";
 
 const src = readFileSync(new URL("../custom_components/homelab_panel/frontend/modules/nas.js", import.meta.url), "utf8");
 const { discover, optionsFor, NasView, packageRows, arcRows } = vm.runInNewContext(
@@ -22,6 +23,14 @@ function setup() {
   const rows = () => packageRows(nas,hass.states,feed);
   return {hass, items, calls, options, nas, card, feed, rows};
 }
+test("a NAS that is off is not taken for running by the sensors chosen beside it", () => {
+  const { hass, items } = nasFixture();
+  const up = () => homelabModel({ items, devices: [] }, hass, {}).nas[0].up;
+  assert.equal(up(), true);
+  const outside = new Set(["arc_loader", "community_packages_entity", "wake_entity"].map((role) => items[0].entities[role]));
+  for (const id of Object.keys(hass.states)) if (id.includes("atlas") && !outside.has(id)) hass.states[id].state = "unavailable";
+  assert.equal(up(), false);
+});
 test("DSM wins over alphabetically earlier packages, even with localized ids", () => {
   const {hass,items,nas} = setup();
   assert.equal(nas.scalars.update,"update.atlas_system");
