@@ -180,6 +180,7 @@ def _save_devices(hass: HomeAssistant, entry: ConfigEntry, devices: dict[str, An
         vol.Required("type"): f"{DOMAIN}/update_device",
         vol.Required("item_id"): str,
         vol.Optional("hidden"): bool,
+        vol.Optional("collapse_disks"): bool,
         # A role set to None goes back to what the panel found
         vol.Optional("entities"): {vol.Match(r"^[a-z_]+$"): vol.Any(None, cv.entity_id)},
         # A device added by hand: removed from the panel
@@ -206,6 +207,11 @@ def _ws_update_device(hass: HomeAssistant, connection: websocket_api.ActiveConne
         choice["hidden"] = msg["hidden"]
         if not msg["hidden"]:
             choice.pop("hidden")
+    if "collapse_disks" in msg:
+        if msg["collapse_disks"]:
+            choice["collapse_disks"] = True
+        else:
+            choice.pop("collapse_disks", None)
     if "entities" in msg:
         chosen = {**(choice.get("entities") or {}), **msg["entities"]}
         chosen = {role: entity for role, entity in chosen.items() if entity}

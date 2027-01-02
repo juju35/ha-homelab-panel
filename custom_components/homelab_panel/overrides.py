@@ -81,6 +81,8 @@ def apply_overrides(
         item["entities"] = {**auto, **chosen}
         # The roles chosen by hand: the panel reads them before what the registries give (#32)
         item["manual"] = sorted(chosen)
+        if item["kind"] == "nas" and choice.get("collapse_disks"):
+            item["collapse_disks"] = True
         editor.append(
             {
                 "id": item["id"],
@@ -94,6 +96,7 @@ def apply_overrides(
                 "added": bool(choice.get("added")),
                 "auto": {} if choice.get("added") else auto,
                 "chosen": chosen,
+                **({"collapse_disks": True} if item.get("collapse_disks") else {}),
             }
         )
     hidden = {device_id for device_id, choice in devices.items() if choice.get("hidden")}

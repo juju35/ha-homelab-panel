@@ -193,6 +193,23 @@ The terminal of the Resources tab, dark whatever the theme:
 
 The panel asks again every two minutes. A failure followed by a sign-in from the same address of the local network is taken for a typing error and raises no alert.
 
+### Synology in Storage
+
+Open **Information** to see a NAS's package updates. DSM firmware and packages are separate. A missing version stays unknown. Expand **Packages** for individual versions, and **Disks** to inspect the drives without hiding the volumes. Disk health and temperature warnings are counted while collapsed.
+
+In **Settings → Devices**, select a detected Synology NAS. Each of the following is optional; all but the last are under **Synology options**.
+
+| Field | What to select |
+| --- | --- |
+| Community catalog | A sensor with a recent `checked_at` and an array of version offers linked to the package entities of this NAS. |
+| Arc Loader | A sensor reporting the loader version, its observation time and optional release versions. Only enable this for an installation using Arc. |
+| Arc Control | The DSM package update entity belonging to this NAS. Used with the loader sensor. |
+| Wake-on-LAN | An existing Home Assistant Wake-on-LAN button or switch for this machine. Confirm the target before saving. |
+| NAS online status | An optional binary sensor monitoring LAN reachability. |
+| Start with disks collapsed | Off by default. Each device remembers its own preference. |
+
+Firmware and native packages work without a catalog. The panel does not install packages or contact repositories. Verify community candidates in DSM. See [field formats, examples and checks](https://github.com/juju35/ha-homelab-panel/blob/main/docs/NAS-STORAGE.md).
+
 ## How it works
 
 The integration reads the device and entity registries and tells the panel which entity is which. For each source, it gathers the entities of the source's integrations by device, gives each device a kind (a Proxmox host, a virtual machine, an LXC container, a Docker host or container, a NAS, one of its drives or volumes — the NAS's child devices —, a UPS, a monitored service…) and each entity a role (status, CPU, temperature, battery, restart button…) from its translation key, unique ID and entity ID, so renamed entities and entities in another language are supported. Disabled entities are left out.

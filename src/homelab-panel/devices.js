@@ -27,7 +27,7 @@ export const homelabRoleLabel = (t, role) => t(HOMELAB_ROLE_KEYS[role] || `role_
 export const homelabEditorDevices = (inv) =>
   (inv?.devices || []).filter((d) => !d.parent && HOMELAB_EDIT_ROLES[d.kind]).sort((a, b) => a.name.localeCompare(b.name));
 
-const homelabEdited = (d) => Object.keys(d.chosen || {}).length;
+const homelabEdited = (d) => Object.keys(d.chosen || {}).length + Number(!!d.collapse_disks);
 
 export const homelabDevicesCard = (inv, ui, c) => {
   const { t } = c;
@@ -54,7 +54,7 @@ export const homelabDevicesCard = (inv, ui, c) => {
       return `<button class="drow${d.id === ui.sel ? " on" : ""}${d.hidden ? " off" : ""}" data-dvsel="${homelabEsc(d.id)}"><span class="ddot"></span><span class="dname"><b>${homelabEsc(d.name)}</b><span class="k">${homelabEsc(meta)}</span></span>${badge}</button>`;
     })
     .join("");
-  const detail = ui.adding ? homelabAddForm(inv, c) : sel ? homelabDeviceDetail(sel, c) : `<div class="k dhint">${homelabEsc(t("dev_pick"))}</div>`;
+  const detail = ui.adding ? homelabAddForm(inv, c) : sel ? homelabDeviceDetail(sel, c, ui.more) : `<div class="k dhint">${homelabEsc(t("dev_pick"))}</div>`;
   return `<div class="card devs"><h3>${homelabEsc(t("dev_title"))}<button class="btn accent" data-dvadd>${homelabEsc(`+ ${t("dev_add")}`)}</button></h3>
     <div class="dgrid"><div class="dlist"><div class="chips">${pills}</div><div class="drows">${rows}</div></div><div class="ddetail">${detail}</div></div>${homelabEntityList(c.hass)}</div>`;
 };
@@ -73,10 +73,16 @@ const homelabEntityList = (hass) => {
   return html;
 };
 
-const homelabDeviceDetail = (d, c) => {
+// What only a Synology NAS can be given beside its readings: folded, most need none of it
+const HOMELAB_SYNOLOGY_ROLES = ["community_packages_entity", "arc_loader", "arc_control", "wake_entity", "online_entity"];
+
+const homelabDeviceDetail = (d, c, more) => {
   const { t } = c;
-  const roles = HOMELAB_EDIT_ROLES[d.kind] || [];
-  const fields = roles
+  const synology = d.kind === "nas" && d.platform === "synology_dsm";
+  const fold = d.kind === "nas"
+    ? `<label class="set"><span>${homelabEsc(t("collapse_disks"))}</span><input type="checkbox" data-dvfold ${d.collapse_disks ? "checked" : ""}></label>`
+    : "";
+  const fields = (roles) => roles
     .map((role) => {
       const chosen = d.chosen?.[role] || "";
       const auto = d.auto?.[role];
@@ -86,11 +92,15 @@ const homelabDeviceDetail = (d, c) => {
       return `<label class="dfield"><span class="k">${homelabEsc(label)}</span><input class="${chosen ? "chosen" : ""}" list="hl-ents" data-dvrole="${role}" value="${homelabEsc(chosen)}" placeholder="${homelabEsc(ph)}" aria-label="${homelabEsc(label)}" spellcheck="false" autocomplete="off"></label>${reset || "<span></span>"}`;
     })
     .join("");
+  const set = HOMELAB_SYNOLOGY_ROLES.filter((role) => d.chosen?.[role]).length;
+  const options = synology
+    ? `<button class="dmore" data-dvmore aria-expanded="${!!more}"><span class="dchev"></span><span class="dsub">${homelabEsc(t("dev_synology"))}</span>${set ? `<span class="chip accent">${homelabEsc(t("dev_n_edited", { n: set }))}</span>` : ""}</button>${more ? `<div class="dfields">${fields(HOMELAB_SYNOLOGY_ROLES)}</div>` : ""}`
+    : "";
   const how = d.added ? t("dev_added_by_hand") : t("dev_found");
   const remove = d.added ? `<button class="btn danger" data-dvremove>${homelabEsc(t("dev_remove"))}</button>` : "";
   return `<div class="dhead"><div><b class="dtitle">${homelabEsc(d.name)}</b><div class="k">${homelabEsc(`${t(`kind_${d.kind}`)} · ${how}`)}</div></div>
     <label class="set dshow"><span>${homelabEsc(t("dev_show"))}</span><input type="checkbox" data-dvhide ${d.hidden ? "" : "checked"}></label></div>
-    <div class="dsub">${homelabEsc(t("dev_readings"))}</div><div class="dfields">${fields}</div>
+    ${fold}<div class="dsub">${homelabEsc(t("dev_readings"))}</div><div class="dfields">${fields(HOMELAB_EDIT_ROLES[d.kind] || [])}</div>${options}
     <div class="dfoot"><span class="k">${homelabEsc(t("dev_hint"))}</span>${remove}</div>`;
 };
 

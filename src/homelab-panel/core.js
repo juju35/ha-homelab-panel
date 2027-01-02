@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "3.1.0";
+export const HOMELAB_PANEL_VERSION = "3.2.0";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "resources", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -259,6 +259,7 @@ export const HOMELAB_EN = {
   dev_auto: "Automatic",
   dev_none: "none found",
   dev_reset: "Reset",
+  dev_synology: "Synology options",
   dev_remove: "Remove",
   dev_pick: "Pick a device to choose what the panel shows of it.",
   dev_hint: "An entity typed in replaces the one found; Reset goes back to it.",
@@ -312,6 +313,12 @@ export const HOMELAB_EN = {
   role_status: "Status",
   role_temperature: "Temperature",
   role_uptime: "Uptime",
+  role_community_packages_entity: "Community catalog sensor",
+  role_arc_loader: "Arc Loader",
+  role_arc_control: "Arc Control",
+  role_wake_entity: "Wake-on-LAN target (button or switch)",
+  role_online_entity: "NAS online status (optional)",
+  collapse_disks: "Start with disks collapsed",
   role_update: "Update",
   role_updates: "Updates count",
   role_volume: "Volume used (%)",
