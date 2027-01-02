@@ -204,6 +204,7 @@
   "dev_auto": "Automatikus",
   "dev_none": "nincs találat",
   "dev_reset": "Visszaállítás",
+  "dev_synology": "Synology-beállítások",
   "dev_remove": "Eltávolítás",
   "dev_pick": "Válasszon egy eszközt, hogy eldöntse, mit mutat róla a panel.",
   "dev_hint": "A beírt entitás felváltja a megtaláltat; a Visszaállítás visszatér hozzá.",

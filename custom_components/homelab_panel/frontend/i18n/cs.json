@@ -204,6 +204,7 @@
   "dev_auto": "Automaticky",
   "dev_none": "nic nenalezeno",
   "dev_reset": "Obnovit",
+  "dev_synology": "Možnosti Synology",
   "dev_remove": "Odebrat",
   "dev_pick": "Vyberte zařízení a určete, co z něj panel zobrazí.",
   "dev_hint": "Zadaná entita nahradí nalezenou; Obnovit se k ní vrátí.",

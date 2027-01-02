@@ -750,7 +750,10 @@ export class HomelabPanel extends HTMLElement {
       this._render(true);
     }
     else if (d.dvsel) {
-      this._dev = { ...this._dev, sel: d.dvsel, adding: false };
+      this._dev = { ...this._dev, sel: d.dvsel, adding: false, more: false };
+      this._render(true);
+    } else if (d.dvmore !== undefined) {
+      this._dev = { ...this._dev, more: !this._dev.more };
       this._render(true);
     } else if (d.dvfilter) {
       this._dev = { ...this._dev, filter: d.dvfilter };

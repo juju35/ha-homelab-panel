@@ -204,6 +204,7 @@
   "dev_auto": "Automático",
   "dev_none": "nenhuma encontrada",
   "dev_reset": "Repor",
+  "dev_synology": "Opções Synology",
   "dev_remove": "Remover",
   "dev_pick": "Escolha um dispositivo para decidir o que o painel mostra dele.",
   "dev_hint": "Uma entidade escrita substitui a encontrada; Repor volta a ela.",

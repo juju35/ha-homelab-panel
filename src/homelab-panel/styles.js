@@ -124,6 +124,10 @@ button.chip { cursor:pointer; min-height:28px; }
 .dtitle { font-size:16px; }
 .dshow { border:0; padding:0; gap:10px; }
 .dsub { font-size:13px; font-weight:700; }
+.dmore { display:flex; align-items:center; gap:8px; min-height:44px; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:start; cursor:pointer; }
+.dmore:focus-visible { outline:2px solid var(--hl-accent); outline-offset:2px; border-radius:8px; }
+.dchev { width:7px; height:7px; margin:0 4px 0 2px; border:solid var(--hl-accent); border-width:0 2px 2px 0; transform:rotate(-45deg); }
+.dmore[aria-expanded="true"] .dchev { transform:rotate(45deg); }
 .dfields { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 10px; align-items:end; }
 .dfield { display:flex; flex-direction:column; gap:4px; min-width:0; }
 .dfield input, .dfield select { font:inherit; font-size:13px; padding:7px 10px; border-radius:10px; border:1px solid var(--hl-line); background:var(--hl-card); color:var(--hl-text); min-width:0; }

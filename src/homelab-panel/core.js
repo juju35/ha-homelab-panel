@@ -259,6 +259,7 @@ export const HOMELAB_EN = {
   dev_auto: "Automatic",
   dev_none: "none found",
   dev_reset: "Reset",
+  dev_synology: "Synology options",
   dev_remove: "Remove",
   dev_pick: "Pick a device to choose what the panel shows of it.",
   dev_hint: "An entity typed in replaces the one found; Reset goes back to it.",

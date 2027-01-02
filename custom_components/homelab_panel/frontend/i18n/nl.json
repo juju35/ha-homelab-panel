@@ -204,6 +204,7 @@
   "dev_auto": "Automatisch",
   "dev_none": "niets gevonden",
   "dev_reset": "Herstellen",
+  "dev_synology": "Synology-opties",
   "dev_remove": "Verwijderen",
   "dev_pick": "Kies een apparaat om te bepalen wat het paneel ervan toont.",
   "dev_hint": "Een ingevoerde entiteit vervangt de gevonden; Herstellen gaat ernaar terug.",

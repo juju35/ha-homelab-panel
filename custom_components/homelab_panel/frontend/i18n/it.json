@@ -204,6 +204,7 @@
   "dev_auto": "Automatico",
   "dev_none": "nessuna trovata",
   "dev_reset": "Ripristina",
+  "dev_synology": "Opzioni Synology",
   "dev_remove": "Rimuovi",
   "dev_pick": "Scegli un dispositivo per decidere cosa ne mostra il pannello.",
   "dev_hint": "Un'entità inserita sostituisce quella trovata; Ripristina torna a essa.",

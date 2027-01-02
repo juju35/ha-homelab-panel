@@ -204,6 +204,7 @@
   "dev_auto": "Samodejno",
   "dev_none": "nič najdenega",
   "dev_reset": "Ponastavi",
+  "dev_synology": "Možnosti Synology",
   "dev_remove": "Odstrani",
   "dev_pick": "Izberite napravo in določite, kaj plošča prikaže o njej.",
   "dev_hint": "Vnesena entiteta zamenja najdeno; Ponastavi se vrne nanjo.",

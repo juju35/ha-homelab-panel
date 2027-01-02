@@ -204,6 +204,7 @@
   "dev_auto": "Automatski",
   "dev_none": "ništa nije pronađeno",
   "dev_reset": "Vrati",
+  "dev_synology": "Synology opcije",
   "dev_remove": "Ukloni",
   "dev_pick": "Izaberite uređaj da odredite šta panel prikazuje o njemu.",
   "dev_hint": "Uneti entitet zamenjuje pronađeni; Vrati se vraća na njega.",

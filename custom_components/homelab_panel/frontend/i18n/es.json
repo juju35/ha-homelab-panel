@@ -204,6 +204,7 @@
   "dev_auto": "Automático",
   "dev_none": "ninguna encontrada",
   "dev_reset": "Restablecer",
+  "dev_synology": "Opciones de Synology",
   "dev_remove": "Quitar",
   "dev_pick": "Elige un dispositivo para decidir qué muestra el panel de él.",
   "dev_hint": "Una entidad escrita sustituye a la encontrada; Restablecer vuelve a ella.",

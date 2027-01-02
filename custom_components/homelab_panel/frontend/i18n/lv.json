@@ -204,6 +204,7 @@
   "dev_auto": "Automātiski",
   "dev_none": "nekas nav atrasts",
   "dev_reset": "Atiestatīt",
+  "dev_synology": "Synology opcijas",
   "dev_remove": "Noņemt",
   "dev_pick": "Izvēlieties ierīci, lai noteiktu, ko panelis par to rāda.",
   "dev_hint": "Ievadīta entītija aizstāj atrasto; Atiestatīt atgriežas pie tās.",

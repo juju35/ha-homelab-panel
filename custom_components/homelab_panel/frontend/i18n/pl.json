@@ -204,6 +204,7 @@
   "dev_auto": "Automatycznie",
   "dev_none": "nic nie znaleziono",
   "dev_reset": "Przywróć",
+  "dev_synology": "Opcje Synology",
   "dev_remove": "Usuń",
   "dev_pick": "Wybierz urządzenie, aby ustalić, co panel z niego pokazuje.",
   "dev_hint": "Wpisana encja zastępuje znalezioną; Przywróć wraca do niej.",

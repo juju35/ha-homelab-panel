@@ -204,6 +204,7 @@
   "dev_auto": "Automatisk",
   "dev_none": "ingen fundet",
   "dev_reset": "Nulstil",
+  "dev_synology": "Synology-indstillinger",
   "dev_remove": "Fjern",
   "dev_pick": "Vælg en enhed for at bestemme, hvad panelet viser af den.",
   "dev_hint": "En indtastet entitet erstatter den fundne; Nulstil går tilbage til den.",

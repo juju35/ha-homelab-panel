@@ -197,7 +197,7 @@ The panel asks again every two minutes. A failure followed by a sign-in from the
 
 Open **Information** to see a NAS's package updates. DSM firmware and packages are separate. A missing version stays unknown. Expand **Packages** for individual versions, and **Disks** to inspect the drives without hiding the volumes. Disk health and temperature warnings are counted while collapsed.
 
-In **Settings → Devices**, select a detected Synology NAS. Each of the following is optional.
+In **Settings → Devices**, select a detected Synology NAS. Each of the following is optional; all but the last are under **Synology options**.
 
 | Field | What to select |
 | --- | --- |

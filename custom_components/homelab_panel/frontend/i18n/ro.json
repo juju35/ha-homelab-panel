@@ -204,6 +204,7 @@
   "dev_auto": "Automat",
   "dev_none": "nimic găsit",
   "dev_reset": "Resetează",
+  "dev_synology": "Opțiuni Synology",
   "dev_remove": "Elimină",
   "dev_pick": "Alegeți un dispozitiv pentru a stabili ce arată panoul despre el.",
   "dev_hint": "O entitate introdusă o înlocuiește pe cea găsită; Resetează revine la ea.",

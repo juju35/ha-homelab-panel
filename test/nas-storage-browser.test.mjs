@@ -7,12 +7,16 @@ import { homelabDevicesCard } from "../src/homelab-panel/devices.js";
 
 test("Settings exposes the optional fields only on the correct kind",()=>{
   const {hass,items}=nasFixture();
-  const render=device=>homelabDevicesCard({devices:[device]}, {sel:device.id}, {hass,t:k=>k});
+  const render=(device,more=true)=>homelabDevicesCard({devices:[device]}, {sel:device.id,more}, {hass,t:k=>k});
+  const folded=render(items[0],false);
+  assert.match(folded,/data-dvmore aria-expanded="false"/);
+  assert.doesNotMatch(folded,/data-dvrole="arc_loader"/);
+  assert.match(folded,/data-dvrole="cpu"/);
   const html=render(items[0]);
   for(const key of ["wake_entity","arc_loader","arc_control","online_entity","community_packages_entity"])
     assert(html.includes('data-dvrole="'+key+'"'));
   assert.match(html,/data-dvfold checked/);
-  assert.doesNotMatch(render({...items[0],platform:"qnap"}), /data-dvrole="arc_loader"/);
+  assert.doesNotMatch(render({...items[0],platform:"qnap"}), /data-dvrole="arc_loader"|data-dvmore/);
   assert.doesNotMatch(render({...items[0],kind:"host"}), /data-dvfold/);
 });
 
