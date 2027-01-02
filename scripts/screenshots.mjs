@@ -1,5 +1,7 @@
 // Renders the sidebar panel with mock homelab data and saves the README screenshots.
 // Usage: npm run screenshots (CHROMIUM_PATH=/path/to/chrome to use an installed browser)
+// The workflow commits the captures on the branch of the pull request, except when it comes from a fork: refresh them
+// after its merge, with a pull request from this repository that touches this file.
 import { fileURLToPath } from "node:url";
 import {browser,makePage} from "./preview-browser.mjs";
 import * as komodo from "./mock-komodo.mjs";
