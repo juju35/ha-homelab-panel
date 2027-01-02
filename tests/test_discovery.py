@@ -9,6 +9,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.homelab_panel.config_flow import detected
 from custom_components.homelab_panel.discovery import async_inventory
 from custom_components.homelab_panel.overrides import apply_overrides
 
@@ -546,3 +547,107 @@ async def test_glances_removable_drives(hass: HomeAssistant):
         add(mount, "disk_use_percent", "disk_usage")
     volumes = [i.name for i in async_inventory(hass, ["nas"]).items if i.kind == "volume"]
     assert volumes == ["/run/media/me/USB", "/var/mnt/data"]
+
+
+def _snmp(hass, name, model="", manufacturer="", *, profile=(), links=(), host="10.0.0.2"):
+    """A device as SNMP Device makes it: unique ids "<entry>|<interface>|<key>", names in English."""
+    entry = MockConfigEntry(domain="snmp_device", title=name, data={"host": host})
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={("snmp_device", entry.entry_id)},
+        name=name,
+        model=model,
+        manufacturer=manufacturer,
+    )
+    ids = {}
+
+    def add(key, interface="", translation_key=None, label=None):
+        entity = er.async_get(hass).async_get_or_create(
+            "binary_sensor" if key in ("online", "link") else "sensor",
+            "snmp_device",
+            f"{entry.entry_id}|{interface}|{key}",
+            config_entry=entry,
+            device_id=device.id,
+            translation_key=translation_key,
+            original_name=label,
+        )
+        ids[interface + key] = entity.entity_id
+
+    for key in ("online", "last_restart", "cpu", "memory"):
+        add(key, translation_key=key)
+    for key in profile:
+        add(f"profile_{key}")
+    for interface, label in links:
+        add("link", interface, "link", label)
+        add("received_rate", interface, "received_rate")
+        add("sent_rate", interface, "sent_rate")
+    return device, ids
+
+
+async def test_snmp_device_nas(hass: HomeAssistant):
+    links = [(n, n) for n in ("docker0", "eth0", "lo")]
+    profile = ("cpu_temperature", "disk_temperature", "fan_status", "system_status", "temperature")
+    device, ids = _snmp(hass, "rack", "DS923+", "Synology", profile=profile, links=links)
+    _snmp(hass, "server", "Linux server 6.1.0-18-amd64 #1 SMP Debian", host="10.0.0.3")
+    # Nothing for the panel
+    _snmp(hass, "office", "GS308T", "Netgear", links=[(f"g{n}", f"Port {n}") for n in range(1, 9)], host="10.0.0.4")
+
+    inv = async_inventory(hass, ["nas", "ups"])
+    items = _by_name(inv)
+    assert set(items) == {"rack", "Hottest disk", "server"}
+    assert items["rack"].kind == "nas"
+    assert items["rack"].entities == {
+        "cpu": ids["cpu"],
+        "ram": ids["memory"],
+        "uptime": ids["last_restart"],
+        "temperature": ids["profile_temperature"],
+        "status": ids["profile_system_status"],
+        "lan_down": ids["eth0received_rate"],
+        "lan_up": ids["eth0sent_rate"],
+    }
+    disk = items["Hottest disk"]
+    assert (disk.kind, disk.parent, disk.entities) == (
+        "disk",
+        device.id,
+        {"temperature": ids["profile_disk_temperature"]},
+    )
+    assert items["server"].model == "Linux 6.1.0-18-amd64"
+    assert (inv.sources["nas"].entries, inv.sources["ups"].entries, inv.sources["ups"].entities) == (2, 0, 0)
+    assert detected(hass) == ["nas"]
+
+
+async def test_snmp_device_ups(hass: HomeAssistant):
+    keys = ("battery_charge", "battery_runtime", "output_source", "ups_load", "ups_power")
+    _, ids = _snmp(hass, "rack-ups", "Smart-UPS 1500", "APC", profile=keys)
+    inv = async_inventory(hass)
+    assert [(i.kind, i.source, i.entities) for i in inv.items] == [
+        (
+            "ups",
+            "ups",
+            {
+                "status": ids["profile_output_source"],
+                "battery": ids["profile_battery_charge"],
+                "runtime": ids["profile_battery_runtime"],
+                "load": ids["profile_ups_load"],
+                "power": ids["profile_ups_power"],
+            },
+        )
+    ]
+
+
+async def test_snmp_device_beside_another_integration(hass: HomeAssistant):
+    """A machine its own integration shows (same address) is not shown twice."""
+    _snmp(hass, "rack", "DS923+", "Synology", host="NAS.local")
+    _snmp(hass, "ups", profile=("battery_charge",), host="ups.local")
+    assert {i.kind for i in async_inventory(hass).items} == {"nas", "ups"}
+    MockConfigEntry(domain="synology_dsm", data={"host": "nas.local"}).add_to_hass(hass)
+    MockConfigEntry(domain="nut", data={"host": "ups.local"}).add_to_hass(hass)
+    assert async_inventory(hass).items == []
+
+
+async def test_snmp_device_added_by_hand(hass: HomeAssistant):
+    device, ids = _snmp(hass, "box", "Some appliance")
+    assert async_inventory(hass).items == []
+    shown, _ = apply_overrides(hass, {"items": []}, {device.id: {"added": True, "kind": "host"}}, ["proxmox"])
+    assert [i["entities"] for i in shown] == [{"cpu": ids["cpu"], "ram": ids["memory"], "uptime": ids["last_restart"]}]

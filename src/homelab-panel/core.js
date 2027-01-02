@@ -3,7 +3,7 @@
  * https://github.com/juju35/ha-homelab-panel
  *
  * A sidebar panel over the homelab integrations: Proxmox VE hosts and machines, Docker containers (Dockhand,
- * Monitor Docker, Portainer), one or several NAS (UGREEN, Synology DSM, QNAP, Unraid), UPS (NUT, apcupsd), Uptime Kuma
+ * Monitor Docker, Portainer), one or several NAS (UGREEN, Synology DSM, QNAP, Unraid, SNMP Device), UPS (NUT, apcupsd, SNMP Device), Uptime Kuma
  * monitors, the reverse proxy, Home Assistant's backups and certificates. It reads the states of their entities and
  * acts by pressing their buttons or turning their switches; the integration's own command (homelab_panel/inventory)
  * only says which entity is which. The cards' illustrated header as its top bar (the Proxmox rack, the NAS and the
@@ -12,7 +12,7 @@
  * English is built in; the other languages are loaded on demand from /homelab_panel/i18n/<lang>.json.
  */
 
-export const HOMELAB_PANEL_VERSION = "3.1.0";
+export const HOMELAB_PANEL_VERSION = "3.2.0";
 export const HOMELAB_TABS = ["overview", "hosts", "containers", "storage", "resources", "services", "proxy", "certificates", "backups", "power", "applications", "network", "signins", "settings"];
 export const HOMELAB_SOURCES = ["proxmox", "docker", "nas", "ups", "services", "proxy", "backups", "certificates"];
 // The integrations' own names, not translated
@@ -31,6 +31,7 @@ export const HOMELAB_PLATFORM_NAMES = {
   omv: "OpenMediaVault",
   openmediavault: "OpenMediaVault",
   glances: "Glances",
+  snmp_device: "SNMP Device",
   unraid: "Unraid",
   unraid_management_agent: "Unraid Management Agent",
   nut: "NUT",

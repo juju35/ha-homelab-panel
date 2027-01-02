@@ -21,6 +21,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import SOURCES
 from .glances import GLANCES, async_servers, natural
+from .snmp import SNMP, snmp_kinds, snmp_model, snmp_nas, snmp_ups
 
 
 @dataclass
@@ -550,7 +551,17 @@ def _glances(nas_id: str, ents: list[er.RegistryEntry]) -> tuple[dict[str, str],
 
 
 def device_roles(kind: str, item_id: str, ents: list[er.RegistryEntry]) -> tuple[dict[str, str], list[Item]]:
-    """The roles of a device's entities, and the parts it carries as entities (Unraid's disks, Glances' volumes)."""
+    """The roles of a device's entities, and the parts it carries as entities (Unraid's disks, Glances' volumes,
+    the hottest disk of SNMP Device)."""
+    if ents and ents[0].platform == SNMP:
+        if kind == "ups":
+            return snmp_ups(ents), []
+        roles, hottest = snmp_nas(ents)
+        if kind == "host":
+            return {role: roles[role] for role in ("cpu", "ram", "temperature", "uptime") if role in roles}, []
+        if kind == "nas":
+            disk = {"kind": "disk", "source": "nas", "platform": SNMP, "name": "Hottest disk", "parent": item_id}
+            return roles, [Item(id=f"{item_id}:hottest", **disk, entities={"temperature": hottest})] if hottest else []
     if kind == "nas" and ents:
         if ents[0].platform == GLANCES:
             return _glances(item_id, ents)
@@ -568,18 +579,29 @@ def _host(entry: ConfigEntry) -> str:
     return str(entry.data.get("host") or "").strip().lower()
 
 
-def _glances_doubles(hass: HomeAssistant, sources: Iterable[str]) -> set[str]:
-    """The Glances entries of a machine another integration already shows (a Proxmox VE host, a NAS): same address."""
-    shown = {
-        host
-        for source in ("proxmox", "nas")
-        if source in sources
-        for domain in SOURCES[source]
-        if domain != GLANCES
-        for entry in hass.config_entries.async_entries(domain, include_disabled=False)
-        if (host := _host(entry))
+def _doubles(hass: HomeAssistant, sources: Iterable[str], snmp: dict[str, str]) -> set[str]:
+    """The entries of a machine that another integration already shows, at the same address: Glances' beside a Proxmox
+    VE host or a NAS, SNMP Device's beside those, a server of Glances or a UPS."""
+
+    def shown(names: tuple[str, ...], skipped: tuple[str, ...]) -> set[str]:
+        return {
+            host
+            for source in names
+            if source in sources
+            for domain in SOURCES[source]
+            if domain not in skipped
+            for entry in hass.config_entries.async_entries(domain, include_disabled=False)
+            if (host := _host(entry))
+        }
+
+    machines = shown(("proxmox", "nas"), (GLANCES, SNMP))
+    glances = {e.entry_id for e in hass.config_entries.async_entries(GLANCES) if _host(e) in machines}
+    others = {"nas": shown(("proxmox", "nas"), (SNMP,)), "ups": shown(("ups",), (SNMP,))}
+    return glances | {
+        e.entry_id
+        for e in hass.config_entries.async_entries(SNMP)
+        if e.entry_id in snmp and _host(e) in others[snmp[e.entry_id]]
     }
-    return {e.entry_id for e in hass.config_entries.async_entries(GLANCES) if _host(e) in shown}
 
 
 KIND_OF_SOURCE = {
@@ -598,12 +620,17 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
     ent_reg = er.async_get(hass)
     dev_reg = dr.async_get(hass)
     inv = Inventory(servers=async_servers(hass))
-    doubles = _glances_doubles(hass, wanted)
+    # SNMP Device reads anything: each of its entries is a NAS, a UPS, or nothing for the panel
+    snmp = snmp_kinds(hass, NAS_MODEL_RE)
+    doubles = _doubles(hass, wanted, snmp)
     for source in wanted:
         platforms = SOURCES.get(source)
         if not platforms:
             continue
-        entries = [hass.config_entries.async_entries(p) for p in platforms]
+        entries = [
+            [e for e in hass.config_entries.async_entries(p) if p != SNMP or snmp.get(e.entry_id) == source]
+            for p in platforms
+        ]
         info = SourceInfo(
             platforms=list(platforms),
             entries=sum(len(e) for e in entries),
@@ -618,9 +645,14 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
                 continue
             if entry.config_entry_id in doubles:
                 continue
+            if entry.platform == SNMP and snmp.get(entry.config_entry_id or "") != source:
+                continue
             info.entities += 1
             # An entity without a device (Monitor Docker, Certificate Expiry…) is its own item
             by_device.setdefault(entry.device_id or f"entity:{entry.entity_id}", []).append(entry)
+        # A device shared with the machine's own integration is read through that one
+        for dev_id, ents in by_device.items():
+            by_device[dev_id] = [e for e in ents if e.platform != SNMP] or ents
         inv.sources[source] = info
         devices = {d: dev_reg.async_get(d) for d in by_device if not d.startswith("entity:")}
         devices = {k: v for k, v in devices.items() if v is not None}
@@ -676,7 +708,7 @@ def async_inventory(hass: HomeAssistant, sources: Iterable[str] | None = None) -
                     source=source,
                     platform=platform,
                     name=str(name or dev_id),
-                    model=str(device.model or "") if device else "",
+                    model=(snmp_model if platform == SNMP else str)(str(device.model or "")) if device else "",
                     manufacturer=str(device.manufacturer or "") if device else "",
                     parent=parent,
                     url=device.configuration_url if device else None,

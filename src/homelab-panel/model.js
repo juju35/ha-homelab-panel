@@ -191,7 +191,7 @@ export const homelabModel = (inv, hass, settings = {}, now = Date.now()) => {
     return {
       ...u,
       status,
-      onBattery: /\bOB\b|battery|batt/i.test(status) && !/charging/i.test(status),
+      onBattery: /\bOB\b|battery|batt/i.test(status) && !/charging|test/i.test(status),
       battery: homelabNum(hass, u.entities.battery),
       runtime,
       load: homelabNum(hass, u.entities.load),

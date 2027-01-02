@@ -60,8 +60,8 @@
       "options": {
         "proxmox": "Proxmox VE",
         "docker": "Docker (Dockhand, Monitor Docker, Portainer)",
-        "nas": "NAS (UGREEN, Synology, QNAP, Unraid)",
-        "ups": "SAI (NUT, apcupsd)",
+        "nas": "NAS (UGREEN, Synology, QNAP, Unraid, SNMP Device)",
+        "ups": "SAI (NUT, apcupsd, SNMP Device)",
         "services": "Servicios (Uptime Kuma)",
         "proxy": "Proxy inverso",
         "backups": "Copias de seguridad",

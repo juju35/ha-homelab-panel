@@ -2,14 +2,18 @@
 
 ## Point de départ
 
-- Dépôt cible [juju35/ha-homelab-panel](https://github.com/juju35/ha-homelab-panel/tree/1adaaab565f9ce117604efe50cfd6d5db6fb88a4), version 3.0.2.
+- Dépôt cible [juju35/ha-homelab-panel](https://github.com/juju35/ha-homelab-panel/tree/6093617b53bbab076e8b46ca184546c2d8ca33f6), version 3.1.0 avec SNMP Device (PR nº 79).
 - Référence pour les calculs et les libellés [juju35/ha-nas-card 1.36.0](https://github.com/juju35/ha-nas-card/tree/v1.36.0), licence MIT conservée.
-- Contribution de Roura97311. Version de travail proposée 3.1.0, à ajuster si une autre version a été publiée. La fusion et la publication d’une version restent à la main du mainteneur.
+- Contribution de Roura97311. Version de travail proposée 3.2.0, à ajuster si une autre version a été publiée. La fusion et la publication d’une version restent à la main du mainteneur.
 - [Mode d’emploi et formats des capteurs](NAS-STORAGE.md). [Exemple reproductible](../scripts/fixtures/nas-storage.mjs).
 
 ## Reproduire le défaut
 
 Créer un appareil Synology DSM avec deux entités dont les noms techniques, dans l’ordre alphabétique, correspondent à Active Insight puis au système. Sur 3.0.2, la première entité peut devenir la mise à jour du système. La version imprimée dans le bandeau peut néanmoins être correcte car elle vient du registre des appareils. Comparer les rôles et les identifiants sélectionnés, puis le texte visible. Retirer la vraie entité DSM. Un paquet restant ne doit pas devenir le système.
+
+## Compatibilité avec la version 3.1.0
+
+Conserver la détection des NAS, serveurs Linux et onduleurs SNMP. Les réglages facultatifs de Synology concernent les appareils DSM. Pour vérifier les deux parcours, exécuter ensemble les tests de stockage et ceux de SNMP. La section 3.1.0 du journal reprend celle de la branche principale.
 
 ## Fichiers et cheminement
 
@@ -37,7 +41,7 @@ Pour une actualisation volontaire, omettre `--check`, puis contrôler le diff et
 npm ci
 npx playwright install chromium
 npm run check
-node --test test/nas-storage.test.mjs test/nas-storage-browser.test.mjs
+node --test test/nas-storage.test.mjs test/nas-storage-browser.test.mjs test/snmp.test.mjs
 node --test test/*.test.mjs
 node scripts/split-frontend.mjs --check
 ruff check custom_components tests/test_nas_storage.py
